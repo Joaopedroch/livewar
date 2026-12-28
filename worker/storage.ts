@@ -25,9 +25,12 @@ export function eventStatement(env:Env,e:WarEvent,now:number){
     WHERE events.status='reconstruction' AND excluded.status='reconstruction' AND events.details<>excluded.details`,
     e.id,e.conflictId,e.timestamp,e.published??null,now,e.event_type,e.actor,e.unit_type,e.coordinates?.[1]??null,e.coordinates?.[0]??null,e.precisionKm,e.confidence,e.status,JSON.stringify(e.source_urls),JSON.stringify(e))
 }
-export const newsSelect=`SELECT id,conflict_id AS conflictId,title,url,publisher AS source,perspective,language,published,fetched,rhetoric,simulated,subjects,first_seen AS firstSeen,revised,origin,revision,publisher_group AS "group",source_role AS role FROM news_articles`
-export function parseArticle(a:Omit<NewsArticle,'subjects'|'simulated'>&{subjects:string;simulated:number}):NewsArticle{
-  return {...a,subjects:JSON.parse(a.subjects),simulated:!!a.simulated}
+const articleFields=`SELECT id,conflict_id AS conflictId,title,url,publisher AS source,perspective,language,published,fetched,rhetoric,simulated,subjects,first_seen AS firstSeen,revised,observed_update AS observedUpdate,origin,revision,publisher_group AS "group",source_role AS role`
+export const newsSelect=articleFields+' FROM news_articles'
+export const reportSelect=articleFields+`,(SELECT group_concat(event_id) FROM event_evidence WHERE article_id=news_articles.id AND stance='report') AS claims FROM news_articles`
+export function parseArticle(a:Omit<NewsArticle,'subjects'|'simulated'>&{subjects:string;simulated:number;claims?:string|null}):NewsArticle{
+  const {claims,...article}=a
+  return {...article,subjects:JSON.parse(a.subjects),simulated:!!a.simulated,claimIds:claims?.split(',')}
 }
 export const parseEvent=(row:{details:string}):WarEvent=>JSON.parse(row.details)
 export function readingStatement(env:Env,c:Conflict,reading:Reading){

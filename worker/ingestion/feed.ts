@@ -3,7 +3,7 @@ import {DAY} from '../../shared/types'
 import {readBody,textBody} from '../env'
 import type {Source} from './sources'
 
-export type Entry={title:string;description:string;url:string;published:number;updated?:number;byline?:string}
+export type Entry={title:string;description:string;url:string;published:number;updated?:number;observedUpdate?:number;byline?:string}
 export type FeedData={rows:Entry[];modified?:string;etag?:string;unchanged?:boolean;latest?:number;queued?:boolean}
 type Node=Record<string,unknown>
 const array=(v:unknown)=>Array.isArray(v)?v:v?[v]:[]

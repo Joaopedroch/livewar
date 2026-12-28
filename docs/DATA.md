@@ -54,6 +54,14 @@ Modern street detail uses [OpenFreeMap](https://openfreemap.org/), [© OpenMapTi
 
 [The source registry](../worker/ingestion/sources.ts) identifies original feeds, languages and publisher perspectives. A perspective label describes the outlet. It does not imply the outlet speaks for every party. Feed headlines remain attributable to their publishers. R2 holds normalized records and source links. Full articles and private subscription addresses are excluded from those snapshots.
 
+The fast group runs once per minute. All RSS feeds are scheduled every five minutes. Publisher delays and errors appear under **Source coverage**. Revised editions keep the original publication time. A correction can retire a generated event and withdraw its eligibility for alerts.
+
+The event panel shows the most relevant references first. **More reports** loads the rest of the linked coverage in batches of 20. The [claim judge](../worker/ingestion/judging.ts) groups publishers and shared attributions. A speaker or news agency may be quoted by many outlets. The independent account count is a conservative estimate based on available headline, byline and feed excerpts. The word “corroborated” refers to the matched event, not to every detail in an article.
+
+The [briefing](../shared/briefing.ts) preserves counts from explicit phrases in the headline. A report of one injury repeated by several outlets still describes one report of injury. LiveWar never sums headlines into a casualty total. Unclear figures stay in the original text. The [language rules](../shared/counts.ts) cover a limited set of expressions. For exact wording, expand the report and follow the original link.
+
+The [indicator model](../worker/intelligence/predictions.ts) samples up to 100 distinct recent headlines from the previous seven days. The numbers add to 100 and describe relative scenario weights. Headlines with broken ties and failed talks are excluded from positive negotiation signals. Citations link to matching reports when available. Model-generated scenarios are labeled separately.
+
 GDELT event exports are secondary signals. ACLED access requires separately approved credentials and appropriate publication rights. Structured data does not independently confirm an underlying news article. Source checks, extracted events, and forecasts have separate timestamps.
 
 ## Brand credit

@@ -1,4 +1,6 @@
-import type {WarEvent} from './types'
+import {localCounts} from './counts'
+import {dayFloor,editionAt} from './time'
+import type {WarEvent,NewsArticle} from './types'
 export type Fact={name:string;value:string;kind?:'corroborated'|'disputed'|'reported'}
 type Claim={
   label:string; fact:Fact; by?:string; detail:string
@@ -26,19 +28,62 @@ export const havanaClaims:Record<string,Claim>={
   }
 }
 export const claimTabs=Object.entries(havanaClaims)
+
+// Only quote counts explicitly linked to an outcome. Keep limitations and
+// denials in the original headline instead of inventing a cumulative toll.
+const count=String.raw`((?:at least |more than |up to )?(?:\d{1,3}(?:,\d{3})+|\d{1,6}|one))`
+const subject=String.raw`(?:\s+(?:people|persons?|civilians?))?(?:\s+(?:were|are|reported))?`
 const outcomes=[
-  ['Injuries',/\b((?:at least |more than |up to )?\d{1,3}(?:,\d{3})*|\d{4,6}|one)\s+(?:people\s+|persons?\s+|civilians?\s+)?(?:(?:were|are|reported)\s+)?(?:injured|wounded|hurt|injur(?:y|ies))\b/i],
-  ['Deaths',/\b((?:at least |more than |up to )?\d{1,3}(?:,\d{3})*|\d{4,6}|one)\s+(?:people\s+|persons?\s+|civilians?\s+)?(?:(?:were|are|reported)\s+)?(?:dead|killed|deaths?)\b/i]
-] as const
-export function reportedFigures(e:WarEvent):Fact[]{
-  if(e.status!=='reported'||!e.timeBasis||e.title.includes('?')||/\b(?:no|not|never|none|without|false|untrue|may|could|previously|denies|denied|deny|denial|rejects?|rejecting|fears?|feared|between|estimated|reportedly|no more than|less than|around|nearly|over|about|upwards of)\b|\d\s*(?:[.\/–-]|to)\s*\d/i.test(e.title))return []
+  ['Injuries','(?:injured|wounded|hurt|injur(?:y|ies))','(?:injures?|wounds?|injuring|wounding)'],
+  ['Deaths','(?:dead|killed|deaths?)','(?:kills?|killing)']
+].map(([name,noun,verb])=>({name,rx:new RegExp('\\b(?:'+count+subject+'\\s+'+noun+'|'+verb+'\\s+'+count+'\\s+(?:people|persons?|civilians?))\\b','gi')}))
+const ambiguous=/[?¿~≈<>≥≤%]|\b(?:no|not|never|none|without|false|untrue|may|could|previously|denies|denied|deny|denial|rejects?|rejecting|fears?|feared|between|estimated|estimates?|reportedly|no more than|less than|fewer than|around|nearly|over|about|upwards of|roughly|approximately|possibly|potentially|likely|unconfirmed|disputed|alleged|allegedly|retracts?|retracted|correction|corrected|rumou?rs?|hoax|unverified|either|or|might|would|if|including|among|actually|as many as|as few as)\b|\d\s*(?:[.\/–—-]|to|of|in)\s*\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:in|of|to)\s+\d|\d,\d{1,2}\b|\d\s+\d/i
+export function headlineFigures(title:string,language='en'):Fact[]{
+  const lang=language.split('-')[0]
+  if(lang!=='en')return localCounts(title,lang)
+  if(ambiguous.test(title))return []
   const facts:Fact[]=[]
-  for(const [name,rx] of outcomes){
-    const matches=[...e.title.matchAll(new RegExp(rx,'gi'))]
+  for(const {name,rx} of outcomes){
+    const matches=[...title.matchAll(rx)]
     if(matches.length!==1)continue
-    const n=matches[0][1].toLowerCase()
-    facts.push({name,value:(n==='one'?'1':n)+' reported',kind:'reported'})
+    const n=(matches[0][1]??matches[0][2]).toLowerCase().replace(/\bone$/,'1')
+    facts.push({name,value:n+' reported',kind:'reported'})
   }
   return facts
 }
-export const conciseHeadline=(s:string)=>s.replace(/^(?:(?:breaking news|breaking|live updates?|live|en vivo|en directo|ultim[oa] hora|última hora|direct|updates?)\s*[:|—–-]\s*)+/i,'').replace(/\s*(?:\||—|–|-)\s*(?:live updates?|live|en directo|en vivo)\s*$/i,'').trim()||s
+export function reportedFigures(e:WarEvent):Fact[]{
+  return e.status==='reported'&&(e.timeBasis==='publication'||e.timeBasis==='observation')?headlineFigures(e.title,e.language):[]
+}
+
+// Remove coverage labels, never an attribution, denial, question or estimate.
+// Retain the publisher's verbatim headline on expansion.
+export function conciseHeadline(s:string){
+  const short=s.trim().replace(/^(?:🔴\uFE0F?\s*)/u,'')
+    .replace(/^(?:(?:breaking news|breaking|(?:watch )?live(?: updates?)?|en vivo|en directo?|ao vivo|[úu]ltim[oa] hora|direct|updates?)\s*[:|—–-]\s*)+/i,'')
+    .replace(/^(.*[a-záéíóúñ]\b)\s+(?:Imagen de (?:la|el|las|los) |Foto de archivo|Image credit:|Photo caption:).+\.$/u,'$1')
+    .replace(/^en direct,\s+([^:]{1,36})\s*:\s*/i,'$1 · ')
+    .replace(/^[\p{L}\d .'’-]{2,52}(?:(?:,?\s+)(?:live updates?|en vivo|en directo|ao vivo)|-News)\s*[:|—–]\s*(?=.{14,})/iu,'')
+    .replace(/\s*(?:\||—|–|-|;)\s*(?:live updates?|live|en directo|en vivo|ao vivo|acompanhe|suivez le direct)\s*$/i,'').trim()
+  return short||s
+}
+
+export function groupedReports(articles:NewsArticle[],perspective:string){
+  const groups=new Map<string,{lead:NewsArticle;related:NewsArticle[]}>()
+  const seen=new Set<string>()
+  for(const a of articles){
+    if(perspective!=='All perspectives'&&a.perspective!==perspective)continue
+    const copy=(a.group??a.source)+'|'+conciseHeadline(a.title).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
+    if(seen.has(copy))continue
+    seen.add(copy)
+    // Only collapse positive reports that point to the same precise claim and
+    // named account. Separate disputes, follow-up events and different figures.
+    const claims=a.claimIds?.filter(id=>id!=='cuba-onset')??[]
+    const shared=a.origin&&/^(statement|wire):/.test(a.origin)&&claims.length===1&&a.role!=='context'
+    const figures=shared?headlineFigures(a.title,a.language).map(f=>f.name+f.value).join('|'):''
+    const group=shared?[dayFloor(editionAt(a)),a.origin,claims[0],figures].join('|'):a.id
+    const previous=groups.get(group)
+    if(previous)previous.related.push(a)
+    else groups.set(group,{lead:a,related:[]})
+  }
+  return [...groups.values()]
+}

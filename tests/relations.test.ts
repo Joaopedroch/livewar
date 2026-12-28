@@ -99,3 +99,26 @@ it('folds a same-day suspension headline into context, preserving the original a
     expect(openingClaims(row),t).toEqual([])
   }
 })
+
+it('timestamps rolling headlines with no publisher revision from the first observed change',async()=>{
+  const f=await fixture(),s=outlet('rolling')
+  const published=Date.parse('2026-12-28T08:50:16Z')
+  const candidate=(t:string,at:number,update?:number)=>makeCandidate(c,s,feed(t,s.id,published,update),at)
+  await storeCandidates(f.env,s,[await candidate('US attacks on Cuba',now-3600000)],now-3600000)
+  const title='Cuba rompe relaciones con EE UU y expulsa a su personal diplomático'
+  await storeCandidates(f.env,s,[await candidate(title,now)],now)
+  expect(f.row('SELECT published,revised,observed_update FROM news_articles')).toMatchObject({published,revised:null,observed_update:now})
+  expect(f.row("SELECT count(*) n FROM events WHERE id LIKE 'report-%'").n).toBe(0)
+  expect(f.row('SELECT event_id FROM event_evidence').event_id).toBe('cuba-relations')
+  const stored=JSON.parse(String(f.row("SELECT details FROM events WHERE id='cuba-relations'").details))
+  expect(stored.assessment.sources[0]).toMatchObject({published:now,observed:true})
+  expect(stored.timestamp).toBe(Date.parse('2026-12-28T14:05:51Z'))
+  const same=await storeCandidates(f.env,s,[await candidate(title,now+60000)],now+60000)
+  expect(same.conflicts).toEqual([])
+  f.db.exec('UPDATE news_articles SET assessed=4')
+  await reviewExisting(f.env,s,now+120000)
+  expect(f.row('SELECT observed_update FROM news_articles').observed_update).toBe(now)
+  expect(f.row('SELECT event_id FROM event_evidence').event_id).toBe('cuba-relations')
+  await storeCandidates(f.env,s,[await candidate(title,now+180000,now+156000)],now+180000)
+  expect(f.row('SELECT published,revised,observed_update FROM news_articles')).toMatchObject({published,revised:now+156000,observed_update:null})
+})

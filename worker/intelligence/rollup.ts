@@ -11,7 +11,7 @@ export type PredictionRow={as_of:number;model:string;scenarios:string;simulated:
 export const parseOutlook=(row:PredictionRow):Outlook=>({asOf:row.as_of,model:row.model,scenarios:JSON.parse(row.scenarios),simulated:!!row.simulated,horizon:row.horizon})
 export async function rollup(env:Env,now:number,simulationTick:number){
   const [news,observations,previous]=await env.DB.batch([
-    stmt(env,newsSelect+' WHERE simulated=0 AND coalesce(revised,published)>? AND coalesce(revised,published)<=? ORDER BY coalesce(revised,published) DESC LIMIT 10000',now-7*DAY,now),
+    stmt(env,newsSelect+' WHERE simulated=0 AND coalesce(observed_update,revised,published)>? AND coalesce(observed_update,revised,published)<=? ORDER BY coalesce(observed_update,revised,published) DESC LIMIT 10000',now-7*DAY,now),
     stmt(env,"SELECT details FROM events WHERE status NOT IN ('simulated','reconstruction') AND occurred>? AND occurred<=? ORDER BY occurred DESC LIMIT 10000",now-7*DAY,now),
     stmt(env,'SELECT p.* FROM predictions p JOIN (SELECT conflict_id,max(as_of) t FROM predictions GROUP BY conflict_id) latest ON p.conflict_id=latest.conflict_id AND p.as_of=latest.t')
   ])
@@ -25,7 +25,7 @@ export async function rollup(env:Env,now:number,simulationTick:number){
     const reading=measure(c,points.filter(e=>e.status!=='disputed'),items,at)
     statements.push(readingStatement(env,c,reading))
     const prev=predictions.get(c.id)
-    const key=await fingerprint(items.slice(0,24).map(a=>a.id+'/'+(a.revision??0)).join()+':'+reading.score+':'+points.slice(0,24).map(e=>e.id+e.status).join())
+    const key=await fingerprint('signals-v2:'+items.slice(0,24).map(a=>a.id+'/'+(a.revision??0)).join()+':'+reading.score+':'+points.slice(0,24).map(e=>e.id+e.status).join())
     const sim=c.mode==='simulation'
     if(!items.length||prev?.evidence_key===key&&prev.as_of>at-6*3600000)return
     const base=weightedOutlook(c,reading,points,items,at)

@@ -1,9 +1,10 @@
+import {editionAt} from '../../shared/time'
 import {Hono} from 'hono'
 import {allConflicts,byId} from '../../shared/catalog'
-import {DAY,PERIOD,type LiveState,type NewsArticle,type Reading,type SourceStatus} from '../../shared/types'
+import {DAY,PERIOD,type LiveState,type NewsArticle,type Reading,type SourceStatus,type LinkedArticle,type EvidencePage} from '../../shared/types'
 import {generateTraining} from '../../data/simulated/strait'
 import {json,stmt,type Context,type Env} from '../env'
-import {newsSelect,parseEvent,parseArticle,servePack} from '../storage'
+import {newsSelect,reportSelect,parseEvent,parseArticle,servePack} from '../storage'
 import {enabled,schedule,type FeedStatus} from '../scheduler'
 import {otherEpisode} from '../ingestion/extract'
 import {sources} from '../ingestion/sources'
@@ -48,7 +49,7 @@ api.get('/conflicts/:id',async c=>{
   const now=Date.now(),env=c.env
   const [events,articles,latest,score]=await env.DB.batch([
     stmt(env,'SELECT details FROM events WHERE conflict_id=? AND occurred<=? ORDER BY occurred DESC,id DESC LIMIT 500',id,now),
-    stmt(env,newsSelect+' WHERE conflict_id=? AND coalesce(revised,published)>? ORDER BY coalesce(revised,published) DESC,id DESC LIMIT 420',id,now-7*DAY),
+    stmt(env,reportSelect+' WHERE conflict_id=? AND coalesce(observed_update,revised,published)>? ORDER BY coalesce(observed_update,revised,published) DESC,id DESC LIMIT 420',id,now-7*DAY),
     stmt(env,'SELECT * FROM predictions WHERE conflict_id=? ORDER BY as_of DESC LIMIT 1',id),
     stmt(env,'SELECT signals FROM readings WHERE conflict_id=?',id)
   ])
@@ -76,7 +77,7 @@ api.get('/conflicts/:id',async c=>{
       }
     }
   }
-  state.updated=Math.max(0,state.events.at(-1)?.timestamp??0,...state.articles.map(a=>a.revised??a.published))||undefined
+  state.updated=Math.max(0,state.events.at(-1)?.timestamp??0,...state.articles.map(editionAt))||undefined
   return json(state)
 })
 api.get('/conflicts/:id/events',async c=>{
@@ -88,6 +89,26 @@ api.get('/conflicts/:id/events',async c=>{
   const query=await stmt(c.env,'SELECT details,occurred,id FROM events WHERE conflict_id=? AND (occurred,id)<(?,?) ORDER BY occurred DESC,id DESC LIMIT 501',id,before,marker??'').all<{details:string;occurred:number;id:string}>()
   const records=query.results.slice(0,500),last=records.at(-1)
   return json({events:records.map(parseEvent).reverse(),next:query.results.length>500&&last?last.occurred+':'+last.id:null})
+})
+// Page through all reports behind a single claim on demand. This only exposes
+// public citation fields. Article bodies, object keys and job metadata stay private.
+api.get('/conflicts/:id/events/:event/sources',async c=>{
+  const id=c.req.param('id'),event=c.req.param('event'),cursor=c.req.query('before')
+  if(!byId.has(id)||!/^[a-zA-Z0-9-]{1,100}$/.test(event))return json({error:'Unknown event'},404)
+  if(cursor!==undefined&&!/^\d{1,15}:[a-f0-9]{40}$/.test(cursor))return json({error:'Invalid cursor'},400)
+  const [stamp,marker]=cursor?.split(':')??[]
+  const before=cursor?Number(stamp):Date.now()+1
+  const rows=await stmt(c.env,`SELECT a.id,a.publisher,a.url,a.title,coalesce(a.observed_update,a.revised,a.published) AS published,a.observed_update IS NOT NULL AS observed,
+    CASE WHEN e.independent_key LIKE 'statement:%' OR e.independent_key LIKE 'wire:%' THEN substr(e.independent_key,instr(e.independent_key,':')+1) END AS origin,
+    CASE WHEN a.source_role='context' OR e.independent_key='context' OR e.stance NOT IN ('dispute','report') THEN 'context' ELSE e.stance END AS stance
+    FROM event_evidence e JOIN news_articles a ON a.id=e.article_id JOIN events v ON v.id=e.event_id
+    WHERE e.event_id=? AND v.conflict_id=? AND a.conflict_id=? AND a.simulated=0
+    AND (coalesce(a.observed_update,a.revised,a.published),a.id)<(?,?)
+    ORDER BY coalesce(a.observed_update,a.revised,a.published) DESC,a.id DESC LIMIT 21`,event,id,id,before,marker??'')
+    .all<LinkedArticle&{id:string}>()
+  const page=rows.results.slice(0,20),last=page.at(-1)
+  const result:EvidencePage={items:page.map(({id,observed,...item})=>({...item,observed:observed?true:undefined})),next:rows.results.length>20&&last?last.published+':'+last.id:null}
+  return json(result)
 })
 api.get('/conflicts/:id/territory',async c=>{
   const id=c.req.param('id')

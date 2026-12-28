@@ -10,7 +10,7 @@ const compact=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',timeZ
 export const dateOf=(ts:string|number,short=false)=>(short?compact:normal).format(new Date(ts))
 export const atUTC=(ts:number,seconds=false)=>new Date(ts).toISOString().slice(11,seconds?19:16)
 export const iso=(ts:number)=>new Date(ts).toISOString()
-export const editionAt=(entry:{published:number;revised?:number|null;updated?:number})=>entry.revised??entry.updated??entry.published
+export const editionAt=(entry:{published:number;revised?:number|null;updated?:number;observedUpdate?:number|null})=>entry.observedUpdate??entry.revised??entry.updated??entry.published
 export const dayFloor=(ts:number)=>Math.floor(ts/DAY)*DAY
 export function through<T>(rows:readonly T[],target:number,time:(val:T)=>number){
   let lo=0,hi=rows.length

@@ -3,7 +3,7 @@ import type {Entry} from './feed'
 import {normalizeURL} from './feed'
 import type {Conflict,EventType,LonLat,NewsArticle,WarEvent} from '../../shared/types'
 import {unitFor} from '../../shared/types'
-import {clamp,dayFloor} from '../../shared/time'
+import {clamp,dayFloor,editionAt} from '../../shared/time'
 import {byId} from '../../shared/catalog'
 import gazetteer from '../../data/conflicts/places.json'
 import {fingerprint} from '../env'
@@ -48,7 +48,7 @@ export function relate(source:Source,entry:Entry){
   const episode=byId.get('cuba')!
   const cuba=cubaTerms
   const differentPlace=otherEpisode('cuba',entry.title)
-  if((cuba.some(k=>has(title,k))||!differentPlace&&cuba.some(k=>has(text,k))&&/\b(havana|habana|cuba|kuba|havanna)\b.{0,75}\b(strike|attack|bombing|ataque|agresion)|\b(strikes?|attacks?|bombing|ataques?|bombardeo|agresion)\b.{0,56}\b(havana|habana|cuba|kuba|havanna)\b/.test(text))&&(entry.updated??entry.published)>=Date.parse(episode.start))return [episode]
+  if((cuba.some(k=>has(title,k))||!differentPlace&&cuba.some(k=>has(text,k))&&/\b(havana|habana|cuba|kuba|havanna)\b.{0,75}\b(strike|attack|bombing|ataque|agresion)|\b(strikes?|attacks?|bombing|ataques?|bombardeo|agresion)\b.{0,56}\b(havana|habana|cuba|kuba|havanna)\b/.test(text))&&editionAt(entry)>=Date.parse(episode.start))return [episode]
   const matches:{c:Conflict;rank:number}[]=[]
   for(const id of source.scope){
     const c=byId.get(id)
@@ -118,12 +118,12 @@ export function openingCoverage(c:Conflict,entry:Entry){
   if(additionalStrike.test(h)&&!reaction.test(h.replace(/^live updates /,'')))return false
   if(reaction.test(h))return true
   if(/\b(cease ?fire|mediation|evacuat\w*|blockade|humanitarian|naval patrol|negotiations?|alto el fuego|negociaciones|diplomatic talks|peace talks|evacuacion|aid convoy|humanitaria|ground offensive|incursion|withdrawal)\b/.test(h))return false
-  return (entry.updated??entry.published)<Date.parse(c.start)+24*3600000
+  return editionAt(entry)<Date.parse(c.start)+24*3600000
 }
 export interface Candidate {c:Conflict;entry:Entry;article:NewsArticle;fingerprint:string;source:Source;event?:WarEvent;stance:'report'|'dispute'|'structured'|'context'}
 export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):Promise<Candidate>{
   const {title,description,published,url}=entry
-  const at=entry.updated??published
+  const at=editionAt(entry)
   const id=await fingerprint(c.id+'|'+url)
   const actors=mentioned(c,title+' '+description)
   const article:NewsArticle={id,conflictId:c.id,title,url,source:s.name,perspective:s.perspective,language:s.language,published,fetched:now,rhetoric:tone(title),subjects:actors}
@@ -136,7 +136,7 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
     if(shift&&at>=Date.parse(c.start)&&s.kind==='rss'){
       candidate.stance=shift.disputed?'dispute':'report'
       candidate.event={id:'article-'+id,conflictId:c.id,title:shift.title,actor:shift.actor,relations:shift.relations,
-        event_type:'diplomatic_shift',unit_type:null,published:at,timestamp:at,precision:'minute',timeBasis:'publication',
+        event_type:'diplomatic_shift',unit_type:null,published:at,timestamp:at,precision:'minute',timeBasis:entry.observedUpdate?'observation':'publication',
         coordinates:null,precisionKm:null,confidence:null,source_urls:[url],source:s.name,
         status:shift.disputed?'disputed':'reported',articleIds:[id]}
     }
@@ -156,7 +156,7 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   const actorList=mentioned(c,title)
   const actor=actorList.length?actorList.join(' · '):'Attribution pending'
   candidate.stance=disputed?'dispute':'report'
-  candidate.event={id:'article-'+id,conflictId:c.id,title,actor,event_type,unit_type:unitFor[event_type],published:at,timestamp:at,precision:'minute',timeBasis:'publication',
+  candidate.event={id:'article-'+id,conflictId:c.id,title,language:s.language,actor,event_type,unit_type:unitFor[event_type],published:at,timestamp:at,precision:'minute',timeBasis:entry.observedUpdate?'observation':'publication',
     coordinates:null,precisionKm:null,confidence:null,...loc,source_urls:[url],source:s.name,status:disputed?'disputed':'reported',articleIds:[id],
   }
   return candidate

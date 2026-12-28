@@ -10,14 +10,14 @@ import type {WarEvent,NewsArticle} from '../../shared/types'
 import {augment} from '../intelligence/provider'
 import {clusterId,consolidate,judgeVersion,needsReview,pendingReview,openingClaims,originOf,publisherGroup,reviewed,type Claim,type Evidence} from './judging'
 
-type Prior={origin:string|null;source_role:NewsArticle['role']|null;id:string;published:number;revised:number|null;fetched:number;fingerprint:string;assessed:number;revision:number;source_id:string;links:string|null;contextOnly:number}
+type Prior={origin:string|null;source_role:NewsArticle['role']|null;id:string;published:number;revised:number|null;observedUpdate:number|null;fetched:number;fingerprint:string;assessed:number;revision:number;source_id:string;links:string|null;contextOnly:number}
 async function reconcile(env:Env,ids:string[],now:number){
   if(!ids.length)return
   const query=JSON.stringify([...new Set(ids)])
   const [events,evidence]=await env.DB.batch([
     stmt(env,'SELECT id,details FROM events WHERE id IN (SELECT value FROM json_each(?))',query),
     stmt(env,`SELECT e.event_id,e.article_id,e.independent_key,e.stance,e.claim_json,e.seen,
-      a.title,a.url,a.fingerprint,a.publisher,a.publisher_group,a.source_role,coalesce(a.revised,a.published) AS published
+      a.title,a.url,a.fingerprint,a.publisher,a.publisher_group,a.source_role,a.observed_update IS NOT NULL AS observed,coalesce(a.observed_update,a.revised,a.published) AS published
       FROM event_evidence e JOIN news_articles a ON a.id=e.article_id
       WHERE e.event_id IN (SELECT value FROM json_each(?))`,query)
   ])
@@ -57,18 +57,18 @@ function changed(row:Candidate,old?:Prior){
   // Only the source that owns the URL can revise it. A structured feed
   // discovered first may be superseded by primary RSS coverage.
   if(old.source_id!==row.source.id&&!['gdelt','acled'].includes(old.source_id))return false
-  return needsReview(old.assessed,row.entry.title)||old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
+  return needsReview(old.assessed,row.entry.title,old.origin,old.observedUpdate)||old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
 }
 const articleSQL=`INSERT INTO news_articles
   (id,conflict_id,source_id,title,url,publisher,perspective,language,published,fetched,rhetoric,fingerprint,simulated,raw_key,subjects,
-  first_seen,revised,origin,publisher_group,source_role,revision,assessed)
-  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?)
+  first_seen,revised,origin,publisher_group,source_role,revision,assessed,observed_update)
+  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?)
   ON CONFLICT(id) DO UPDATE SET
   source_id=excluded.source_id,title=excluded.title,publisher=excluded.publisher,perspective=excluded.perspective,language=excluded.language,
   published=excluded.published,fetched=excluded.fetched,rhetoric=excluded.rhetoric,fingerprint=excluded.fingerprint,
   raw_key=excluded.raw_key,subjects=excluded.subjects,first_seen=coalesce(news_articles.first_seen,news_articles.fetched),
   revised=excluded.revised,origin=excluded.origin,publisher_group=excluded.publisher_group,source_role=excluded.source_role,
-  revision=excluded.revision,assessed=excluded.assessed
+  revision=excluded.revision,assessed=excluded.assessed,observed_update=excluded.observed_update
   WHERE news_articles.fetched<=excluded.fetched AND news_articles.revision<excluded.revision`
 
 export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now:number,backfill=false){
@@ -83,16 +83,26 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
   const values=[...byId.values()]
   for(let offset=0;offset<values.length;offset+=50){
     const chunk=values.slice(offset,offset+50)
-    const existing=await stmt(env,`SELECT a.id,a.origin,a.source_role,a.fingerprint,a.published,a.revised,a.fetched,a.source_id,a.assessed,a.revision,a.source_role='context' AS contextOnly,
+    const existing=await stmt(env,`SELECT a.id,a.origin,a.source_role,a.fingerprint,a.published,a.revised,a.observed_update AS observedUpdate,a.fetched,a.source_id,a.assessed,a.revision,a.source_role='context' AS contextOnly,
       (SELECT group_concat(event_id) FROM event_evidence WHERE article_id=a.id) AS links
       FROM news_articles a WHERE a.id IN (SELECT value FROM json_each(?))`,JSON.stringify(chunk.map(r=>r.article.id))).all<Prior>()
     const prior=new Map(existing.results.map(row=>[row.id,row]))
     const fresh=chunk.filter(r=>{
       const old=prior.get(r.article.id)
-      return backfill?!!old&&needsReview(old.assessed,r.entry.title)&&old.source_id===source.id:changed(r,old)
+      return backfill?!!old&&needsReview(old.assessed,r.entry.title,old.origin,old.observedUpdate)&&old.source_id===source.id:changed(r,old)
     })
     if(!fresh.length)continue
     if(source.kind==='rss'&&!backfill){
+      for(const [i,row] of fresh.entries()){
+        const old=prior.get(row.article.id)
+        if(!old||old.source_id!==source.id)continue
+        const publisherTime=row.entry.updated??row.entry.published
+        if(publisherTime>(old.revised??old.published))continue
+        // Some live blogs change only the headline. Re-run the rules at the
+        // time we observed that edition, without redating the original story.
+        const observedUpdate=old.fingerprint!==row.fingerprint?now:old.observedUpdate
+        if(observedUpdate)fresh[i]=await makeCandidate(row.c,source,{...row.entry,observedUpdate},now)
+      }
       const aiRows=fresh.filter(r=>!mentionsTies(fold(r.entry.title))&&(!prior.has(r.article.id)||prior.get(r.article.id)!.fingerprint!==r.fingerprint))
       note=await augment(env,aiRows)||note
     }
@@ -108,8 +118,13 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
       // Version 2 persisted wire and speaker lineage. Reuse it for stored
       // headlines whose byline may no longer be present in the feed.
       const lineage=backfill&&old&&old.assessed>=2&&old.origin&&old.source_role?old:undefined
-      const speaker=row.event?.relations?originOf(row):undefined
-      const origin=backfill?lineage?(speaker?.startsWith('statement:')?speaker:lineage.origin!):'context':originOf(row)
+      let origin=originOf(row)
+      if(backfill&&!origin.startsWith('statement:')){
+        // Without the original byline/lead, a weak attribution must not be
+        // promoted to an independent account on a later pass.
+        if(!lineage||lineage.origin!.startsWith('statement:'))origin='context'
+        else if(!row.event?.relations)origin=lineage.origin!
+      }
       const group=publisherGroup(source)
       const revision=(old?.revision??0)+1
       // A rolling headline may republish the same URL with a newer pubDate.
@@ -119,7 +134,7 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
       const updated=editionTime>published?editionTime:old?.revised??null
       const role=backfill?lineage?.source_role??'context':source.role??(source.kind==='rss'?'press':'context')
       statements.push(stmt(env,articleSQL,a.id,a.conflictId,source.id,a.title,a.url,a.source,a.perspective,a.language,published,now,a.rhetoric,
-        row.fingerprint,key,JSON.stringify(a.subjects??[]),now,updated,origin,group,role,revision,judgeVersion))
+        row.fingerprint,key,JSON.stringify(a.subjects??[]),now,updated,origin,group,role,revision,judgeVersion,row.entry.observedUpdate??null))
       statements.push(stmt(env,`INSERT OR IGNORE INTO article_revisions(article_id,revision,observed,fingerprint,object_key)
         SELECT id,revision,fetched,fingerprint,raw_key FROM news_articles WHERE id=? AND raw_key=?`,a.id,key))
       conflicts.add(row.c.id)
@@ -139,7 +154,7 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
         statements.push(stmt(env,`INSERT OR REPLACE INTO event_evidence(event_id,article_id,independent_key,stance,claim_json,seen)
           SELECT ?,id,?,?,?,? FROM news_articles WHERE id=? AND raw_key=?`,e.id,origin,stance,reviewed.has(e.id)?null:JSON.stringify(e),now,a.id,key))
       }
-      history.push({article:{...a,published,origin,group,role,revision,revised:updated},claims:claims.map(({event,stance})=>({event,stance})),source:source.id})
+      history.push({article:{...a,published,origin,group,role,revision,revised:updated,observedUpdate:row.entry.observedUpdate},claims:claims.map(({event,stance})=>({event,stance})),source:source.id})
     }
     // Preserve normalized editions and evidence, not article bodies or markup.
     await env.SNAPSHOTS.put(key,JSON.stringify(history),{httpMetadata:{contentType:'application/json'}})
@@ -154,14 +169,14 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
 // Keep it as context until its publisher returns a complete copy. Never ask an LLM
 // to recover missing information from old headlines.
 export async function reviewExisting(env:Env,source:Source,now:number){
-  const legacy=await stmt(env,`SELECT conflict_id,title,published,url,revised FROM news_articles
-    WHERE source_id=? AND simulated=0 AND ${pendingReview} AND coalesce(revised,published)>=?
-    ORDER BY coalesce(revised,published) DESC LIMIT 40`,source.id,judgeVersion,now-7*DAY)
-    .all<{conflict_id:string;title:string;published:number;url:string;revised?:number}>()
+  const legacy=await stmt(env,`SELECT conflict_id,title,published,url,revised,observed_update AS observedUpdate FROM news_articles
+    WHERE source_id=? AND simulated=0 AND ${pendingReview} AND coalesce(observed_update,revised,published)>=?
+    ORDER BY coalesce(observed_update,revised,published) DESC LIMIT 40`,source.id,judgeVersion,now-7*DAY)
+    .all<{conflict_id:string;title:string;published:number;url:string;revised?:number;observedUpdate?:number}>()
   const records:Candidate[]=[]
   for(const a of legacy.results){
     const c=catalog.get(a.conflict_id)
-    if(c)records.push(await makeCandidate(c,source,{title:a.title,published:a.published,url:a.url,updated:a.revised??undefined,description:''},now))
+    if(c)records.push(await makeCandidate(c,source,{title:a.title,published:a.published,url:a.url,updated:a.revised??undefined,observedUpdate:a.observedUpdate??undefined,description:''},now))
   }
   if(records.length)await storeCandidates(env,source,records,now,true)
 }

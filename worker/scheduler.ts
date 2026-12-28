@@ -104,7 +104,7 @@ async function finalize(env:Env,tick:number){
       // Old headlines missing a byline still provide context, but cannot independently
       // corroborate an alert. Run this only after fresh copies have had priority.
       const legacy=await stmt(env,`SELECT DISTINCT source_id FROM news_articles WHERE ${pendingReview} AND simulated=0
-        AND coalesce(revised,published)>=? AND source_id NOT IN ('acled','gdelt') LIMIT 75`,judgeVersion,now-7*DAY).all<{source_id:string}>()
+        AND coalesce(observed_update,revised,published)>=? AND source_id NOT IN ('acled','gdelt') LIMIT 75`,judgeVersion,now-7*DAY).all<{source_id:string}>()
       if(legacy.results.length)await env.POLL.sendBatch(legacy.results.map(s=>({body:{kind:'review' as const,id:s.source_id}})))
       const failures=await rollup(env,now,Math.floor(tick/PERIOD)*PERIOD)
       await stmt(env,"INSERT OR REPLACE INTO system_meta VALUES('outlook_fallback',?)",JSON.stringify(failures)).run()

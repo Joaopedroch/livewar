@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {reportedFigures,conciseHeadline,havanaClaims} from '../shared/briefing'
+import {reportedFigures,conciseHeadline,havanaClaims,headlineFigures,groupedReports} from '../shared/briefing'
 import {sourceIndex,sources} from '../worker/ingestion/sources'
 import {relate,makeCandidate} from '../worker/ingestion/extract'
 import {parseFeed} from '../worker/ingestion/feed'
@@ -49,4 +49,61 @@ it('registers each catalog feed once and covers every monitored conflict',()=>{
   for(const c of byId.values())if(c.mode==='monitored'){
     expect(sources.some(s=>s.kind==='rss'&&s.scope.includes(c.id)&&s.scope.length<20),c.id).toBe(true)
   }
+})
+
+it('drops only live-blog wrappers and keeps the attribution and uncertainty in the brief',()=>{
+  const examples=[
+    ['Watch Live: US officials discuss the strike','US officials discuss the strike'],
+    ['🔴 En direct : Les autorités annoncent une enquête','Les autorités annoncent une enquête'],
+    ['Ataque de EE UU a Cuba, en vivo | Cuba rompe relaciones con Washington','Cuba rompe relaciones con Washington'],
+    ['Cuba strike live updates: US warned Cuban leaders, sources say','US warned Cuban leaders, sources say'],
+    ['Kuba-News: Kuba bricht diplomatische Beziehungen zu USA ab','Kuba bricht diplomatische Beziehungen zu USA ab'],
+    ['EUA atacam Cuba, que anuncia rompimento; ACOMPANHE','EUA atacam Cuba, que anuncia rompimento'],
+    ['Witnesses describe a live broadcast','Witnesses describe a live broadcast'],
+    ['Direct talks could resume','Direct talks could resume'],
+    ['Cuba rompe relaciones con Washington y expulsa a su personal diplomático Imagen de la bahía de La Habana la mañana de este lunes.','Cuba rompe relaciones con Washington y expulsa a su personal diplomático']
+  ]
+  for(const [full,brief] of examples)expect(conciseHeadline(full)).toBe(brief)
+  expect(headlineFigures('Airstrikes injure one person — president')).toMatchObject([{name:'Injuries',value:'1 reported'}])
+  expect(headlineFigures('Up to 5,140 people injured')).toMatchObject([{name:'Injuries',value:'up to 5,140 reported'}])
+  expect(headlineFigures('At least 18 dead and 25 injured')).toMatchObject([{name:'Injuries',value:'25 reported'},{name:'Deaths',value:'at least 18 reported'}])
+  for(const text of ['Will there be 40 injured?','Roughly 6 injured','1 in 5 injured','Fewer than 30 dead','One of 12 wounded','Hoax claims 10 dead','3 or 4 dead','3–4 wounded','1 500 injured','1.200 wounded','Correction to 4 injured','Claims of 12 dead unverified'])expect(headlineFigures(text),text).toEqual([])
+})
+
+it('recognizes explicit outcomes across all feed languages and retains the qualifiers',()=>{
+  const examples=[
+    ['es','Cuba confirma un herido tras el ataque','Injuries','1'],
+    ['fr','Cuba : un blessé dans les frappes','Injuries','1'],
+    ['de','Mindestens 7 Verletzte nach Explosion','Injuries','at least 7'],
+    ['en','Airstrike leaves 9 wounded','Injuries','9'],
+    ['pt','Ataque deixa pelo menos 3 mortos','Deaths','at least 3'],
+    ['uk','Щонайменше 8 поранених у місті','Injuries','at least 8'],
+    ['ru','В городе 12 погибших','Deaths','12'],
+    ['ar','ما لا يقل عن ٧ جرحى','Injuries','at least 7'],
+    ['fa','حداقل ۴ کشته','Deaths','at least 4'],
+    ['it','Attacco aereo, 3 feriti','Injuries','3']
+  ]
+  for(const [lang,title,name,number] of examples)expect(headlineFigures(title,lang),title).toEqual([{name,value:number+' reported',kind:'reported'}])
+  const withheld=[
+    ['es','Falsa la cifra de 12 heridos'],['es','Entre 10 y 20 muertos'],['es','No hay un herido'],['es','Más de 1.500 heridos'],
+    ['fr','Pas de preuve des 12 morts'],['fr','Près de 20 blessés'],['de','Etwa 30 Tote'],['pt','Quase 10 feridos'],
+    ['uk','Майже 10 поранених'],['ru','Не подтверждены 9 погибших'],['ar','حوالي ٥ قتلى'],['fa','حدود ۱۲ مجروح'],
+    ['it','Tra 5 e 9 morti'],['es','Un herido y 5 heridos en dos accidentes'],['es','Un herido en el primer informe, 4 heridos en el segundo']
+  ]
+  for(const [lang,title] of withheld)expect(headlineFigures(title,lang),title).toEqual([])
+})
+
+it('groups one cited claim without merging a different count, date, speaker, dispute or perspective',()=>{
+  const base={id:'a',conflictId:'cuba',title:'Cuba reports one person wounded',claimIds:['cuba-impact'],published:now,language:'en',perspective:'US press',source:'Desk A',url:'https://a.example',origin:'statement:Cuban presidency',rhetoric:20,fetched:now}
+  const items=[base,
+    {...base,id:'b',language:'es',title:'Cuba confirma un herido',perspective:'Spanish press',source:'Desk B'},
+    {...base,id:'c',title:'Cuba reports 2 people injured',source:'Desk C'},
+    {...base,id:'d',origin:'wire:Associated Press',source:'Desk D'},
+    {...base,id:'e',claimIds:undefined,source:'Desk E'},
+    {...base,id:'f',published:now-86400000,source:'Desk F'},
+    {...base,id:'g',claimIds:['another'],source:'Desk G'}]
+  const groups=groupedReports(items,'All perspectives')
+  expect(groups).toHaveLength(6)
+  expect(groups[0].related.map(a=>a.id)).toEqual(['b'])
+  expect(groupedReports(items,'Spanish press')).toEqual([{lead:items[1],related:[]}])
 })

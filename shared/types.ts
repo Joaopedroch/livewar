@@ -19,27 +19,32 @@ export interface Conflict {
 export type SourceRole='official'|'context'|'press'
 export interface Assessment {
   independent:number; publishers?:number; total:number; disputed:number; opposing?:number; checked:number; reason:string
-  sources:{publisher:string;url:string;published:number;weight:'counted'|'same origin'|'dispute'|'context';origin?:string}[]
+  sources:{publisher:string;url:string;published:number;observed?:boolean;weight:'counted'|'same origin'|'dispute'|'context';origin?:string}[]
 }
+export interface LinkedArticle {
+  url:string; publisher:string; title:string; published:number; observed?:boolean; origin?:string
+  stance:'report'|'dispute'|'context'
+}
+export type EvidencePage={items:LinkedArticle[];next:string|null}
 export type Relations={action:'sever'|'suspend'|'restore';partner:string}
 export interface WarEvent {
-  relations?:Relations
+  relations?:Relations; language?:string
   assessment?:Assessment; model?:Model; theater?:string
   id:string; conflictId:string; timestamp:number; end?:number; published?:number; event_type:EventType
   unit_type:Unit|null; actor:string; title:string; coordinates:LonLat|null; precisionKm:number|null
   precision:'minute'|'day'|'range'; source_urls:string[]; source:string; confidence:number|null
   status:'dataset'|'candidate'|'simulated'|'reconstruction'|'reported'|'corroborated'|'disputed'
-  timeBasis?:'publication'|'estimate'; summary?:string; path?:LonLat[]; side?:number; weight?:number; place?:string; articleIds?:string[]
+  timeBasis?:'publication'|'estimate'|'observation'; summary?:string; path?:LonLat[]; side?:number; weight?:number; place?:string; articleIds?:string[]
 }
 export interface NewsArticle {
   id:string; conflictId:string; title:string; url:string; source:string; perspective:string
-  language:string; published:number; fetched:number; rhetoric:number; simulated?:boolean; subjects?:string[]
-  firstSeen?:number; revised?:number; origin?:string; revision?:number; role?:SourceRole; group?:string
+  language:string; published:number; fetched:number; rhetoric:number; simulated?:boolean; subjects?:string[]; claimIds?:string[]
+  firstSeen?:number; revised?:number; observedUpdate?:number; origin?:string; revision?:number; role?:SourceRole; group?:string
 }
 export type Control=FeatureCollection<Polygon|MultiPolygon|LineString|MultiLineString,{side:number;label:string;contextKm?:number}>
 export interface Snapshot {display?:Control; theater?:string; until?:number; id:string; conflictId:string; timestamp:number; label:string; data:Control; source:string; url:string; status:'reconstruction'|'simulated'|'reported'}
 export interface Prediction {
-  title:string; probability:number; reason:string; citations:string[]
+  title:string; probability:number; reason:string; citations:string[]; factors?:{name:string;value:string}[]
 }
 export interface Outlook {
   asOf:number; model:string; horizon:number; scenarios:Prediction[]; simulated:boolean

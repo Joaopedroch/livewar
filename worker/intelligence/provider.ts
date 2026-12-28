@@ -54,10 +54,10 @@ export function applyExtraction(rows:Candidate[],raw:unknown){
     const ll=data.coordinates
     const verified=loc&&(!ll||Math.abs(loc.coordinates[0]-ll.lng)<.6&&Math.abs(loc.coordinates[1]-ll.lat)<.45&&ll.confidence>=0&&ll.confidence<=1)?loc:null
     const actor=c.parties.includes(data.actor)?data.actor:'Attribution pending'
-    const event:WarEvent={id:'article-'+article.id,conflictId:c.id,title:entry.title,actor,event_type:data.event_type,unit_type:data.unit_type,source:article.source,
+    const event:WarEvent={id:'article-'+article.id,conflictId:c.id,title:entry.title,language:article.language,actor,event_type:data.event_type,unit_type:data.unit_type,source:article.source,
       coordinates:verified?.coordinates??null,precisionKm:verified?clamp(Math.round(ll?.precision_km??25),25,300):null,
       confidence:verified?Math.min(ll?.confidence??.65,verified.confidence):null,place:verified?.place,
-      precision:'minute',timeBasis:dateKnown?undefined:'publication',timestamp,published:editionAt(entry),source_urls:[entry.url],articleIds:[article.id],status:report.disputed?'disputed':'reported',
+      precision:'minute',timeBasis:dateKnown?undefined:entry.observedUpdate?'observation':'publication',timestamp,published:editionAt(entry),source_urls:[entry.url],articleIds:[article.id],status:report.disputed?'disputed':'reported',
       summary:clean(data.summary,180)}
     return {rhetoric,event}
   })
@@ -94,6 +94,6 @@ export async function aiOutlook(env:Env,c:Conflict,reading:Reading,events:WarEve
   if(!env.OPENAI_API_KEY||evidence.length<3||new Set(evidence.map(a=>a.source)).size<2||c.mode!=='monitored')return null
   const patterns=events.filter(e=>e.timestamp>now-3*DAY&&e.status!=='disputed').slice(0,60).map(e=>[e.event_type,e.unit_type,e.actor,e.status])
   const prompt='Estimate 3–5 mutually distinct broad geopolitical developments for the next 72 hours. Consider escalation, aggregate air and ground activity, aid access, displacement, diplomacy and de-escalation. Provide relative probability weights totaling 100. No recommendations, tactical detail, geographic predictions of attacks, or precise timings. Give each a title below 70 characters and concise reasoning under 240 characters explaining uncertainty. Cite 1–3 exact provided article ids for every scenario. No URLs.'
-  const input={conflict:c.name,reading,patterns,evidence:evidence.map(({id,title,source,published,revised,perspective})=>({id,title,source,published,revised,perspective}))}
+  const input={conflict:c.name,reading,patterns,evidence:evidence.map(({id,title,source,published,revised,observedUpdate,perspective})=>({id,title,source,published,revised,observedUpdate,perspective}))}
   return validateOutlook(await ask(env,'geopolitical_scenarios',speculation,prompt,input),evidence,env.OPENAI_MODEL,now)
 }

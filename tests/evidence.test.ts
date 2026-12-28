@@ -99,3 +99,32 @@ it('selects the most recent eligible edition even on an older URL and orders the
     expect(f.row('SELECT published,revised FROM news_articles WHERE simulated=0')).toMatchObject({published:Date.parse(old),revised:feed.latest})
   }
 })
+
+it('requires a speaker and attribution to agree and keeps a state outlet distinct from an official quote',async()=>{
+  const cuba=(title:string,description='',s=source('desk'))=>row(s,title,description,now,'cuba').then(originOf)
+  expect(await cuba("Cuba 'combat-ready' after 'limited blow' from US, president says",
+    'Cuban President Miguel Díaz-Canel said the country was ready to respond to attacks by the Trump administration.')).toBe('statement:Cuban presidency')
+  expect(await cuba("Trump says the strike targeted drones in Cuba")).toBe('statement:US administration')
+  expect(await cuba("US strike hit Havana, says Cuban President Miguel Díaz-Canel")).toBe('statement:Cuban presidency')
+  expect(await cuba("El senador critica a Trump por el ataque cubano")).toBe('publisher:desk')
+  expect(await cuba("Cuba's drone program may be limited, experts say",'Trump said the operation was successful.')).toBe('publisher:desk')
+  expect(await cuba("Para Díaz-Canel, un momento crítico en Cuba")).toBe('publisher:desk')
+  expect(await cuba("Europe rejects US strike on Cuba",'',{...source('prensa','cu-state'),role:'official'})).toBe('official:cu-state')
+  expect(await originOf(await row(source('b'),'Kyiv hit by artillery, Ukrainian officials say'))).toBe('statement:Ukrainian government')
+})
+it('returns every report for one claim through a stable cursor without exposing internal fields',async()=>{
+  const {api}=await import('../worker/api/state')
+  const f=await fixture()
+  for(let i=0;i<24;i++)await add(f,await row(source('paper'+i),'US launches military strikes on Cuba','',now,'cuba'))
+  const url='/conflicts/cuba/events/cuba-onset/sources'
+  const first=await (await api.request(url,{},f.env)).json() as {items:{url:string}[];next:string}
+  expect(first.items).toHaveLength(20)
+  expect(first.next).toMatch(/^\d+:[a-f0-9]{40}$/)
+  expect(Object.keys(first.items[0]).sort()).toEqual(['origin','published','publisher','stance','title','url'])
+  const next=await (await api.request(url+'?before='+encodeURIComponent(first.next),{},f.env)).json() as typeof first
+  expect(next.next).toBeNull()
+  expect(new Set([...first.items,...next.items].map(r=>r.url)).size).toBe(24)
+  expect((await api.request(url+'?before=bad',{},f.env)).status).toBe(400)
+  const wrong=await (await api.request(url.replace('/cuba/','/ukraine/'),{},f.env)).json()
+  expect(wrong).toMatchObject({items:[],next:null})
+})

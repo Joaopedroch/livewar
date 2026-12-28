@@ -1,3 +1,5 @@
+import {editionAt} from '../../shared/time'
+import {identifySpeaker} from './speakers'
 import {mentionsTies} from './relations'
 import type {Source} from './sources'
 import {otherEpisode,type Candidate} from './extract'
@@ -9,12 +11,13 @@ import cuba from '../../public/history/cuba.json'
 
 export const publisherGroup=(s:Source)=>s.group??s.id
 export const reviewed=new Map((cuba as WarEvent[]).map(e=>[e.id,e]))
-export const judgeVersion=4
-// The new rule only applies to diplomatic language. Recheck matching
-// headlines on rolling URLs, preserving existing attributions on other news.
+export const judgeVersion=6
+// Revisit only the affected rows. Version 4 changed bilateral claims,
+// version 5 verifies speakers, version 6 corrects silent revisions.
 const updatedTerms=['diplom','relaciones','relações','relacoes','ties with']
-export const pendingReview="(assessed<2 OR (assessed<? AND ("+updatedTerms.map(t=>"title LIKE '%"+t+"%'").join(' OR ')+")))"
-export const needsReview=(version:number,title:string)=>version<2||version<judgeVersion&&updatedTerms.some(t=>title.toLowerCase().includes(t))
+export const pendingReview="(assessed<2 OR (assessed<5 AND origin LIKE 'statement:%') OR (assessed<? AND observed_update IS NOT NULL) OR (assessed<4 AND ("+updatedTerms.map(t=>"title LIKE '%"+t+"%'").join(' OR ')+")))"
+export const needsReview=(version:number,title:string,origin?:string|null,observedUpdate?:number|null)=>version<2||
+  version<judgeVersion&&!!observedUpdate||version<5&&!!origin?.startsWith('statement:')||version<4&&updatedTerms.some(t=>title.toLowerCase().includes(t))
 function firstAnnouncement({c,event,stance}:Candidate){
   if(c.id!=='cuba'||event?.actor!=='Cuba'||event.relations?.partner!=='United States')return
   const reviewedBreak=reviewed.get('cuba-relations')!
@@ -43,27 +46,17 @@ export function originOf(row:Candidate){
       return 'statement:'+row.event.actor+' government'
   }
   // Several newspapers quoting the same official are still one account.
-  const official=/\b(says?|said|claims?|announces?|announced|states?|reports?|reported|insists?|confirms?|confirmed|according to|officials?|dijo|afirma|dice|declar[ao]|comunicado|inform[ao]|segun|denunci[ao]|confirma|declaracion|assure|affirme)\b/
-  if(row.c.id==='cuba'&&/\b(un herido|one (?:person )?(?:injured|wounded)|injure one|no offensive weapons|false pretext|slanderous and false|diaz canel)\b/.test(title))return 'statement:Cuban presidency'
-  if(row.c.id==='cuba'&&/\b(cuba|havana|diaz canel|cuban president)\b.{0,65}\b(respond forcefully|respondera con firmeza|respond decisively|ready to respond)\b/.test(title))return 'statement:Cuban presidency'
-  if(row.c.id==='cuba'&&/\btrump\b.{0,60}\brubio\b/.test(title))return 'statement:US administration'
-  if(official.test(attribution)){
-    const state:[string,RegExp][]=[
-      ['US administration',/\b(trump|white house|pentagon|us officials?|u s officials?|casa blanca|pentagono)\b/],
-      ['Cuban government',/\b(cuban government|cuban authorities|el gobierno de cuba|gobierno revolucionario|fuerzas armadas revolucionarias)\b/],
-      ['Cuban presidency',/\b(diaz canel|cuban president|presidente cubano)\b/],
-      ['Ukrainian government',/\b(zelensky\w*|ukrainian (?:military|army|president|officials?|defen[cs]e ministry)|general staff of ukraine)\b/],
-      ['Russian government',/\b(putin|kremlin|russian (?:army|officials?|military|defen[cs]e ministry)|moscow says)\b/],
-      ['Israeli government',/\b(israeli (?:military|army|officials?|defen[cs]e ministry)|netanyahu|idf)\b/],
-      ['Gaza health ministry',/\b(gaza s? ?health ministry|ministry of health in gaza)\b/],
-      ['United Nations',/\b(united nations|un (?:officials?|chief|agency|says))\b/]
-    ]
-    const attributed=state.find(([,p])=>p.test(title))??state.find(([,p])=>p.test(intro))
-    if(attributed)return 'statement:'+attributed[0]
+  const at=editionAt(entry)
+  if(row.c.id==='cuba'&&at>=Date.parse(row.c.start)&&at<Date.parse(row.c.start)+86400000){
+    // Link repeated reports of the initial statement only on the opening day.
+    // Later injury reports cannot be assigned to this speaker by the number.
+    if(/\b(un herido|one (?:person )?(?:injured|wounded)|injure one|no offensive weapons|false pretext|slanderous and false)\b/.test(title)&&!row.event)return 'statement:Cuban presidency'
+    if(/\b(cuba|havana|diaz canel|cuban president)\b.{0,65}\b(respond forcefully|respondera con firmeza|respond decisively|ready to respond)\b/.test(title))return 'statement:Cuban presidency'
   }
+  const speaker=identifySpeaker(entry.title,entry.description)
+  if(speaker)return 'statement:'+speaker
   if(source.role==='official'){
     const group=publisherGroup(source)
-    if(group==='cu-state')return 'statement:Cuban government'
     if(['wh','wh2','dod'].includes(source.id))return 'statement:US administration'
     return 'official:'+group
   }
@@ -78,7 +71,7 @@ export type Claim={event:WarEvent;stance:Stance}
 // to the particular claim they address, never to the whole story at once.
 export function openingClaims(row:Candidate):Claim[]{
   if(row.c.id!=='cuba'||row.source.kind!=='rss'||otherEpisode(row.c.id,row.entry.title))return []
-  const t=fold(row.entry.title),at=row.entry.updated??row.entry.published
+  const t=fold(row.entry.title),at=editionAt(row.entry)
   if(at<Date.parse(row.c.start)||at>=Date.parse(row.c.start)+86400000)return []
   if(mentionsTies(t)){
     const announcement=firstAnnouncement(row)
@@ -120,7 +113,7 @@ function similarity(a:string,b:string){
   const common=[...first].filter(t=>second.has(t)).length
   return common/Math.max(1,Math.min(first.size,second.size))
 }
-export type Evidence={article_id:string;title:string;url:string;independent_key:string;stance:string;fingerprint:string;publisher:string;published:number;publisher_group:string;source_role:SourceRole;claim_json?:string;seen:number}
+export type Evidence={article_id:string;title:string;url:string;independent_key:string;stance:string;fingerprint:string;publisher:string;published:number;observed?:number;publisher_group:string;source_role:SourceRole;claim_json?:string;seen:number}
 const groupOf=(s:Evidence)=>s.publisher_group||s.publisher
 const originOfEvidence=(s:Evidence)=>s.independent_key
 const official=(s:Evidence)=>s.source_role==='official'||/^(statement|official):/.test(s.independent_key)
@@ -163,7 +156,7 @@ export function consolidate(e:WarEvent,evidence:Evidence[],now:number):WarEvent{
   const references=new Set(fixed?.source_urls.map(getHost).filter(host=>host&&!feedDomains.has(host)))
   const publishers=new Set(rows.map(groupOf)).size+references.size
   const assessment:Assessment={total:rows.length,publishers,independent:independent.length,disputed:contrary.length,opposing:new Set(contrary.map(originOfEvidence)).size,reason,checked:now,
-    sources:sourceSample.slice(0,7).map(s=>({url:s.url,publisher:s.publisher,published:s.published,
+    sources:sourceSample.slice(0,7).map(s=>({url:s.url,publisher:s.publisher,published:s.published,observed:s.observed?true:undefined,
       weight:independent.includes(s)?'counted':contrary.includes(s)?'dispute':copy.has(s.article_id)?'same origin':'context',
       origin:s.independent_key.startsWith('statement:')||s.independent_key.startsWith('wire:')?s.independent_key.split(':')[1]:undefined}))}
   const generalize=!fixed&&!base.relations&&status==='corroborated'

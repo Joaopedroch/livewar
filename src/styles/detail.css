@@ -175,10 +175,17 @@ details[open]>summary>svg{transform:rotate(180deg)}
 .evidence small{display:block;color:#aab8ca;font-size:11px;margin-top:2px;line-height:1.4}
 .article,.prediction{margin:0}
 .article{gap:0;padding:13px 0}
-.article>a,.article>span:first-child{font-weight:540;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#eef3fc;overflow-wrap:anywhere}
+.article>a,.article>span:first-child{font-weight:540;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#eef3fc;overflow-wrap:anywhere}
 .article>a{position:relative;padding-right:17px}
 .article>a svg{color:#97b6db;position:absolute;top:3px;right:0}
-.article:has(details[open])>a{-webkit-line-clamp:unset}
+.article:has(details[open])>a,.article:has(details[open])>span{-webkit-line-clamp:unset}
+.report-full,.article:has(details[open]) .report-short:has(+.report-full){display:none}
+.article:has(details[open]) .report-full{display:inline}
+.report-figures{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 4px;font-size:12px}
+.report-figures>div{display:flex;align-items:baseline;gap:7px}
+.report-figures dt{color:#aabacf}
+.report-figures dd{margin:0;color:#e3effe;font-weight:625;font-size:13px;font-variant-numeric:tabular-nums}
+.article:has(.report-figures)>a{font-size:12.5px;font-weight:480;color:#c5d0df}
 .reports .select-field{margin-bottom:4px}
 .reports .select-field+.article{border-top:0}
 .article>details{font-weight:400;margin-top:6px}
@@ -230,3 +237,16 @@ details[open]>summary>svg{transform:rotate(180deg)}
 .comparison button{padding-inline:3px;white-space:nowrap;line-height:1.55}
 .comparison button:last-child{flex:1.23}
 @media(max-width:370px){.comparison button{font-size:11px}.event-focus.compare .fact-table>div:first-child dd{font-size:14px}}
+
+.evidence .supporting-report{border-top:1px solid var(--line);padding-top:10px;width:100%;overflow-wrap:anywhere}
+.evidence .supporting-report a{font-size:12px;line-height:1.45}
+.evidence .more-reports{height:31px;color:var(--blue);font-size:12px;font-weight:550}
+.evidence .more-reports:hover{text-decoration:underline}
+
+.prediction .fact-table{margin:-5px 0 0;font-size:12px}
+.prediction .fact-table dd{font-size:12.5px;font-variant-numeric:tabular-nums}
+.prediction .fact-table>div{grid-template-columns:1fr max-content;gap:8px;padding:4px 0}
+.prediction .fact-table:last-child{padding-bottom:12px}
+
+.related-report{padding:10px 0 0;margin-top:10px;border-top:1px solid var(--line);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.related-report small{display:block;color:#aabacf;font-size:11.5px;margin-top:3px}

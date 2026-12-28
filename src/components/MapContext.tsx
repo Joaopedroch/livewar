@@ -1,6 +1,6 @@
-import {useLayoutEffect,useRef} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ChevronDown,History,X} from 'lucide-react'
-import {type Conflict,type WarEvent,descriptions} from '../../shared/types'
+import {type Conflict,type WarEvent,descriptions,type EvidencePage} from '../../shared/types'
 import {claimTabs,conciseHeadline,havanaClaims,reportedFigures,type Fact} from '../../shared/briefing'
 import {dateOf,atUTC} from '../../shared/time'
 import {useNow} from '../app/clock'
@@ -21,8 +21,40 @@ function Compare({e}:{e:WarEvent}){
 }
 function sourceName(u:string){
   const name=new URL(u).hostname.replace(/^www\./,'')
-  const sources:Record<string,string>={'dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio · EFE'}
+  const sources:Record<string,string>={'cbsnews.com':'CBS News','canalcaribe.icrt.cu':'Canal Caribe','apnews.com':'Associated Press','diariodecuba.com':'Diario de Cuba','aljazeera.com':'Al Jazeera','theguardian.com':'The Guardian','nyt.com':'The New York Times','nytimes.com':'The New York Times','dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio · EFE'}
   return sources[name]??name
+}
+function ExtraReports({e,seen}:{e:WarEvent;seen:Set<string>}){
+  const [page,setPage]=useState<EvidencePage>({items:[],next:''})
+  const [status,setStatus]=useState<'ready'|'loading'|'retry'>('ready')
+  const active=useRef<AbortController|null>(null)
+  useEffect(()=>()=>{active.current?.abort()},[])
+  async function more(){
+    if(page.next===null||status==='loading')return
+    const controller=new AbortController()
+    active.current=controller
+    setStatus('loading')
+    try{
+      const path='/api/conflicts/'+encodeURIComponent(e.conflictId)+'/events/'+encodeURIComponent(e.id)+'/sources'
+      const res=await fetch(path+(page.next?'?before='+encodeURIComponent(page.next):''),{
+        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])})
+      if(!res.ok)throw Error('Unavailable')
+      const result:EvidencePage=await res.json()
+      const links=new Map([...page.items,...result.items].map(r=>[r.url,r]))
+      setPage({items:[...links.values()],next:result.next})
+      setStatus('ready')
+    }catch{if(!controller.signal.aborted)setStatus('retry')}
+  }
+  return <>
+    {page.items.filter(s=>!seen.has(s.url)).map(s=><div className="supporting-report" key={s.url}>
+      <External url={s.url} className="cite"><span dir="auto">{conciseHeadline(s.title)}</span></External>
+      <small>{s.publisher}{s.origin?' · '+s.origin:''} · {s.observed?'Seen ':''}{dateOf(s.published,true)} {atUTC(s.published)} UTC</small>
+      {s.stance!=='report'&&<small>{s.stance==='dispute'?'Disputes claim':'Context'}</small>}
+    </div>)}
+    {page.next!==null&&<button className="more-reports" disabled={status==='loading'} onClick={more}>
+      {status==='loading'?'Loading…':status==='retry'?'Retry loading reports':'More reports'} <ChevronDown size={13}/>
+    </button>}
+  </>
 }
 function Evidence({e}:{e:WarEvent}){
   const a=e.assessment
@@ -31,7 +63,7 @@ function Evidence({e}:{e:WarEvent}){
   const data=e.status==='dataset'||e.status==='candidate'
   const extra=e.source_urls.filter(url=>!tracked.some(s=>s.url.split('?')[0]===url.split('?')[0]))
   const claim=havanaClaims[e.id]
-  const publishers=Math.max(a?.publishers??0,new Set(e.source_urls.map(u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}}).filter(Boolean)).size)
+  const publishers=a?.publishers??new Set(e.source_urls.map(u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}}).filter(Boolean)).size
   const detail=claim?.detail??(e.summary&&!e.summary.startsWith('Reported by ')?e.summary:'')
   return <div className="evidence">
     {detail&&!claim?.sides&&e.id!=='cuba-impact'&&<p>{detail}</p>}
@@ -40,9 +72,10 @@ function Evidence({e}:{e:WarEvent}){
     {!claim&&!e.id.startsWith('cuba-')&&a&&<p>{a.reason}</p>}
     <div className="citations">{tracked.map(s=><div key={s.url}>
       <External url={s.url} className="cite">{s.publisher}</External>
-      <small>{s.weight==='dispute'?'Disputes claim · ':s.weight==='same origin'?'Shared source · ':''}{s.origin?s.origin+' · ':''}{dateOf(s.published,true)} {atUTC(s.published)} UTC</small>
+      <small>{s.weight==='dispute'?'Disputes claim · ':s.weight==='same origin'?'Shared source · ':s.weight==='context'?'Context · ':''}{s.origin?s.origin+' · ':''}{s.observed?'Seen ':''}{dateOf(s.published,true)} {atUTC(s.published)} UTC</small>
     </div>)}
       {extra.map(u=><External key={u} url={u} className="cite">{data?'UCDP record '+e.id.split('-')[1]:sourceName(u)}</External>)}
+      {a&&a.total>tracked.length&&<ExtraReports key={e.id} e={e} seen={new Set([...tracked.map(s=>s.url),...extra])}/>}
     </div>
   </div>
 }
@@ -57,7 +90,7 @@ function Facts({e,compare,replay}:{e:WarEvent;compare:boolean;replay:boolean}){
     facts.push(...reportedFigures(e))
     if(e.place&&!e.title.includes(e.place))facts.push({name:'Area',value:e.place})
     if(e.relations)facts.push({name:'Diplomatic ties',value:{sever:'Break',suspend:'Suspension',restore:'Restoration'}[e.relations.action]},{name:'Parties',value:e.actor+' · '+e.relations.partner})
-    else if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'?'Speaker':e.timeBasis==='publication'?'Mentioned':'Party',value:e.actor})
+    else if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'?'Speaker':e.timeBasis==='publication'||e.timeBasis==='observation'?'Mentioned':'Party',value:e.actor})
     if(e.unit_type&&e.unit_type!=='strike'&&e.status==='simulated')facts.push({name:'Unit',value:descriptions[e.unit_type]})
     if(e.weight&&e.weight>1)facts.push({name:'Events',value:e.weight.toLocaleString('en-US')})
     facts.push({name:e.assessment&&replay?'Status now':'Status',value:names[e.status],kind:e.status==='disputed'||e.status==='corroborated'?e.status:undefined})

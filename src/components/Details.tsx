@@ -1,10 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
-import {claimTabs,conciseHeadline} from '../../shared/briefing'
+import {claimTabs,conciseHeadline,headlineFigures,groupedReports} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
 import {latestByDay} from '../../shared/daily'
-import {atUTC,dateOf} from '../../shared/time'
+import {atUTC,dateOf,editionAt} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
 import {weightedOutlook} from '../../worker/intelligence/predictions'
 import {generateTraining} from '../../data/simulated/strait'
@@ -19,7 +19,7 @@ export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
   return <span className={'event-icon side-'+(e.side??'neutral')}>{e.unit_type?<Mini kind={e.model??e.unit_type} size={size} animate={false}/>:<Icon size={18}/>}</span>
 }
 export function eventDate(e:WarEvent){
-  const prefix=e.timeBasis==='publication'?'Published ':e.timeBasis==='estimate'?'About ':''
+  const prefix=e.timeBasis==='observation'?'Seen ':e.timeBasis==='publication'?'Published ':e.timeBasis==='estimate'?'About ':''
   const date=dateOf(e.timestamp)
   const range=e.precision==='range'&&e.end
   return prefix+date+(e.precision==='minute'?' · '+atUTC(e.timestamp)+' UTC':range?date===dateOf(range)?' · '+atUTC(e.timestamp)+'–'+atUTC(range)+' UTC':' – '+dateOf(range):'')
@@ -135,39 +135,49 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
   </div>
 }
 export function ArticleLink({a}:{a:NewsArticle}){
-  return <External url={a.url} className="cite">{a.source} · {dateOf(a.published,true)}</External>
+  return <External url={a.url} className="cite">{a.source} · {dateOf(editionAt(a),true)}</External>
+}
+function Report({a,related}:{a:NewsArticle;related:NewsArticle[]}){
+  const title=conciseHeadline(a.title)
+  const facts=a.simulated||a.role==='context'?[]:headlineFigures(a.title,a.language)
+  const at=editionAt(a)
+  return <article className="article">
+    {facts.length>0&&<dl className="report-figures">
+      {facts.map(f=><div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}
+    </dl>}
+    <External url={a.url}>
+      <span className="report-short" dir="auto">{title}</span>
+      {title!==a.title&&<span className="report-full" dir="auto">{a.title}</span>}
+    </External>
+    <details><summary><span>{related.length?(a.origin?.split(':')[1]??a.source)+' · '+(related.length+1)+' reports':a.source}</span><small>{a.observedUpdate?'Seen ':''}{dateOf(at,true)} · {atUTC(at)}</small><ChevronDown size={13}/></summary>
+      <dl className="fact-table">
+        {related.length>0&&<div><dt>Publisher</dt><dd>{a.source}</dd></div>}
+        <div><dt>Perspective</dt><dd>{a.perspective}</dd></div>
+        {!related.length&&a.origin&&/^(statement|wire):/.test(a.origin)&&<div><dt>{a.origin.startsWith('wire:')?'Agency':'Cites'}</dt><dd>{a.origin.split(':')[1]}</dd></div>}
+        <div><dt>{a.firstSeen&&a.firstSeen<a.published?'Feed update':'Published'}</dt><dd>{dateOf(a.published,true)} · {atUTC(a.published)} UTC</dd></div>
+        {a.revised&&<div><dt>Updated</dt><dd>{dateOf(a.revised,true)} · {atUTC(a.revised)} UTC</dd></div>}
+        {a.observedUpdate&&<div><dt>New headline seen</dt><dd>{dateOf(a.observedUpdate,true)} · {atUTC(a.observedUpdate)} UTC</dd></div>}
+        {a.firstSeen&&<div><dt>First seen</dt><dd>{dateOf(a.firstSeen,true)} · {atUTC(a.firstSeen)} UTC</dd></div>}
+      </dl>
+      {related.map(item=><div key={item.id} className="related-report">
+        <External url={item.url}><span dir="auto">{item.title}</span></External>
+        <small>{item.source} · {item.observedUpdate?'Seen ':''}{atUTC(editionAt(item))} UTC</small>
+      </div>)}
+    </details>
+  </article>
 }
 function Reports({live,c}:{live?:LiveState;c:Conflict}){
   const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24)
-  const articles=useMemo(()=>{
-    const seen=new Set<string>()
-    return (live?.articles??[]).filter(a=>{
-      const key=(a.group??a.source)+'|'+a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
-      if(seen.has(key))return false
-      seen.add(key)
-      return true
-    })
-  },[live?.articles])
-  const filtered=filter==='All perspectives'?articles:articles.filter(x=>x.perspective===filter)
+  const articles=live?.articles??[]
+  const filtered=useMemo(()=>groupedReports(articles,filter),[articles,filter])
   return <div className="reports">
     <div className="row-between"><h2>News reports</h2><button className="link" onClick={()=>store().set({section:'coverage'})}>Source coverage <ChevronRight size={13}/></button></div>
     <p>{c.mode==='simulation'?'Simulated reports':live?.lastCheck?'Checked '+dateOf(live.lastCheck,true)+' · '+atUTC(live.lastCheck)+' UTC':'Awaiting first check'}</p>
-    {articles.length>0&&<div className="select-field"><select aria-label="Report perspective" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(24)}}>
+    {articles.length>0&&<div className="select-field"><select aria-label="Report perspective" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(24);e.currentTarget.closest('.detail-scroll')?.scrollTo(0,0)}}>
       {['All perspectives',...new Set(articles.map(a=>a.perspective))].map(x=><option key={x}>{x}</option>)}
     </select><ChevronDown size={14}/></div>}
     {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3></div>}
-    {filtered.slice(0,limit).map(a=><article key={a.id} className="article">
-      <External url={a.url}>{conciseHeadline(a.title)}</External>
-      <details><summary><span>{a.source}</span><small>{dateOf(a.revised??a.published,true)} · {atUTC(a.revised??a.published)}</small><ChevronDown size={13}/></summary>
-        <dl className="fact-table">
-          <div><dt>Perspective</dt><dd>{a.perspective}</dd></div>
-          {a.origin&&/^(statement|wire):/.test(a.origin)&&<div><dt>{a.origin.startsWith('wire:')?'Agency':'Cites'}</dt><dd>{a.origin.split(':')[1]}</dd></div>}
-          <div><dt>{a.firstSeen&&a.firstSeen<a.published?'Feed update':'Published'}</dt><dd>{dateOf(a.published,true)} · {atUTC(a.published)} UTC</dd></div>
-          {a.revised&&<div><dt>Updated</dt><dd>{dateOf(a.revised,true)} · {atUTC(a.revised)} UTC</dd></div>}
-          {a.firstSeen&&<div><dt>First seen</dt><dd>{dateOf(a.firstSeen,true)} · {atUTC(a.firstSeen)} UTC</dd></div>}
-        </dl>
-      </details>
-    </article>)}
+    {filtered.slice(0,limit).map(({lead,related})=><Report a={lead} related={related} key={lead.id}/>)}
     {filtered.length>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+24)}>Earlier articles<ChevronDown size={14}/></button>}
   </div>
 }
@@ -183,8 +193,8 @@ function Scenarios({live}:{live?:LiveState}){
       const citations=scenario.citations.map(id=>articles.get(id)).filter((a):a is NewsArticle=>!!a)
       return <details className="prediction" key={scenario.title}>
         <summary><b>{scenario.title}</b><strong>{scenario.probability}%</strong><ChevronDown size={15}/></summary>
-        <p>{scenario.reason}</p>
-        <div className="citations">{citations.map(a=><ArticleLink key={a.id} a={a}/>)}</div>
+        {scenario.factors?<dl className="fact-table">{scenario.factors.map(f=><div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}</dl>:<p>{scenario.reason}</p>}
+        {citations.length>0&&<div className="citations">{citations.map(a=><ArticleLink key={a.id} a={a}/>)}</div>}
       </details>
     })}
     <p className="model-note">{outlook.model} · {dateOf(outlook.asOf,true)} {atUTC(outlook.asOf)} UTC</p>
