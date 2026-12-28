@@ -4,6 +4,8 @@ import {generateTraining} from '../../data/simulated/strait'
 import {store,useStore,initialReadings} from './store'
 import {merged} from '../simulation/engine'
 import type {Notice} from '../../worker/realtime/hub'
+import {changeURL,type ChangeSet,type ChangeKeys} from '../../shared/updates'
+import {mergeChanges,queueNotice,type Refresh} from './changes'
 export interface Stamp{
   enabled:boolean;readings:Record<string,Reading>;serverTime:number
   run:{tick:number;expected:number;errors:number;finished:number|null}|null
@@ -19,18 +21,39 @@ export function useLive(){
   useEffect(()=>{
     const abort=new AbortController()
     let socket:WebSocket|undefined,waiting=0,attempt=0,idle=0,deferred=0
-    let needConflict=false,reloading=false,refreshAgain=false
-    const refresh=async(loadConflict=true)=>{
-      if(abort.signal.aborted)return
-      if(reloading){refreshAgain=true;needConflict=needConflict||loadConflict;return}
-      reloading=true
+    let pending:Refresh={state:false},reloading=false,firstOpen=true
+    const started=Date.now()
+    const activeId=()=>{
+      const c=store().selected
+      return c?.mode==='archive'?undefined:c?.id
+    }
+    const readState=async()=>{
       try{
         const data=await request<Stamp>('/state',abort.signal)
         const fresh=data.enabled&&data.coverage.total>0&&data.coverage.healthy>0&&data.serverTime-data.coverage.checked<3*PERIOD
         store().set({readings:{...initialReadings,...data.readings},checked:data.coverage.checked??0,stream:fresh&&socket?.readyState===WebSocket.OPEN?'connected':'cached',service:data})
-        if(loadConflict&&store().selected?.mode!=='archive'&&store().selected)await pull(store().selected!.id,abort.signal)
       }catch{if(!abort.signal.aborted)store().set({stream:navigator.onLine?'cached':'offline'})}
-      finally{reloading=false;if(refreshAgain){refreshAgain=false;const need=needConflict;needConflict=false;void refresh(need)}}
+    }
+    const flush=async()=>{
+      if(abort.signal.aborted||reloading||document.hidden)return
+      const {state,feed}=pending
+      pending={state:false}
+      reloading=true
+      try{
+        await Promise.all([
+          state&&readState(),
+          feed&&feed.id===activeId()&&readFeed(feed.id,abort.signal,feed.keys)
+        ])
+      }catch{if(!abort.signal.aborted)store().set({stream:navigator.onLine?'cached':'offline'})}
+      finally{
+        reloading=false
+        if(!deferred&&(pending.state||pending.feed))void flush()
+      }
+    }
+    const refresh=(loadConflict=true)=>{
+      const id=activeId()
+      pending={state:true,feed:loadConflict&&id?{id}:pending.feed}
+      void flush()
     }
     const connect=()=>{
       if(abort.signal.aborted||socket&&socket.readyState<=WebSocket.OPEN)return
@@ -39,16 +62,20 @@ export function useLive(){
       url.protocol=location.protocol==='https:'?'wss:':'ws:'
       try{socket=new WebSocket(url)}catch{store().set({stream:'cached'});return}
       const current=socket
-      current.onopen=()=>{attempt=0;idle=Date.now();void refresh()}
+      current.onopen=()=>{
+        attempt=0;idle=Date.now()
+        // The selection effect already requested the first snapshot.
+        refresh(!firstOpen||idle-started>2000)
+        firstOpen=false
+      }
       current.onmessage=event=>{
         idle=Date.now()
         if(event.data==='pong'||typeof event.data!=='string')return
         let msg:Notice
         try{msg=JSON.parse(event.data)}catch{return}
-        if(msg.kind!=='data'||!Array.isArray(msg.ids))return
-        const c=store().selected
-        if(c&&msg.ids.includes(c.id))needConflict=true
-        if(!deferred)deferred=window.setTimeout(()=>{deferred=0;const need=needConflict;needConflict=false;void refresh(need)},420)
+        if(document.hidden||msg.kind!=='data'||!Array.isArray(msg.ids))return
+        pending=queueNotice(pending,msg,activeId())
+        if(!deferred&&(pending.state||pending.feed))deferred=window.setTimeout(()=>{deferred=0;void flush()},420)
       }
       current.onclose=()=>{
         if(abort.signal.aborted||current!==socket)return
@@ -101,30 +128,45 @@ export function recentWindow(previous:WarEvent[]|undefined,fresh:WarEvent[]){
   const oldest=fresh[0]
   return merged(previous.filter(e=>e.timestamp<oldest.timestamp||e.timestamp===oldest.timestamp&&e.id<oldest.id),fresh)
 }
+async function readFeed(id:string,signal:AbortSignal,keys?:ChangeKeys){
+  if(keys&&store().live[id]){
+    try{
+      const data=await request<ChangeSet>(changeURL(id,keys),signal)
+      if(signal.aborted||store().selected?.id!==id)return
+      const next=mergeChanges(id,store().live[id],keys,data)
+      commit(id,next.events,next)
+      return
+    }catch{
+      // Resynchronize when an older Worker or an incomplete reply is encountered.
+      if(signal.aborted||store().selected?.id!==id)return
+    }
+  }
+  await pull(id,signal)
+}
+function commit(id:string,events:WarEvent[],value:LiveState){
+  const existing=store().live[id]
+  if(existing&&existing.seq>value.seq){
+    if(existing.events.length<500)return
+    events=recentWindow(events,existing.events)
+    value=existing
+  }
+  const focused=store().focus
+  // A card can open from the history pack before the first live response.
+  // Update that card in place and close only a withdrawn live report.
+  const updated=focused?.conflictId===id?events.find(e=>e.id===focused.id):undefined
+  const withdrawn=focused?.conflictId===id&&!updated&&existing?.events.some(e=>e.id===focused.id)
+  store().set({live:{...store().live,[id]:{...value,events}},...(updated||withdrawn?{focus:updated??null}:{})})
+}
 async function pull(id:string,signal:AbortSignal,all=false){
   const data=await request<LiveState>('/conflicts/'+id,signal)
   if(signal.aborted||store().selected?.id!==id)return
-  const commit=(events:WarEvent[],value:LiveState)=>{
-    const existing=store().live[id]
-    if(existing&&existing.seq>value.seq){
-      if(existing.events.length<500)return
-      events=recentWindow(events,existing.events)
-      value=existing
-    }
-    const focused=store().focus
-    // A card can open from the history pack before the first live response.
-    // Update that card in place and close only a withdrawn live report.
-    const updated=focused?.conflictId===id?events.find(e=>e.id===focused.id):undefined
-    const withdrawn=focused?.conflictId===id&&!updated&&existing?.events.some(e=>e.id===focused.id)
-    store().set({live:{...store().live,[id]:{...value,events}},...(updated||withdrawn?{focus:updated??null}:{})})
-  }
   const old=store().live[id]?.events
-  commit(recentWindow(old,data.events),data)
+  commit(id,recentWindow(old,data.events),data)
   if(!all||id==='strait'||data.events.length<500)return
   let next:string|null='',events:WarEvent[]=[]
   do{
     const pack:{events:WarEvent[];next:string|null}=await request('/conflicts/'+id+'/events?before='+encodeURIComponent(next),signal)
     events.unshift(...pack.events);next=pack.next
   }while(next&&!signal.aborted)
-  if(!signal.aborted&&store().selected?.id===id)commit(events,data)
+  if(!signal.aborted&&store().selected?.id===id)commit(id,events,data)
 }

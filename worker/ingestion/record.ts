@@ -83,7 +83,7 @@ const articleSQL=`INSERT INTO news_articles
 
 export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now:number,backfill=false){
   let note=''
-  const conflicts=new Set<string>(),ids=new Set<string>()
+  const conflicts=new Set<string>(),ids=new Set<string>(),articleIds=new Set<string>()
   let latestKey:string|undefined
   const byId=new Map<string,Candidate>()
   for(const row of rows){
@@ -154,6 +154,7 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
       statements.push(stmt(env,`INSERT OR IGNORE INTO article_revisions(article_id,revision,observed,fingerprint,object_key)
         SELECT id,revision,fetched,fingerprint,raw_key FROM news_articles WHERE id=? AND raw_key=?`,a.id,key))
       conflicts.add(row.c.id)
+      articleIds.add(a.id)
       if(old?.links){
         for(const id of old.links.split(','))affected.add(id)
         statements.push(stmt(env,'DELETE FROM event_evidence WHERE article_id=? AND EXISTS(SELECT 1 FROM news_articles WHERE id=? AND raw_key=?)',a.id,a.id,key))
@@ -178,7 +179,7 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
     await reconcile(env,[...affected],now)
     for(const id of affected)ids.add(id)
   }
-  return {conflicts:[...conflicts],ids:[...ids],note,latestKey}
+  return {conflicts:[...conflicts],ids:[...ids],articleIds:[...articleIds],note,latestKey}
 }
 
 // A headline ingested by an earlier release has no reliable wire/byline metadata.

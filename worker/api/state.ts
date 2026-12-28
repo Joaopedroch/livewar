@@ -1,4 +1,5 @@
 import {editionAt} from '../../shared/time'
+import {feedSize,validChanges,type ChangeSet} from '../../shared/updates'
 import {Hono} from 'hono'
 import {allConflicts,byId} from '../../shared/catalog'
 import {DAY,PERIOD,type LiveState,type NewsArticle,type Reading,type SourceStatus,type LinkedArticle,type EvidencePage} from '../../shared/types'
@@ -49,7 +50,7 @@ api.get('/conflicts/:id',async c=>{
   const now=Date.now(),env=c.env
   const [events,articles,latest,score]=await env.DB.batch([
     stmt(env,'SELECT details FROM events WHERE conflict_id=? AND occurred<=? ORDER BY occurred DESC,id DESC LIMIT 500',id,now),
-    stmt(env,reportSelect+' WHERE conflict_id=? AND coalesce(observed_update,revised,published)>? ORDER BY coalesce(observed_update,revised,published) DESC,id DESC LIMIT 420',id,now-7*DAY),
+    stmt(env,reportSelect+' WHERE conflict_id=? AND coalesce(observed_update,revised,published)>? ORDER BY coalesce(observed_update,revised,published) DESC,id DESC LIMIT ?',id,now-7*DAY,feedSize),
     stmt(env,'SELECT * FROM predictions WHERE conflict_id=? ORDER BY as_of DESC LIMIT 1',id),
     stmt(env,'SELECT signals FROM readings WHERE conflict_id=?',id)
   ])
@@ -79,6 +80,28 @@ api.get('/conflicts/:id',async c=>{
   }
   state.updated=Math.max(0,state.events.at(-1)?.timestamp??0,...state.articles.map(editionAt))||undefined
   return json(state)
+})
+// The returned rows replace precisely the requested IDs. A missing row is a
+// withdrawal. Keep the same conflict, time and public-field filters as the full feed.
+api.get('/conflicts/:id/updates',async c=>{
+  const id=c.req.param('id'),conflict=byId.get(id)
+  if(conflict?.mode!=='monitored')return json({error:'Unknown feed'},404)
+  const articleIds=c.req.query('articles')?.split(',')??[]
+  const ids=c.req.query('events')
+  const eventIds=ids?ids.split(','):[]
+  if(!validChanges({articleIds,eventIds}))return json({error:'Invalid update IDs'},400)
+  const now=Date.now()
+  // Unary + keeps SQLite from scanning the entire conflict's time index.
+  // Both queries should use the primary key for these short lists of IDs.
+  const [articles,events]=await c.env.DB.batch([
+    stmt(c.env,reportSelect+' WHERE id IN (SELECT value FROM json_each(?)) AND +conflict_id=? AND simulated=0 AND coalesce(observed_update,revised,published)>?',JSON.stringify(articleIds),id,now-7*DAY),
+    stmt(c.env,'SELECT details FROM events WHERE id IN (SELECT value FROM json_each(?)) AND +conflict_id=? AND occurred<=?',JSON.stringify(eventIds),id,now)
+  ])
+  const patch:ChangeSet={
+    seq:now,events:(events.results as {details:string}[]).map(parseEvent),
+    articles:(articles.results as Parameters<typeof parseArticle>[0][]).map(parseArticle).filter(a=>!otherEpisode(id,a.title))
+  }
+  return json(patch)
 })
 api.get('/conflicts/:id/events',async c=>{
   const id=c.req.param('id'),key=c.req.query('before')??''

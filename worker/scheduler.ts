@@ -1,3 +1,4 @@
+import {validChanges} from '../shared/updates'
 import {DAY,PERIOD} from '../shared/types'
 import {byId} from '../shared/catalog'
 import {type Env,type Job,stmt} from './env'
@@ -64,7 +65,7 @@ async function ingest(env:Env,source:Source,tick:number,prev:FeedStatus|null){
     note=excluded.note,etag=excluded.etag,modified=excluded.modified,counts=excluded.counts,latest_key=coalesce(excluded.latest_key,sources.latest_key),
     checked_at=excluded.checked_at,fetch_ms=excluded.fetch_ms,last_published=coalesce(excluded.last_published,sources.last_published)
     WHERE sources.last_check<=excluded.last_check`,source.id,tick,checkedAt,status,note,unchanged?prev?.etag??null:etag??null,unchanged?prev?.modified??null:modified??null,JSON.stringify(counts),result.latestKey??null,latest??null,checkedAt,checkedAt-at).run()
-  return {status,updated:result.conflicts,events:result.ids}
+  return {status,updated:result.conflicts,events:result.ids,articleIds:result.articleIds}
 }
 export async function pollSource(env:Env,id:string,tick:number){
   const source=sourceIndex.get(id)
@@ -78,7 +79,11 @@ export async function pollSource(env:Env,id:string,tick:number){
     try{
       const changed=await ingest(env,source,tick,prev)
       status=changed.status
-      if(changed.updated.length)await publish(env,{kind:'data',checked:tick,ids:changed.updated,eventIds:changed.events.slice(0,40)}).catch(()=>{})
+      if(changed.updated.length){
+        const keys={articleIds:changed.articleIds,eventIds:changed.events}
+        await publish(env,{kind:'data',checked:tick,ids:changed.updated,
+          ...(validChanges(keys)?keys:{eventIds:changed.events.slice(0,40)})}).catch(()=>{})
+      }
     }catch(error){
       const reason=error instanceof Error?error.message:''
       if(/D1_|R2_|too many subrequests|internal error/i.test(reason))throw error

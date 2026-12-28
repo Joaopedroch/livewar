@@ -1,5 +1,5 @@
 import type {Env} from '../env'
-export type Notice={kind:'data';checked:number;ids:string[];eventIds?:string[]}|{kind:'hello';at:number}
+export type Notice={kind:'data';checked:number;ids:string[];eventIds?:string[];articleIds?:string[]}|{kind:'hello';at:number}
 export class StreamHub {
   constructor(private state:DurableObjectState){
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'))

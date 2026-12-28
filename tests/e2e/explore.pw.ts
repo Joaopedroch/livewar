@@ -275,3 +275,49 @@ test('slow phone opens a comparison on the first tap and receives the live sourc
     await expect(card.locator('.fact-table')).toContainText('1 reported')
   }finally{history.resolve();live.resolve()}
 })
+
+test('live corrections close withdrawn events and recover from a failed incremental request',async({page})=>{
+  const time=Date.now()-4000
+  const story={id:'a'.repeat(40),conflictId:'cuba',language:'en',source:'Desk',perspective:'Regional',title:'Desk reports an aid shipment',
+    published:time,fetched:time,rhetoric:20,url:'https://desk.example/aid'}
+  const event={id:'report-shipment',conflictId:'cuba',timestamp:time,timeBasis:'publication',event_type:'statement',unit_type:null,actor:'Desk',
+    title:story.title,coordinates:null,precisionKm:null,confidence:null,precision:'minute',source_urls:[story.url],source:'Desk',status:'reported'}
+  const correction={...story,title:'Correction to the earlier shipment report',revised:time+1000,fetched:time+1000}
+  const final={...correction,title:'Desk publishes revised aid figures',revised:time+2000,fetched:time+2000}
+  const notice={kind:'data',checked:time+1000,ids:['cuba'],eventIds:[event.id],articleIds:[story.id]}
+  let send!:(notice:unknown)=>void,complete=0,recovered=false
+  const changes:string[]=[]
+  await page.routeWebSocket('**/api/stream',socket=>{
+    send=msg=>socket.send(JSON.stringify(msg))
+    socket.onMessage(msg=>{if(msg==='ping')socket.send('pong')})
+  })
+  await page.route('**/api/conflicts/cuba',route=>{
+    complete++
+    return route.fulfill({json:recovered?{events:[],articles:[final],seq:time+2000}:{events:[event],articles:[story],seq:time}})
+  })
+  await page.route('**/api/conflicts/cuba/updates?*',route=>{
+    changes.push(route.request().url())
+    return recovered?route.fulfill({status:503}):route.fulfill({json:{events:[],articles:[correction],seq:time+1000}})
+  })
+  await open(page,'/usa-cuba-101')
+  await page.locator('.event-row').filter({hasText:story.title}).click()
+  const card=page.getByRole('region',{name:'Event details'})
+  await expect(card).toContainText(story.title)
+  await expect.poll(()=>typeof send).toBe('function')
+  const baseline=complete
+  send({...notice,ids:['ukraine'],articleIds:['b'.repeat(40)]})
+  send(notice)
+  send(notice)
+  await expect(card).toHaveCount(0)
+  await expect(page.locator('.event-row').filter({hasText:story.title})).toHaveCount(0)
+  await button(page,'Reports').click()
+  await expect(page.locator('.report-short')).toHaveText(correction.title)
+  expect(complete).toBe(baseline)
+  expect(changes).toHaveLength(1)
+  expect(new URL(changes[0]).searchParams.get('articles')).toBe(story.id)
+  recovered=true
+  send(notice)
+  await expect(page.locator('.report-short')).toHaveText(final.title)
+  expect(complete).toBe(baseline+1)
+  expect(changes).toHaveLength(2)
+})

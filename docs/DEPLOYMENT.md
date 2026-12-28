@@ -37,6 +37,14 @@ SELECT datetime(tick/1000,'unixepoch') AS utc, expected, errors,
 FROM ingest_runs WHERE finished IS NOT NULL ORDER BY tick DESC LIMIT 10;
 ```
 
+### Live feed checks
+
+An open conflict loads a full snapshot from `/api/conflicts/:id`. The WebSocket at `/api/stream` announces changed public article and event IDs. The browser combines bursts and requests up to 24 IDs of each kind from `/api/conflicts/:id/updates`. A missing row removes the corresponding report or event. The request returns only public fields for the selected conflict.
+
+Poll completion refreshes the global scores. Each minute Cuba also refreshes its full snapshot. Other active views refresh the full snapshot at the five-minute rollup. Large imports, reconnects, returning to a hidden tab and failed incremental reads trigger a fresh snapshot. To check a live update, keep Reports open and inspect the WebSocket frames, the updates response and the rendered headline. Publication time and the time a browser receives an update are separate measurements.
+
+### Historical packs
+
 The loader reads bundled history and writes versioned copies to R2. When changing a pack, increment `edition` in [storage.ts](../worker/storage.ts), rebuild and verify the corresponding `/api/packs/history/:id` or `/api/packs/territory/:id` response after the next cycle. Preserve previous packs for rollback.
 
 ## First installation
