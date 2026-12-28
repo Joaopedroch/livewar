@@ -1,5 +1,6 @@
 import {Search,SlidersHorizontal,Bell,Archive,PanelLeftClose,PanelLeftOpen,ChevronRight,CirclePlay,X,Check,Globe2,ChevronDown,ChevronUp} from 'lucide-react'
-import {useEffect,useRef,useState} from 'react'
+import {route} from '../../shared/routes'
+import {useEffect,useRef,useState,type MouseEvent} from 'react'
 import {archive,monitored,simulation} from '../../shared/catalog'
 import {store,useStore,isSmall,type Page} from '../app/store'
 import {Flags,Mini,Spark,Score} from './Shared'
@@ -8,20 +9,26 @@ import {level,levels} from '../../worker/intelligence/escalation'
 import {useNow} from '../app/clock'
 import type {Conflict} from '../../shared/types'
 import {Details} from './Details'
+function navigate(action:()=>void){
+  return (e:MouseEvent<HTMLAnchorElement>)=>{
+    if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return
+    e.preventDefault();action()
+  }
+}
 export function Brand(){return <button className="brand" aria-label="LiveWar home" onClick={()=>{store().set({page:'active'});store().select(null);store().action('reset')}}><img src="/mark.svg" alt=""/>LiveWar</button>}
 function Item({c}:{c:Conflict}){
   const hover=useStore(s=>s.hovered===c.id),score=useStore(s=>s.readings[c.id]?.score??0)
   const now=useNow(),active=c.mode==='monitored'
   const [d,h,m]=elapsed(Date.parse(c.start),now)
   const pending=useStore(s=>c.emerging&&!s.readings[c.id]?.coverage)
-  return <button className={'conflict-row '+(hover?'focused':'')} onClick={()=>store().select(c)}
+  return <a href={route(c)} className={'conflict-row '+(hover?'focused':'')} onClick={navigate(()=>store().select(c))}
     onMouseEnter={()=>{if(!isSmall())store().set({hovered:c.id})}} onMouseLeave={()=>store().set({hovered:null})}
     onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}>
     <Flags c={c}/>
     <span className="item-text"><b>{c.name}</b>
       <span>{active?<>{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:c.shortOperation?<>{dateOf(c.start)} · 1 day</>:<>{dateOf(c.start)} – {dateOf(c.end!)}</>}</span></span>
     {active&&c.emerging?<span className="item-viz"><span className="developing">Developing</span>{!pending&&<Score value={score}/>}</span>:active?<span className="item-viz" title={'Escalation '+score+' / 100 · '+level(score).name+' · 30-day UCDP activity through '+dateOf(c.asOf)}><Spark values={c.trend} score={score}/><Score value={score}/></span>:<ChevronRight size={16}/>}
-  </button>
+  </a>
 }
 function Catalog(){
   const page=useStore(s=>s.page),query=useStore(s=>s.query),readings=useStore(s=>s.readings)
@@ -33,7 +40,7 @@ function Catalog(){
   const regions=['All regions',...new Set(monitored.map(c=>c.region).sort())]
   const change=(page:Page)=>{
     store().set({page,query:'',hovered:null,expanded:true});setFilter(false)
-    history.pushState(null,'',page==='archive'?'#/archive':'#/')
+    history.pushState(null,'',page==='archive'?'/archive':'/')
   }
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -52,8 +59,8 @@ function Catalog(){
   const reset=()=>{setRegion('All regions');setBand('All levels');setSort('Escalation');store().set({query:''});setFilter(false)}
   return <>
     <div className="tabs" role="group" aria-label="Map views">
-      <button aria-pressed={active} onClick={()=>change('active')}><Globe2/>Active</button>
-      <button aria-pressed={!active} onClick={()=>change('archive')}><Archive/>Archive</button>
+      <a href="/" aria-current={active?'page':undefined} onClick={navigate(()=>change('active'))}><Globe2/>Active</a>
+      <a href="/archive" aria-current={!active?'page':undefined} onClick={navigate(()=>change('archive'))}><Archive/>Archive</a>
     </div>
     <div className="search-bar" ref={inputRef}>
       <label className="field"><Search size={16}/><input autoComplete="off" ref={field} type="search" value={query} placeholder={active?'Search conflicts':'Search archive'} aria-label="Search conflicts" onChange={e=>store().set({query:e.target.value})} onFocus={()=>store().set({expanded:true})} onKeyDown={e=>{if(e.key==='Enter'&&rows[0])store().select(rows[0])}}/>
@@ -74,7 +81,7 @@ function Catalog(){
       {!rows.length&&<div className="empty"><Search size={22}/><p>No matching conflicts</p><button className="link" onClick={reset}>Clear filters</button></div>}
       {!active&&!query&&<div className="archive-blurb">Choose a campaign to replay its major events. Territorial changes appear where historical maps are available.</div>}
     </div>
-    <div className="catalog-foot"><button className="demo-link" onClick={()=>store().select(simulation)}><Mini kind="airforce" size={40}/><span><b>Explore simulation</b><small>Fictional conflict · Orion Strait</small></span><CirclePlay size={22}/></button></div>
+    <div className="catalog-foot"><a href={route(simulation)} className="demo-link" onClick={navigate(()=>store().select(simulation))}><Mini kind="airforce" size={40}/><span><b>Explore simulation</b><small>Fictional conflict · Orion Strait</small></span><CirclePlay size={22}/></a></div>
   </>
 }
 export function Sidebar(){
@@ -87,7 +94,7 @@ export function Sidebar(){
         onTouchStart={e=>swipe.current=e.touches[0].clientY} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-swipe.current;if(Math.abs(dy)>18)store().set({expanded:dy<0})}}><span/></button>
       {!sel&&<div className="rail-head"><Brand/><button title="Collapse panel" aria-label="Collapse panel" className="plain-btn" onClick={()=>store().set({collapsed:true,hovered:null})}><PanelLeftClose size={18}/></button></div>}
       {sel?<Details key={sel.id} c={sel}/>:<Catalog/>}
-      <footer><a href="https://github.com/Tokens4Humanity" target="_blank" rel="noreferrer">Created by Tokens4Humanity</a><button onClick={()=>store().set({section:'alerts'})}><Bell size={14}/>Alert me</button></footer>
+      <footer><a className="creator" href="https://tokens4humanity.com/" target="_blank" rel="noopener noreferrer" aria-label="Created by Tokens4Humanity">Created by <span><img src="/tokens.webp" alt="Tokens4Humanity"/></span></a><button onClick={()=>store().set({section:'alerts'})}><Bell size={14}/>Alert me</button></footer>
       <button className="mobile mobile-panel-toggle" aria-label={expanded?'Show map':'Expand list'} onClick={()=>store().set({expanded:!expanded})}>{expanded?<ChevronDown size={18}/>:<ChevronUp size={18}/>}</button>
     </aside>}
     <div className="mobile mobile-brand"><Brand/></div>

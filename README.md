@@ -1,6 +1,6 @@
 # LiveWar
 
-[**Explore livewar.org**](https://livewar.org/) · [Cuba](https://livewar.org/#/cuba) · [Ukraine](https://livewar.org/#/ukraine) · [Venezuela replay](https://livewar.org/#/venezuela) · [Simulation](https://livewar.org/#/strait)
+[**Explore livewar.org**](https://livewar.org/) · [Cuba](https://livewar.org/usa-cuba-101) · [Ukraine](https://livewar.org/russia-ukraine-102) · [Venezuela replay](https://livewar.org/usa-venezuela-201) · [Simulation](https://livewar.org/orion-strait-simulation)
 
 [![LiveWar showing the global conflict map, escalation readings, and the developing Cuba episode](docs/livewar.png)](https://livewar.org/)
 
@@ -8,11 +8,11 @@ LiveWar is a public map for following conflict reporting and replaying historica
 
 **Topics** · open-source intelligence · conflict data · geospatial analysis · historical replay · RSS · WebGL · MapLibre · deck.gl · Cloudflare Workers
 
-## [Ukraine](https://livewar.org/#/ukraine)
+## [Ukraine](https://livewar.org/russia-ukraine-102)
 
 Follow the ongoing Russia–Ukraine war. The replay starts with the full-scale invasion on 24 February 2022. Scrub through the [VIINA](https://github.com/zhukovyuri/VIINA) control estimates, compare contested areas across dates, and open the Reports tab for current Ukrainian, Russian and international coverage. The map legend dates each territorial observation separately from the news feed.
 
-[![Ukraine in LiveWar with dated control zones, a generalized frontline and links to current reports](docs/ukraine.png)](https://livewar.org/#/ukraine)
+[![Ukraine in LiveWar with dated control zones, a generalized frontline and links to current reports](docs/ukraine.png)](https://livewar.org/russia-ukraine-102)
 
 ## Explore
 
@@ -49,4 +49,4 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173/). To run the bundled history and si
 | `worker/migrations` | D1 schema for conflicts, events, territory snapshots, articles, predictions and delivery state |
 | `public`, `data`, `art`, `scripts` | Static packs, curated chronology, Blender sources and data preparation |
 
-Created by [Tokens4Humanity](https://github.com/Tokens4Humanity)
+Created by [Tokens4Humanity](https://tokens4humanity.com/)

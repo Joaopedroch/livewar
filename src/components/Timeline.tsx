@@ -1,3 +1,4 @@
+import {route} from "../../shared/routes"
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Pause,Play,SkipBack,SkipForward,History,Radio,Copy,Check,RotateCcw} from 'lucide-react'
 import {DAY,type Conflict,type WarEvent} from '../../shared/types'
@@ -59,8 +60,7 @@ export function Timeline({c}:{c:Conflict}){
   useEffect(()=>{if(editing)edit.current?.focus()},[editing])
   const link=async()=>{
     store().set({playing:false})
-    const hash='#/'+c.id+'?t='+Math.round(time)
-    history.replaceState(null,'',hash)
+    history.replaceState(null,'',route(c)+'?t='+Math.round(time))
     try{await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),1500)}catch{setCopied(false)}
   }
   if(!replay)return <div className="quick-replay glass">
@@ -85,7 +85,7 @@ export function Timeline({c}:{c:Conflict}){
         <div className="speeds" aria-label="Playback speed">{speeds.map(n=><button key={n} aria-label={n+'x speed'} aria-pressed={speed===n} onClick={()=>store().set({speed:n})}>{n}×</button>)}</div>
         <label className="mobile-select"><select aria-label="Replay speed" value={speed} onChange={e=>store().set({speed:Number(e.target.value)})}>{speeds.map(s=><option key={s} value={s}>{s}×</option>)}</select></label>
         <button title="Copy this moment" className="copy-link" aria-label="Copy replay link" onClick={link}>{copied?<Check size={16}/>:<Copy size={16}/>}</button>
-        {!c.end&&<button className="to-live" onClick={()=>{store().goLive();history.replaceState(null,'','#/'+c.id)}}><Radio size={15}/>Live</button>}
+        {!c.end&&<button className="to-live" onClick={()=>{store().goLive();history.replaceState(null,'',route(c))}}><Radio size={15}/>Live</button>}
       </div>
     </div>
     <Chart c={c} events={events}/>

@@ -1,3 +1,4 @@
+import {route} from '../../shared/routes'
 import type {Env} from '../env'
 import {byId} from '../../shared/catalog'
 import type {AlertPrefs} from '../../shared/alerts'
@@ -6,7 +7,7 @@ import type {WarEvent} from '../../shared/types'
 import {dateOf} from '../../shared/time'
 
 const escape=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')
-const wrap=(body:string)=>`<!doctype html><html lang="en"><body style="margin:0;background:#f3f5f8;color:#142036;font-family:Arial,sans-serif"><div style="max-width:530px;margin:auto;padding:36px 20px"><div style="background:white;border:1px solid #dfe5ec;padding:24px;border-radius:16px;line-height:1.55"><b style="font-size:23px;letter-spacing:-1px"><span style="color:#e33c45">◉</span> LiveWar</b>${body}</div><p style="font-size:12px;color:#667489;text-align:center">Created by Tokens4Humanity</p></div></body></html>`
+const wrap=(body:string)=>`<!doctype html><html lang="en"><body style="margin:0;background:#f3f5f8;color:#142036;font-family:Arial,sans-serif"><div style="max-width:530px;margin:auto;padding:36px 20px"><div style="background:white;border:1px solid #dfe5ec;padding:24px;border-radius:16px;line-height:1.55"><b style="font-size:23px;letter-spacing:-1px"><span style="color:#e33c45">◉</span> LiveWar</b>${body}</div><p style="font-size:12px;color:#667489;text-align:center">Created by <a style="color:#374d66" href="https://tokens4humanity.com/">Tokens4Humanity</a></p></div></body></html>`
 export async function sendVerification(env:Env,email:string,code:string,prefs:AlertPrefs){
   const settings=[
     prefs.conflicts.length?'Conflict developments — '+prefs.conflicts.map(id=>byId.get(id)?.name).join(', '):'',
@@ -21,12 +22,12 @@ export async function sendVerification(env:Env,email:string,code:string,prefs:Al
 }
 export async function sendDigest(env:Env,email:string,token:string,category:string,events:WarEvent[]){
   const heading=category==='global'?'Global conflict summary':category==='city'?'Reports near a major city':'Conflict developments'
-  const un=env.PUBLIC_ORIGIN+'/#/unsubscribe?token='+token
-  const preferences=env.PUBLIC_ORIGIN+'/#/alerts'
+  const un=env.PUBLIC_ORIGIN+'/unsubscribe#token='+token
+  const preferences=env.PUBLIC_ORIGIN+'/alerts'
   const note='These reports may be incomplete or delayed. Rely on official local authorities for emergency instructions.'
   const blocks=events.map(e=>{
     const title=(byId.get(e.conflictId)?.name??e.conflictId)+' · '+dateOf(e.timestamp)
-    const link=env.PUBLIC_ORIGIN+'/#/'+e.conflictId
+    const link=env.PUBLIC_ORIGIN+route(e.conflictId)
     const sources=e.source_urls.filter(v=>/^https?:\/\//i.test(v)).slice(0,3)
     const sourceLinks=sources.map(s=>'<a href="'+escape(s)+'">'+escape(new URL(s).hostname.replace(/^www\./,''))+'</a>').join(' · ')
     return {text:[title,e.title,link,...sources].join('\n'),html:'<div style="padding:14px 0;border-top:1px solid #e1e6ed"><a href="'+escape(link)+'"><b>'+escape(title)+'</b></a><p>'+escape(e.title)+'</p><small>'+sourceLinks+'</small></div>'}

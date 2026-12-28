@@ -1,5 +1,6 @@
 import {create} from 'zustand'
-import {archive,byId,monitored} from '../../shared/catalog'
+import {lookup,route,formPaths} from '../../shared/routes'
+import {archive,monitored} from '../../shared/catalog'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
 import {baseline} from '../../worker/intelligence/escalation'
 import {clamp} from '../../shared/time'
@@ -35,7 +36,7 @@ export const useStore=create<Store>((set,get)=>({
     const time=replay?clamp(at??start,start,finish):now
     set({selected:c,page,panel:'overview',section:null,hovered:null,collapsed:false,expanded:false,pan:true,
       query:'',focus:null,playing:false,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
-    if(write)history.pushState(null,'',c?'#/'+c.id+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?'#/archive':'#/')
+    if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?'/archive':'/')
   },
   seek:(t,play=false)=>{
     const c=get().selected
@@ -47,12 +48,19 @@ export const useStore=create<Store>((set,get)=>({
 }))
 export const store=useStore.getState
 export function openRoute(){
-  const url=new URL(location.hash.slice(1)||'/',location.origin)
-  const key=url.pathname.split('/')[1]
-  const c=byId.get(key)??null
+  const legacy=location.hash.startsWith('#/')
+  const url=legacy?new URL(location.hash.slice(1),location.origin):new URL(location.href)
+  const path=url.pathname.replace(/\/+$/,'')||'/'
+  const c=lookup(path)??null
   const at=url.searchParams.get('t')
-  store().select(c,at&&Number.isFinite(Number(at))?Number(at):undefined,false)
-  if(!c)store().set({page:key==='archive'?'archive':'active',section:key==='unsubscribe'?'unsubscribe':key==='alerts'?'alerts':null})
+  const cursor=c&&at&&Number.isFinite(Number(at))?Number(at):undefined
+  const canonical=c?route(c):path==='/archive'||formPaths.includes(path)?path:'/'
+  if(legacy||location.pathname!==canonical){
+    const secret=path==='/unsubscribe'?url.searchParams.get('token'):null
+    history.replaceState(null,'',canonical+(secret?'#token='+encodeURIComponent(secret):cursor!==undefined?'?t='+cursor:''))
+  }
+  store().select(c,cursor,false)
+  if(!c)store().set({page:path==='/archive'?'archive':'active',section:path==='/unsubscribe'?'unsubscribe':path==='/alerts'?'alerts':null})
 }
 export const rangeOf=(c:Conflict)=>[Date.parse(c.start),c.end?Date.parse(c.end):Date.now()] as const
 export const archived=archive

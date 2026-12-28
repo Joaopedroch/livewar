@@ -34,3 +34,7 @@ Modern street detail uses [OpenFreeMap](https://openfreemap.org/), [© OpenMapTi
 [The source registry](../worker/ingestion/sources.ts) identifies original feeds, languages and publisher perspectives. A perspective label describes the outlet. It does not imply the outlet speaks for every party. Feed headlines remain attributable to their publishers. R2 holds normalized records and source links. Full articles and private subscription addresses are excluded from those snapshots.
 
 GDELT event exports are secondary signals. ACLED access requires separately approved credentials and appropriate publication rights. Structured data does not independently confirm an underlying news article. Source checks, extracted events, and forecasts have separate timestamps.
+
+## Brand credit
+
+The [Tokens4Humanity](https://tokens4humanity.com/) wordmark in `public/tokens.webp` comes from the organization's Geowatch project. The software license does not grant rights to the wordmark.

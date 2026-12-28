@@ -1,3 +1,4 @@
+import {formPaths,pageInfo,route} from '../../shared/routes'
 import {useLive} from './live'
 import {useTheater} from '../simulation/hooks'
 import {useEffect} from 'react'
@@ -12,6 +13,29 @@ export function App(){
   useTheater()
   useLive()
   const collapsed=useStore(s=>s.collapsed),chosen=useStore(s=>s.selected),replay=useStore(s=>s.replay)
+  const page=useStore(s=>s.page),section=useStore(s=>s.section)
+  useEffect(()=>{
+    const update=()=>{
+      let path=chosen?route(chosen):page==='archive'?'/archive':'/'
+      if(formPaths.includes(location.pathname)){
+        if(store().section)path=location.pathname
+        else history.replaceState(null,'',path)
+      }
+      const {title,address,desc,image}=pageInfo(path)
+      document.title=title
+      document.querySelector('link[rel="canonical"]')?.setAttribute('href',address)
+      const meta=(key:string,value:string)=>document.querySelector('meta[name="'+key+'"],meta[property="'+key+'"]')?.setAttribute('content',value)
+      meta('robots',formPaths.includes(path)?'noindex,nofollow':'index,follow,max-image-preview:large')
+      meta('description',desc);meta('og:url',address)
+      for(const prefix of ['og:','twitter:']){
+        meta(prefix+'title',title);meta(prefix+'description',desc);meta(prefix+'image',image)
+      }
+      const schema=document.querySelector('script[type="application/ld+json"]')
+      if(schema&&JSON.parse(schema.textContent||'{}').url!==address)schema.remove()
+    }
+    const timer=setTimeout(update,0)
+    return ()=>clearTimeout(timer)
+  },[chosen,page,section])
   useEffect(()=>{
     openRoute()
     const escape=(e:KeyboardEvent)=>{
@@ -23,8 +47,8 @@ export function App(){
       else if(s.collapsed)s.set({collapsed:false})
       else if(s.selected)s.select(null)
     }
-    window.addEventListener('hashchange',openRoute);window.addEventListener('keydown',escape,true)
-    return ()=>{window.removeEventListener('hashchange',openRoute);window.removeEventListener('keydown',escape,true)}
+    window.addEventListener('popstate',openRoute);window.addEventListener('keydown',escape,true)
+    return ()=>{window.removeEventListener('popstate',openRoute);window.removeEventListener('keydown',escape,true)}
   },[])
   return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')}>
     <Globe/><Controls/><Sidebar/>

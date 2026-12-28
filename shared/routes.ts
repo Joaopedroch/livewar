@@ -1,0 +1,45 @@
+import type {Conflict} from './types'
+import {allConflicts,byId} from './catalog'
+import {dateOf} from './time'
+
+// Permanent route keys, independent of list order, editorial names or feeds.
+// Keep old aliases when moving a campaign from monitored to the archive.
+export const slugs:Record<string,string>={
+  cuba:'usa-cuba-101',ukraine:'russia-ukraine-102',sudan:'sudan-civil-war-103',
+  gaza:'israel-gaza-104',myanmar:'myanmar-civil-war-105','iran-war':'iran-israel-usa-106',
+  lebanon:'israel-hezbollah-107',yemen:'yemen-civil-war-108',somalia:'somalia-109',
+  'dr-congo':'eastern-dr-congo-110',ethiopia:'ethiopia-111',pakistan:'pakistan-insurgency-112',
+  balochistan:'balochistan-113',mali:'mali-114','burkina-faso':'burkina-faso-115',
+  nigeria:'nigeria-116',niger:'niger-117','afghanistan-pakistan':'afghanistan-pakistan-118',
+  afghanistan:'afghanistan-119',syria:'syria-120',haiti:'haiti-121',colombia:'colombia-122',
+  mozambique:'mozambique-cabo-delgado-123',cameroon:'cameroon-124',iran:'iran-insurgencies-125',
+  'south-sudan':'south-sudan-126','west-papua':'west-papua-127',philippines:'philippines-128',
+  thailand:'southern-thailand-129',iraq:'iraq-insurgency-130',india:'india-maoist-insurgency-131',
+  kashmir:'kashmir-132',kenya:'north-east-kenya-133',car:'central-african-republic-134',
+  benin:'northern-benin-135',mexico:'mexico-cartels-136',ecuador:'ecuador-137',
+  venezuela:'usa-venezuela-201',gulf:'gulf-war-202',falklands:'falklands-malvinas-203',
+  ww1:'world-war-i-204',ww2:'world-war-ii-205',vietnam:'vietnam-war-206',strait:'orion-strait-simulation'
+}
+export const site='https://livewar.org'
+export const route=(c:Conflict|string)=>'/'+slugs[typeof c==='string'?c:c.id]
+export const slugIndex=new Map(allConflicts.map(c=>[route(c),c]))
+export const paths=['/','/archive',...slugIndex.keys()]
+export const formPaths=['/alerts','/unsubscribe']
+export function lookup(path:string){
+  const key=path.replace(/\/+$/,'')||'/'
+  return slugIndex.get(key)??byId.get(key.slice(1))
+}
+export function pageInfo(path:string){
+  const c=lookup(path)
+  const canonical=c?route(c):path
+  const address=site+canonical
+  const topic=c?.mode==='simulation'?'3D conflict simulation':c?.mode==='archive'?'Historical map and replay':'Live map and timeline'
+  const title=c?c.name+' – '+topic+' | LiveWar':path==='/archive'?'Historical war maps and replays | LiveWar':
+    formPaths.includes(path)?'Email alerts | LiveWar':'LiveWar – Global conflict map and historical replay'
+  const desc=c?.mode==='archive'?'Replay '+c.name+' from '+dateOf(c.start)+' to '+dateOf(c.end!)+'. Explore the interactive map, chronology and historical sources.':
+    c?.mode==='simulation'?'Explore Orion Strait, a fictional 3D conflict simulation with unit movements, control changes, and historical replay.':
+    c?'Follow '+c.name+' on a 3D map. Compare reports involving '+c.parties.slice(0,3).join(', ')+', review sources and replay events since '+dateOf(c.start)+'.':
+    path==='/archive'?'Replay historical wars on interactive maps with a UTC timeline, dated events and original references.':'Explore the global conflict map, compare regional reporting and replay historical campaigns on LiveWar.'
+  const image=site+'/preview/'+(c?.id==='ukraine'?'ukraine':'livewar')+'.png'
+  return {c,canonical,address,title,desc,image}
+}

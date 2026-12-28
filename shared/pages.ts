@@ -1,0 +1,64 @@
+import type {Conflict,WarEvent} from './types'
+import {archive,monitored,simulation} from './catalog'
+import {atUTC,dateOf} from './time'
+import {pageInfo,paths,route,site,formPaths} from './routes'
+import {campaign} from '../data/historical/campaigns'
+import cuba from '../public/history/cuba.json'
+
+const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+const anchor=(path:string,label:string)=>'<a href="'+escape(path)+'">'+escape(label)+'</a>'
+const source=(url:string,title:string)=>/^https?:\/\//i.test(url)?anchor(url,title):escape(title)
+function catalog(cs:Conflict[]){
+  return '<ul class="directory">'+cs.map(v=>'<li>'+anchor(route(v),v.name)+'</li>').join('')+'</ul>'
+}
+const intro:Record<string,string>={
+  cuba:'The United States and Cuba both reported a strike in Havana on 28 December 2026. The opening time is based on the US account. The rationale for the operation and its effects are separate claims.',
+  ukraine:'This timeline covers the full-scale Russian invasion of Ukraine from 24 February 2022. The map shows generalized changes in control from dated VIINA estimates. The date on that layer may be earlier than the newest report.',
+  venezuela:'The one-day operation in Venezuela is reconstructed from authorization through the reported departure over water. The replay separates estimated times from documented milestones.',
+  strait:'A fictional exercise with animated units and shifting control. The scenarios and news reports for Orion Strait are invented.'
+}
+const names:Record<string,string>={reported:'Reported',disputed:'Disputed',corroborated:'Corroborated',reconstruction:'Reconstructed',candidate:'Preliminary'}
+function timeline(events:WarEvent[]){
+  return '<ol>'+events.map(e=>{
+    const stamp=dateOf(e.timestamp)+(e.precision==='minute'?' · '+atUTC(e.timestamp)+' UTC':'')
+    return '<li><time datetime="'+new Date(e.timestamp).toISOString()+'">'+stamp+'</time> · '+(names[e.status]??'Event')+'<br>'+source(e.source_urls[0]??'',e.title)+(e.summary?'<p>'+escape(e.summary)+'</p>':'')+'</li>'
+  }).join('')+'</ol>'
+}
+export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
+  const {c,title,desc,address,image}=pageInfo(path)
+  const hide=formPaths.includes(path)
+  const list=c?.mode==='archive'?archive:monitored
+  const head=c?.name??(hide?'LiveWar email alerts':path==='/archive'?'Historical war archive':'Global conflict map')
+  const entity=c?'WebPage':path==='/'?'WebSite':'CollectionPage'
+  const schema={'@context':'https://schema.org','@type':entity,name:title,url:address,inLanguage:'en',description:desc,image,
+    ...(c?{about:{'@type':'Thing',name:c.name},isPartOf:{'@type':'WebSite',name:'LiveWar',url:site+'/'}}:{}),
+    publisher:{'@type':'Organization',name:'Tokens4Humanity',url:'https://tokens4humanity.com/'}}
+  const tags='<title>'+escape(title)+'</title><link rel="canonical" href="'+address+'">'+
+    '<meta name="description" content="'+escape(desc)+'"><meta name="robots" content="'+(hide?'noindex,nofollow':'index,follow,max-image-preview:large')+'">'+
+    Object.entries({'og:title':title,'og:type':'website','og:description':desc,'og:url':address,'og:image':image,'og:site_name':'LiveWar','twitter:card':'summary_large_image','twitter:title':title,'twitter:description':desc,'twitter:image':image})
+      .map(([k,v])=>'<meta '+(k.startsWith('og:')?'property':'name')+'="'+k+'" content="'+escape(v)+'">').join('')+
+    (hide?'':'<script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script>')
+  let body='<main class="reader"><nav>'+anchor('/','LiveWar')+' &nbsp; '+anchor('/archive','Archive')+' &nbsp; '+anchor(route(simulation),'Simulation')+'</nav><h1>'+escape(head)+'</h1>'
+  if(c){
+    body+='<p>'+escape(intro[c.id]??c.subtitle??desc)+'</p><p>'+escape(c.parties.join(' · '))+'</p>'
+    body+='<p>'+source(c.source,c.basis)+' · '+dateOf(c.start)+(c.precision==='minute'?' '+atUTC(Date.parse(c.start))+' UTC':'')+(c.end?' to '+dateOf(c.end):'')+'</p>'
+    if(c.mode==='archive')body+='<h2>Campaign timeline</h2>'+timeline(campaign(c))
+    else if(c.mode==='monitored'){
+      if(c.emerging&&c.id==='cuba')body+='<h2>Opening reports</h2>'+timeline(cuba as WarEvent[])
+      if(c.count&&!c.emerging)body+='<p>'+c.count.toLocaleString('en-US')+' records in the '+anchor('https://ucdp.uu.se/downloads/','Uppsala Conflict Data Program')+' history, from '+dateOf(c.firstRecord)+' through '+dateOf(c.last)+'. Locations are approximate. Recent reports can be incomplete or disputed.</p>'
+      if(c.id==='ukraine')body+='<p>'+anchor('https://github.com/zhukovyuri/VIINA','VIINA 2.0')+' by Yuri Zhukov and Natalie Ayers. '+anchor('/territory/ukraine.json','Download the derived control series')+' under '+anchor('https://opendatacommons.org/licenses/odbl/1-0/','ODbL 1.0')+'.</p>'
+      if(updates.length)body+='<h2>Recent reports</h2>'+timeline(updates)
+    }
+    body+='<h2>Explore other conflicts</h2>'+catalog(list.filter(x=>x.id!==c.id).sort((a,b)=>Number(b.region===c.region)-Number(a.region===c.region)).slice(0,7))
+  }else if(!hide){
+    body+='<p>'+escape(desc)+'</p>'
+    if(path==='/')body+='<h2>Active conflicts</h2>'+catalog(monitored)
+    body+='<h2>Historical replays</h2>'+catalog(archive)
+  }else body+='<p>Enable JavaScript to manage verified email preferences.</p>'
+  body+='<footer><a class="creator" href="https://tokens4humanity.com/" target="_blank" rel="noopener noreferrer" aria-label="Created by Tokens4Humanity">Created by <span><img src="/tokens.webp" alt="Tokens4Humanity"></span></a></footer></main>'
+  return html.replace(/<link rel="canonical"[^>]*>/,'').replace(/<title>[^<]*<\/title>/,()=>tags)
+    .replace(/<meta name="description" content="Explore global conflict reports[^>]*>/,'')
+    .replace('<div id="root"></div>',()=>'<div id="root">'+body+'</div>')
+}
+export const sitemap='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(path=>'<url><loc>'+site+path+'</loc></url>').join('')+'</urlset>'
+export const robots='User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+site+'/sitemap.xml\n'

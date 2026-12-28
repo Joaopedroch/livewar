@@ -38,10 +38,10 @@ export function AlertForm({remove}:{remove:boolean}){
   const [conflicts,setConflicts]=useState<string[]>(pre?[pre]:[]),[locations,setLocations]=useState<string[]>([])
   const [email,setEmail]=useState(''),[agreed,agree]=useState(false),[code,setCode]=useState(''),[id,setId]=useState(''),[busy,setBusy]=useState(false),[remaining,setRemaining]=useState(0)
   const [error,setError]=useState(''),[done,setDone]=useState(false)
-  const [token]=useState(()=>new URLSearchParams(location.hash.split('?')[1]).get('token')??'')
+  const [token]=useState(()=>new URLSearchParams(location.hash.slice(1)).get('token')??'')
   const otp=useRef<HTMLInputElement>(null)
   useEffect(()=>{
-    if(remove){history.replaceState(null,'','#/');return}
+    if(remove){history.replaceState(null,'','/unsubscribe');return}
     const abort=new AbortController()
     fetch('/api/alerts/status',{signal:abort.signal}).then(r=>r.json() as Promise<{delivery:DeliveryMode}>).then(res=>setDelivery(res.delivery)).catch(()=>setDelivery('disabled'))
     return ()=>abort.abort()

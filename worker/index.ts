@@ -1,3 +1,6 @@
+import {formPaths,lookup,paths,route} from '../shared/routes'
+import {renderPage,sitemap,robots} from '../shared/pages'
+import type {WarEvent} from '../shared/types'
 import {Hono} from 'hono'
 import {consume,schedule} from './scheduler'
 import {api} from './api/state'
@@ -14,7 +17,38 @@ app.get('/api/stream',async c=>{
   if(origin&&origin!==c.env.PUBLIC_ORIGIN&&!(isLocal(c.env)&&/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)))return json({error:'Origin rejected'},403)
   return hub(c.env).fetch('https://stream/connect',{headers:c.req.raw.headers})
 })
-app.notFound(c=>c.req.path.startsWith('/api/')?json({error:'Unknown route'},404):c.env.ASSETS.fetch(c.req.raw))
+app.get('/robots.txt',c=>c.text(robots))
+app.get('/sitemap.xml',c=>c.body(sitemap,200,{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public,max-age=600'}))
+app.get('*',async c=>{
+  const url=new URL(c.req.url)
+  if(url.pathname.startsWith('/api/'))return json({error:'Unknown route'},404)
+  const path=url.pathname.replace(/\/+$/,'')||'/'
+  const conflict=lookup(path)
+  const canonical=conflict?route(conflict):path==='/index.html'?'/':path
+  if(!paths.includes(canonical)&&!formPaths.includes(canonical)){
+    // Workers with assets normally serve static files first. The fallback is
+    // also used by local previews and when a deployment runs Worker first.
+    const res=await c.env.ASSETS.fetch(c.req.raw)
+    return res.status!==404?res:c.html('<!doctype html><title>Page unavailable | LiveWar</title><h1>Page unavailable</h1><a href="/">Explore the global conflict map</a>',404,{'X-Robots-Tag':'noindex'})
+  }
+  if(canonical!==url.pathname)return c.redirect(canonical+url.search,301)
+  const shell=await c.env.ASSETS.fetch(new URL('/',url))
+  if(!shell.ok)return shell
+  const updates:WarEvent[]=[]
+  if(conflict?.mode==='monitored'){
+    try{
+      const latest=await c.env.DB.prepare("SELECT details FROM events WHERE conflict_id=? AND status IN ('reported','corroborated','disputed') AND id NOT LIKE 'cuba-%' ORDER BY occurred DESC LIMIT 6").bind(conflict.id).all<{details:string}>()
+      for(const row of latest.results)updates.push(JSON.parse(row.details))
+    }catch{console.warn('Recent headlines unavailable on page',conflict.id)}
+  }
+  const privatePage=formPaths.includes(path)
+  return c.html(renderPage(await shell.text(),canonical,updates),200,{
+    'Cache-Control':privatePage?'no-store':'public,max-age=0,s-maxage=60,must-revalidate',
+    'Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff',
+    ...(privatePage?{'X-Robots-Tag':'noindex,nofollow'}:{})
+  })
+})
+app.notFound(()=>json({error:'Unknown route'},404))
 app.onError((error,c)=>{
   console.error('Request error',c.req.path,error.name)
   return json({error:'Request failed'},500)
