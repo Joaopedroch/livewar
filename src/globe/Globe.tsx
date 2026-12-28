@@ -9,6 +9,7 @@ import {Duration,Flags,Score} from '../components/Shared'
 import {earthStyle,localDetail,styleOptions} from './style'
 import {earthZoom,home,installOrbit,padding,HOME,reduced} from './camera'
 import {positionPins} from './markers'
+import {attachStreets,streetVisibility,detailZoom} from './streets'
 import {stars} from './stars'
 import {lazy,Suspense} from 'react'
 const TheaterLayers=lazy(()=>import('./layers/TheaterLayers'))
@@ -46,13 +47,15 @@ export function Globe(){
     stars(background.current!)
     let instance:MapGL
     try{
-      instance=new MapGL({container:el,style:earthStyle(),center:HOME,zoom:earthZoom(w,h),minZoom:-3,maxZoom:12.5,maxPitch:68,attributionControl:false,keyboard:false,dragRotate:false,renderWorldCopies:false,zoomSnap:0,canvasContextAttributes:{antialias:true,alpha:true},pixelRatio:Math.min(devicePixelRatio,2)})
+      instance=new MapGL({container:el,style:earthStyle(),center:HOME,zoom:earthZoom(w,h),minZoom:-3,maxZoom:18.9,maxPitch:68,attributionControl:false,keyboard:false,dragRotate:false,renderWorldCopies:false,zoomSnap:0,canvasContextAttributes:{antialias:true,alpha:true},pixelRatio:Math.min(devicePixelRatio,2)})
     }catch{setError('The 3D globe needs WebGL 2. Enable hardware acceleration and reload.');return}
     instance.setPadding(padding(w,h))
-    instance.getCanvas().setAttribute('aria-label','Earth. Hold and drag to orbit. Use arrow keys or plus and minus to navigate.')
+    instance.getCanvas().setAttribute('aria-label','Earth. Drag the map to move it. Use arrow keys or plus and minus to navigate.')
     const release=installOrbit(instance)
     const update=()=>{
-      const c=instance.getCenter()
+      const c=instance.getCenter(),s=store()
+      if(instance.getZoom()>=detailZoom-.55&&!instance.getSource('streets')&&instance.getLayer('countries'))attachStreets(instance,s.toggles,s.selected?.mode==='simulation',s.selected?.mode==='archive')
+      el.dataset.detail=instance.getZoom()>=detailZoom?'yes':'no'
       el.dataset.lon=c.lng.toFixed(5);el.dataset.lat=c.lat.toFixed(5);el.dataset.bearing=instance.getBearing().toFixed(3);el.dataset.pitch=instance.getPitch().toFixed(3);el.dataset.zoom=instance.getZoom().toFixed(3)
       if(instance.getZoom()>=3.65&&instance.isStyleLoaded()&&!instance.getSource('places')){
         localDetail(instance);styleOptions(instance,store().toggles,store().selected?.mode==='simulation')
@@ -87,7 +90,13 @@ export function Globe(){
       map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
     }
   },[map,selected,collapsed,replay])
-  useEffect(()=>{if(map)styleOptions(map,toggles,selected?.mode==='simulation',selected?.mode==='archive')},[map,toggles,selected])
+  useEffect(()=>{
+    if(!map)return
+    const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'
+    styleOptions(map,toggles,sim,archive)
+    if(map.getZoom()>=detailZoom-.55)attachStreets(map,toggles,sim,archive)
+    streetVisibility(map,toggles,sim,archive)
+  },[map,toggles,selected])
   useEffect(()=>{
     if(!map||!action)return
     const s=store()
@@ -102,6 +111,8 @@ export function Globe(){
     <canvas className="stars" ref={background}/>
     <div className="map" ref={target}/>
     <div className="limb"/>
+    <div className="precision-cue">Markers show approximate areas</div>
+    <div className="tile-credit"><a target="_blank" rel="noreferrer" href="https://openfreemap.org/">OpenFreeMap</a> · <a target="_blank" rel="noreferrer" href="https://openmaptiles.org/">© OpenMapTiles</a> · <a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>{selected?.mode==='archive'?' · Present day':''}</div>
     {map&&<Pins map={map}/>}
     {map&&selected&&<Suspense fallback={null}><TheaterLayers key={selected.id} map={map} c={selected}/></Suspense>}
     {error&&<div role="alert" className="gpu-error glass">{error}</div>}

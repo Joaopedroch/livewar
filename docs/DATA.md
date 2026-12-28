@@ -25,6 +25,8 @@ The clock uses a sourced UTC anchor. Day-only anchors begin at 00:00 UTC. An app
 
 Earth imagery combines NASA Earth Observatory Blue Marble Next Generation (July 2004) and Black Marble (2016). [Image sources and reprojection](../scripts/tiles.mjs). Boundaries and city data use [Natural Earth](https://www.naturalearthdata.com/), public domain. Regional shaded relief uses [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/). See [full provider credits](../public/licenses/terrain.md). Elevations, light patterns and city positions are visual context.
 
+Modern street detail uses [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Browsers request visible vector tiles directly from OpenFreeMap when zoomed into a region. Present-day streets provide orientation only. An event marker represents a reported area even at block-level zoom.
+
 [Inter](../public/fonts/OFL.txt) is under the SIL Open Font License. [Flag icons](../public/licenses/flag-icons.txt) retain their MIT license. See [Geowatch notices](../public/licenses/Geowatch-NOTICE.txt) and [Apache 2.0](../public/licenses/geowatch-Apache-2.0.txt) for sibling project assets. The military models and sprite sheets are generated from the Blender sources in this project.
 
 ## News

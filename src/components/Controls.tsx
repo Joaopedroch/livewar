@@ -16,7 +16,7 @@ function Status(){
     <span>{atUTC(now,true)} UTC</span>
   </button>
 }
-const options:[keyof Toggles,string][]=[['lights','Earth imagery'],['borders','Borders'],['labels','Place names'],['markers','Conflict markers'],['control','Territory'],['units','3D units'],['paths','Movement paths'],['rings','Event rings']]
+const options:[keyof Toggles,string][]=[['lights','Earth imagery'],['borders','Borders'],['labels','Place names'],['markers','Conflict markers'],['control','Territory'],['units','3D units'],['paths','Movement paths'],['rings','Event rings'],['streets','Street detail']]
 export function Controls(){
   const [open,setOpen]=useState(false),[full,setFull]=useState(false)
   const ref=useRef<HTMLDivElement>(null)
@@ -33,7 +33,7 @@ export function Controls(){
     <IconButton title="Map layers" click={()=>setOpen(!open)} on={open}><Layers/></IconButton>
     {document.fullscreenEnabled&&<IconButton title={full?'Exit full screen':'Full screen'} click={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.documentElement.requestFullscreen()}}>{full?<Minimize2/>:<Maximize2/>}</IconButton>}
     {open&&<div className="layers glass"><strong>Map layers</strong>
-    {options.filter(([key],i)=>i<3||(!chosen?key==='markers':i>3)).filter(([key])=>chosen?.mode!=='simulation'||key!=='borders').filter(([key])=>key!=='control'||['ukraine','falklands','gulf','strait'].includes(chosen?.id??'')).map(([key,title])=><button key={key} role="switch" aria-checked={t[key]} onClick={()=>store().setToggle(key)}>{title}<Tick on={t[key]}/></button>)}
+    {options.filter(([key],i)=>i<3||key==='streets'&&chosen?.mode!=='simulation'||(!chosen?key==='markers':i>3)).filter(([key])=>chosen?.mode!=='simulation'||!['borders','streets'].includes(key)).filter(([key])=>key!=='control'||['ukraine','falklands','gulf','strait'].includes(chosen?.id??'')).map(([key,title])=><button key={key} role="switch" aria-checked={t[key]} onClick={()=>store().setToggle(key)}>{title}<Tick on={t[key]}/></button>)}
     <button className="help-link" onClick={()=>{setOpen(false);store().set({section:'guide'})}}><BookOpen size={15}/>Map guide</button></div>}</div></div>
     <div className="nav-tools">
       <div className="tool-set glass">

@@ -26,7 +26,7 @@ function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
   const air=['airforce','drone','helicopter'].includes(e.unit_type??'')
   const progress=clamp((t-e.timestamp)/durationOf(e))
   const {position,yaw}=samplePath(path,progress)
-  const size=(chosen?1.27:1)*(isSmall()?.68:1)*(e.status==='simulated'?20.5:e.status==='reconstruction'?17:12.4)
+  const size=(chosen?1.27:1)*(isSmall()?.68:1)*(e.status==='simulated'?20.5:e.status==='reconstruction'?17:e.unit_type==='strike'?19.5:13)
   const altitude=(r:number)=>meter*(air?size*(.6+1.15*Math.sin(r*Math.PI)):size*.26)
   const loc:P=[...position,altitude(progress)]
   const verts:P[]=[],timestamps:number[]=[]
@@ -177,10 +177,11 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
     canvas.addEventListener('pointercancel',clear)
     canvas.addEventListener('pointerleave',clear)
 
-    let handle=0,last=0,dirty=true,wasVisible=false,stopped=false
+    let handle=0,last=0,dirty=true,stopped=false
     const mark=()=>{dirty=true}
+    const moving=()=>{dirty=true;if(lastId){lastId='';setTip(null)}}
     const un=useStore.subscribe(mark)
-    map.on('move',mark)
+    map.on('move',moving)
     function draw(now:number){
       if(stopped)return
       handle=requestAnimationFrame(draw)
@@ -189,15 +190,11 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       const anim=!reduced()&&(!s.replay||s.playing)
       if(!dirty&&!anim||now-last<(isSmall()?65:42))return
       dirty=false;last=now
-      if(map.getZoom()<4.25){
-        if(wasVisible)overlay.setProps({layers:[]})
-        wasVisible=false;return
-      }
       const time=s.replay?s.time:Date.now(),frame=snapshotAt(s.snapshots,time)
       const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frame,anim)
       overlay.setProps({layers,_animate:anim})
-      wasVisible=true
       const d=map.getContainer().dataset
+      d.deep=String(map.getZoom()>=9.6&&c.mode==='monitored')
       d.models=String(layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frame?.id??''
     }
     handle=requestAnimationFrame(draw)
@@ -206,7 +203,8 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       canvas.removeEventListener('pointerup',releasePick)
       canvas.removeEventListener('pointercancel',clear)
       canvas.removeEventListener('pointerleave',clear)
-      stopped=true;un();cancelAnimationFrame(handle);map.off('move',mark);map.getCanvas().style.cursor='';overlay.finalize();release()}
+      delete map.getContainer().dataset.deep
+      stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor='';overlay.finalize();release()}
   },[map,c])
   useEffect(()=>{if(map.getLayer('replay-names'))map.setLayoutProperty('replay-names','visibility',toggles.labels?'visible':'none')},[map,toggles.labels])
   return <>

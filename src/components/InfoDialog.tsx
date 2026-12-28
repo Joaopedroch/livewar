@@ -72,7 +72,7 @@ function Guide(){
   return <>
     <section><h3>The globe</h3>
     <p>Hover over a marker to see the parties, duration and escalation. Choose a marker or a conflict in the list to fly into its region. Use the layer menu to hide markers, borders or imagery.</p>
-    <p>Hold the mouse and drag right to increase the orbit angle. Drag down to raise the camera, or up to lower it. The four arrow keys follow the same directions. Hold Shift to pan, or select the hand tool. Use a wheel or pinch to zoom.</p></section>
+    <p>Drag to move the map with your hand. Select the orbit tool to rotate and tilt a regional view. In orbit mode drag down to raise the camera, up to lower it, or hold Shift to pan. Arrow keys follow each drag. Use a wheel or pinch to zoom.</p></section>
     <section><h3>Regional views</h3><p>Select an event on the map or in the panel for dates, location precision and sources. The rings group activity in the same area. Use Recenter map to return to the whole region.</p>
     <p>On a phone, drag the panel grip up for the full list and down for the map.</p></section>
     <section><h3>Replay</h3>

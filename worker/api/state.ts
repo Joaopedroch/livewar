@@ -4,7 +4,7 @@ import {DAY,PERIOD,type LiveState,type NewsArticle,type Reading,type SourceStatu
 import {generateTraining} from '../../data/simulated/strait'
 import {json,stmt,type Context,type Env} from '../env'
 import {newsSelect,parseEvent,parseArticle,servePack} from '../storage'
-import {enabled,type FeedStatus} from '../scheduler'
+import {enabled,schedule,type FeedStatus} from '../scheduler'
 import {sources} from '../ingestion/sources'
 import {parseOutlook,type PredictionRow} from '../intelligence/rollup'
 import {measure} from '../intelligence/escalation'
@@ -27,6 +27,14 @@ api.get('/state',async c=>{
     c.env.DB.prepare('SELECT tick,scheduled,expected,enqueued,finished,errors FROM ingest_runs ORDER BY tick DESC LIMIT 1'),
     c.env.DB.prepare("SELECT count(*) AS total,sum(CASE WHEN status='ok' THEN 1 ELSE 0 END) AS healthy,max(last_check) AS checked FROM sources")
   ])
+  // A new installation may receive traffic before its first Cron Trigger.
+  // Reserve one cold start per minute in D1, without exposing a manual poll API.
+  if(!history.results.length&&c.env.LIVE_FEEDS==='true'&&c.env.LOCAL_DEV!=='true'){
+    const now=Date.now()
+    const first=await stmt(c.env,`INSERT INTO system_meta(key,value) VALUES ('first_run',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(value AS INTEGER)<? RETURNING key`,String(now),now-60000).first()
+    if(first)c.executionCtx.waitUntil(schedule(c.env,now))
+  }
   const readings:Record<string,Reading>={}
   for(const entry of scores.results as {conflict_id:string;signals:string}[])readings[entry.conflict_id]=JSON.parse(entry.signals)
   return json({readings,run:history.results[0]??null,coverage:checks.results[0],serverTime:Date.now(),enabled:c.env.LIVE_FEEDS==='true'})

@@ -4,12 +4,12 @@ import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/ty
 import {baseline} from '../../worker/intelligence/escalation'
 import {clamp} from '../../shared/time'
 export const isSmall=()=>window.matchMedia('(max-width: 760px)').matches
-export type Toggles={borders:boolean; labels:boolean;lights:boolean;control:boolean;markers:boolean;paths:boolean;units:boolean;rings:boolean}
+export type Toggles={borders:boolean; streets:boolean; labels:boolean;lights:boolean;control:boolean;markers:boolean;paths:boolean;units:boolean;rings:boolean}
 export type Page='active'|'archive'
 export type Panel='overview'|'reports'|'outlook'
 export const speeds=[1,5,10,50]
 export type Section='sources'|'coverage'|'guide'|'alerts'|'unsubscribe'|null
-export const defaults:Toggles={borders:true,labels:true,lights:true,control:true,markers:true,paths:true,units:true,rings:true}
+export const defaults:Toggles={borders:true,streets:true,labels:true,lights:true,control:true,markers:true,paths:true,units:true,rings:true}
 export const initialReadings=Object.fromEntries(monitored.map(c=>[c.id,baseline(c)]))
 export type Stream='connecting'|'connected'|'offline'|'cached'
 type Action='zoomIn'|'zoomOut'|'home'|'north'|'focus'|'reset'
@@ -23,7 +23,7 @@ interface Store{
 }
 export const useStore=create<Store>((set,get)=>({
   selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,toggles:defaults,focus:null,mapAction:null,loaded:false,
-  replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:false,
+  replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   set:v=>set(v),
   setToggle:k=>set(s=>({toggles:{...s.toggles,[k]:!s.toggles[k]}})),
@@ -33,7 +33,7 @@ export const useStore=create<Store>((set,get)=>({
     const replay=c?.mode==='archive'||at!==undefined
     const now=Date.now(),start=c?Date.parse(c.start):now,finish=c?.end?Date.parse(c.end):now
     const time=replay?clamp(at??start,start,finish):now
-    set({selected:c,page,panel:'overview',section:null,hovered:null,collapsed:false,expanded:false,pan:false,
+    set({selected:c,page,panel:'overview',section:null,hovered:null,collapsed:false,expanded:false,pan:true,
       query:'',focus:null,playing:false,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
     if(write)history.pushState(null,'',c?'#/'+c.id+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?'#/archive':'#/')
   },

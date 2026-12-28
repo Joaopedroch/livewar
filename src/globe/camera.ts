@@ -36,7 +36,7 @@ export function installOrbit(map:MapGL){
       const scale=clamp(360*Math.cos(lat*Math.PI/180)/(512*2**z),.01,.92)
       const next=clamp(lat+dy*scale,-83.9,83.9)
       const zoom=z+Math.log2(Math.cos(next*Math.PI/180)/Math.cos(lat*Math.PI/180))
-      map.jumpTo({center:[center.lng+dx*scale,next],zoom})
+      map.jumpTo({center:[center.lng-dx*scale,next],zoom})
     }else{
       map.jumpTo({bearing:map.getBearing()+dx*.39,pitch:clamp(map.getPitch()-dy*.35,0,68)})
     }
@@ -63,7 +63,11 @@ export function installOrbit(map:MapGL){
     if(e.altKey||e.ctrlKey||e.metaKey||store().section||!(e.target===canvas||e.target===document.body))return
     const dir:Record<string,LonLat>={ArrowRight:[22,0],ArrowLeft:[-22,0],ArrowUp:[0,-22],ArrowDown:[0,22]}
     const d=dir[e.key]
-    if(d){e.preventDefault();map.stop();orbit(...d)}
+    if(d){
+      e.preventDefault();map.stop()
+      if(store().pan||e.shiftKey)map.panBy([-d[0],-d[1]],{duration:0})
+      else orbit(...d)
+    }
     else if(e.key==='+'||e.key==='=')map.zoomIn()
     else if(e.key==='-')map.zoomOut()
   }
