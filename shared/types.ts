@@ -11,7 +11,13 @@ export interface Conflict {
   source:string; keywords:string[]; mode:Mode; last:string; firstRecord:string; count:number
   asOf:string; emerging?:boolean; shortOperation?:boolean; trend:number[]; mentions:number[]; types:number[]; subtitle?:string
 }
+export type SourceRole='official'|'context'|'press'
+export interface Assessment {
+  independent:number; total:number; disputed:number; opposing?:number; checked:number; reason:string
+  sources:{publisher:string;url:string;published:number;weight:'counted'|'same origin'|'dispute'|'context';origin?:string}[]
+}
 export interface WarEvent {
+  assessment?:Assessment
   id:string; conflictId:string; timestamp:number; end?:number; published?:number; event_type:EventType
   unit_type:Unit|null; actor:string; title:string; coordinates:LonLat|null; precisionKm:number|null
   precision:'minute'|'day'|'range'; source_urls:string[]; source:string; confidence:number|null
@@ -21,6 +27,7 @@ export interface WarEvent {
 export interface NewsArticle {
   id:string; conflictId:string; title:string; url:string; source:string; perspective:string
   language:string; published:number; fetched:number; rhetoric:number; simulated?:boolean; subjects?:string[]
+  firstSeen?:number; revised?:number; origin?:string; revision?:number; role?:SourceRole; group?:string
 }
 export type Control=FeatureCollection<Polygon|MultiPolygon|LineString|MultiLineString,{side:number;label:string}>
 export interface Snapshot {id:string; conflictId:string; timestamp:number; label:string; data:Control; source:string; url:string; status:'reconstruction'|'simulated'|'reported'}
@@ -37,7 +44,7 @@ export interface LiveState {
   articles:NewsArticle[]; events:WarEvent[]; outlook?:Outlook; reading?:Reading; lastCheck?:number
   sources?:SourceStatus[]; seq:number; updated?:number; configured?:boolean
 }
-export type SourceStatus={id:string;name:string;perspective:string;url:string;lastSuccess?:number;lastCheck?:number;status:string;note?:string;count?:number}
+export type SourceStatus={id:string;name:string;perspective:string;url:string;lastSuccess?:number;lastCheck?:number;lastPublished?:number;fetchMs?:number;fast?:boolean;status:string;note?:string;count?:number}
 export type HistoryPack={names:string[]; rows:[number,number,number,number,number,number,number,number,number,number,number][]}
 export const DAY=86400000
 export const PERIOD=300000

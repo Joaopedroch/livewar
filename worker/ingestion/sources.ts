@@ -154,13 +154,48 @@ export const sources:Source[]=[
   feed('aj','Al Jazeera','https://www.aljazeera.com/xml/rss/all.xml','Regional reporting',all),
   feed('un','UN News','https://news.un.org/feed/subscribe/en/news/all/rss.xml','United Nations',all),
   feed('reliefweb','ReliefWeb','https://reliefweb.int/updates/rss.xml','Humanitarian',all),
+  {...feed('hn','Radio Rebelde','https://www.radiorebelde.cu/feed/','Cuban state media',cuba,'es'),group:'cu-state',fast:true,role:'official'},
+  {...feed('ansa','ANSA Mondo','https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml','Italian press',all,'it'),group:'ansa'},
+  {...feed('ansa-en','ANSA English','https://www.ansa.it/english/news/english_nr_rss.xml','Italian press',all,'en'),group:'ansa'},
+  {...feed('ep-lat','El País América','https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/america/portada','Latin American regional',americas,'es'),group:'ep',fast:true},
+  feed('el-mundo','El Mundo','https://e00-elmundo.uecdn.es/elmundo/rss/internacional.xml','Spanish press',all,'es'),
+  feed('lavanguardia','La Vanguardia','https://www.lavanguardia.com/rss/internacional.xml','Spanish press',all,'es'),
+  {...feed('usa-abc','ABC News US','https://abcnews.go.com/abcnews/usheadlines','US press',all,'en'),group:'abcnews'},
+  {...feed('upi','United Press International','https://rss.upi.com/news/tn_int.rss','US wire service',all,'en'),group:'upi',fast:true},
+  feed('latimes-world','Los Angeles Times','https://www.latimes.com/world-nation/rss2.0.xml','US press',all,'en'),
+  {...feed('axios','Axios','https://api.axios.com/feed/','US press',all,'en'),fast:true},
+  {...feed('kyiv-p','Kyiv Post','https://www.kyivpost.com/feed','Ukrainian press',['ukraine'],'en','Europe/Kyiv'),fast:true},
+  {...feed('pravda-ua','Українська правда','https://www.pravda.com.ua/rss/','Ukrainian press',['ukraine'],'uk'),group:'pravda',fast:true},
+  {...feed('ukrinform-ua','Укрінформ','https://www.ukrinform.ua/rss/block-lastnews','Ukrainian state media',['ukraine'],'uk'),group:'ukrinform',fast:true,role:'official'},
+  {...feed('mtimes','The Moscow Times','https://www.themoscowtimes.com/rss/news','Russian independent press',['ukraine'],'en'),fast:true},
+  {...feed('meduza-ru','Медуза','https://meduza.io/rss/all','Russian independent press',['ukraine'],'ru'),group:'meduza'},
+  feed('novaya','Новая газета Европа','https://novayagazeta.eu/feed/rss','Russian independent press',['ukraine'],'ru'),
+  {...feed('france24-frnew','France 24 Français','https://www.france24.com/fr/rss','French reporting',all,'fr'),group:'fmm'},
+  {...feed('dw-es','DW Español','https://rss.dw.com/rdf/rss-sp-all','Spanish-language reporting',all,'es'),group:'dw'},
+  {...feed('un-all-es','Noticias ONU','https://news.un.org/feed/subscribe/es/news/all/rss.xml','United Nations',all,'es'),group:'un',role:'official'},
+  {...feed('un-reg','UN News Americas','https://news.un.org/feed/subscribe/en/news/region/americas/feed/rss.xml','United Nations',americas,'en'),group:'un',role:'official'},
+  feed('elcomercio','El Comercio','https://elcomercio.pe/arc/outboundfeeds/rss/category/mundo/?outputType=xml','Peruvian press',all,'es'),
+  feed('tn-mundo','Todo Noticias','https://tn.com.ar/arc/outboundfeeds/rss/category/internacional/?outputType=xml','Argentine press',all,'es'),
+  feed('franceinfo','Franceinfo','https://www.franceinfo.fr/monde.rss','French public media',all,'fr'),
+  {...feed('rfi-world','RFI International','https://www.rfi.fr/en/international/rss','French reporting',all,'en'),group:'fmm'},
+  {...feed('rfi-lat','RFI Américas','https://www.rfi.fr/es/am%C3%A9ricas/rss','Spanish-language reporting',americas,'es'),group:'fmm'},
+  feed('lefig','Le Figaro','https://www.lefigaro.fr/rss/figaro_international.xml','French reporting',all,'fr'),
+  feed('faz','Frankfurter Allgemeine','https://www.faz.net/rss/aktuell/politik/ausland/','German reporting',all,'de'),
+  feed('zdf','ZDFheute','https://www.zdf.de/rss/zdf/nachrichten','German public media',all,'de'),
+  feed('ndtv','NDTV World','https://feeds.feedburner.com/ndtvnews-world-news','Indian press',all,'en'),
+  {...feed('dawn-world','Dawn World','https://www.dawn.com/feeds/world','Pakistani press',all,'en'),group:'dawn'},
+  feed('al-monitor','Al-Monitor','https://www.al-monitor.com/rss','Middle Eastern reporting',arab,'en'),
+  {...feed('aj-ar','الجزيرة','https://www.aljazeera.net/aljazeerarss/ar_all.xml','Arabic-language reporting',arab,'ar'),group:'aj'},
+  feed('middleeast','Middle East Eye','https://www.middleeasteye.net/rss','Middle Eastern reporting',arab,'en'),
+  feed('straits','The Straits Times','https://www.straitstimes.com/news/world/rss.xml','Singapore press',all,'en'),
+  feed('yonhap','Yonhap','https://en.yna.co.kr/RSS/news.xml','South Korean news agency',all,'en'),
   {id:'gdelt',name:'GDELT 2.0',url:'https://data.gdeltproject.org/gdeltv2/lastupdate.txt',perspective:'Structured event data',kind:'gdelt',language:'en',scope:all},
   {id:'acled',name:'ACLED',url:'https://acleddata.com/api-documentation/acled-endpoint',perspective:'Structured event data',kind:'acled',language:'en',scope:all}
 ]
 for(const source of sources){
   if(source.id.startsWith('bbc'))source.group='bbc'
   if(['rfi','france24'].includes(source.id))source.group='fmm'
-  if(['npr','aj','un','bbc','tass'].includes(source.id))source.fast=true
+  if(['npr','aj','un','bbc','tass','wh','dod','abc-us','bbc-am','pravda','ukrinform','meduza'].includes(source.id))source.fast=true
   if(!source.role)source.role=source.kind!=='rss'||source.id==='reliefweb'?'context':/state media|Ansar Allah media|United Nations/.test(source.perspective)?'official':'press'
 }
 export const sourceIndex=new Map(sources.map(s=>[s.id,s]))

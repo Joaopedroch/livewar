@@ -5,7 +5,8 @@ import {sourceIndex,sources,type Source} from './ingestion/sources'
 import {fetchFeed} from './ingestion/feed'
 import {acled,gdelt} from './ingestion/structured'
 import {makeCandidate,relate,type Candidate} from './ingestion/extract'
-import {storeCandidates} from './ingestion/record'
+import {storeCandidates,reviewExisting} from './ingestion/record'
+import {judgeVersion} from './ingestion/judging'
 import {initCatalog,storeBundle,writeSimulation} from './storage'
 import {rollup} from './intelligence/rollup'
 import {publish} from './realtime/hub'
@@ -34,10 +35,10 @@ export async function schedule(env:Env,at:number){
   await purgeSignups(env,at)
   if(tick%3600000===0)await cleanExpired(env,at)
 }
-export type FeedStatus={id:string;last_check:number;last_success?:number;etag?:string;modified?:string;counts:string;latest_key?:string;status:string;note?:string}
+export type FeedStatus={id:string;last_check:number;last_success?:number;last_published?:number;checked_at?:number;fetch_ms?:number;etag?:string;modified?:string;counts:string;latest_key?:string;status:string;note?:string}
 async function ingest(env:Env,source:Source,tick:number,prev:FeedStatus|null){
   let rows:Candidate[]=[],etag:string|undefined,modified:string|undefined
-  let unchanged=false,stale=false
+  let unchanged=false,latest:number|undefined
   const at=Date.now()
   if(source.kind==='gdelt'){
     const result=await gdelt(source,at,prev?.etag)
@@ -45,20 +46,24 @@ async function ingest(env:Env,source:Source,tick:number,prev:FeedStatus|null){
   }else if(source.kind==='acled'){
     rows=(await acled(env,source,at)).rows
   }else{
-    const pack=await fetchFeed(source,at,prev??{})
+    const pack=await fetchFeed(source,at,prev?.last_published?prev:{})
     unchanged=!!pack.unchanged;etag=pack.etag;modified=pack.modified
-    stale=!!pack.latest&&at-pack.latest>7*DAY
+    latest=pack.latest||undefined
     rows=await Promise.all(pack.rows.flatMap(entry=>relate(source,entry).map(c=>makeCandidate(c,source,entry,at))))
   }
+  const checkedAt=Date.now()
+  latest=latest??(unchanged?prev?.last_published:rows.length?Math.max(...rows.map(r=>r.entry.published)):undefined)
+  const stale=latest?at-latest>7*DAY:unchanged&&prev?.status==='stale'
   const counts:Record<string,number>=unchanged&&prev?JSON.parse(prev.counts):{}
   for(const row of rows)counts[row.c.id]=(counts[row.c.id]??0)+1
   const result=await storeCandidates(env,source,rows,at)
-  const status=stale||unchanged&&prev?.status==='stale'?'stale':'ok'
+  const status=stale?'stale':'ok'
   const note=status==='stale'?'No recent articles':result.note||null
-  await stmt(env,`INSERT INTO sources(id,last_check,last_success,status,note,etag,modified,counts,latest_key) VALUES(?,?,?,?,?,?,?,?,?)
+  await stmt(env,`INSERT INTO sources(id,last_check,last_success,status,note,etag,modified,counts,latest_key,last_published,checked_at,fetch_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET last_check=excluded.last_check,last_success=excluded.last_success,status=excluded.status,
-    note=excluded.note,etag=excluded.etag,modified=excluded.modified,counts=excluded.counts,latest_key=coalesce(excluded.latest_key,sources.latest_key)
-    WHERE sources.last_check<=excluded.last_check`,source.id,tick,at,status,note,unchanged?prev?.etag??null:etag??null,unchanged?prev?.modified??null:modified??null,JSON.stringify(counts),result.latestKey??null).run()
+    note=excluded.note,etag=excluded.etag,modified=excluded.modified,counts=excluded.counts,latest_key=coalesce(excluded.latest_key,sources.latest_key),
+    checked_at=excluded.checked_at,fetch_ms=excluded.fetch_ms,last_published=coalesce(excluded.last_published,sources.last_published)
+    WHERE sources.last_check<=excluded.last_check`,source.id,tick,checkedAt,status,note,unchanged?prev?.etag??null:etag??null,unchanged?prev?.modified??null:modified??null,JSON.stringify(counts),result.latestKey??null,latest??null,checkedAt,checkedAt-at).run()
   return {status,updated:result.conflicts,events:result.ids}
 }
 export async function pollSource(env:Env,id:string,tick:number){
@@ -69,6 +74,7 @@ export async function pollSource(env:Env,id:string,tick:number){
   const prev=await stmt(env,'SELECT * FROM sources WHERE id=?',id).first<FeedStatus>()
   let status='ok'
   if(!prev||prev.last_check<tick){
+    const started=Date.now()
     try{
       const changed=await ingest(env,source,tick,prev)
       status=changed.status
@@ -78,8 +84,8 @@ export async function pollSource(env:Env,id:string,tick:number){
       if(/D1_|R2_|too many subrequests|internal error/i.test(reason))throw error
       const msg=/^(HTTP \d{3}|ACLED HTTP \d{3}|Authorization HTTP \d{3}|No RSS or Atom content|Unsupported feed|Unusable article dates|Body too large|Invalid GDELT manifest|Unexpected GDELT export)$/.test(reason)?reason:/time/i.test(reason)?'Timed out':'Fetch or parse failed'
       status='unavailable'
-      await stmt(env,`INSERT INTO sources(id,last_check,status,note) VALUES(?,?,?,?)
-        ON CONFLICT(id) DO UPDATE SET last_check=excluded.last_check,status=excluded.status,note=excluded.note WHERE sources.last_check<=excluded.last_check`,id,tick,status,msg).run()
+      await stmt(env,`INSERT INTO sources(id,last_check,status,note,checked_at,fetch_ms) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET last_check=excluded.last_check,status=excluded.status,note=excluded.note,checked_at=excluded.checked_at,fetch_ms=excluded.fetch_ms WHERE sources.last_check<=excluded.last_check`,id,tick,status,msg,Date.now(),Date.now()-started).run()
     }
   }
   await stmt(env,'INSERT OR IGNORE INTO ingest_tasks VALUES(?,?,?,?)',tick,id,Date.now(),status).run()
@@ -95,8 +101,13 @@ async function finalize(env:Env,tick:number){
   const full=tick%PERIOD===0||Number(claim.expected)>sources.filter(s=>s.fast).length
   try{
     if(full){
-    const failures=await rollup(env,now,Math.floor(tick/PERIOD)*PERIOD)
-    await stmt(env,"INSERT OR REPLACE INTO system_meta VALUES('outlook_fallback',?)",JSON.stringify(failures)).run()
+      // Old headlines missing a byline still provide context, but cannot independently
+      // corroborate an alert. Run this only after fresh copies have had priority.
+      const legacy=await stmt(env,`SELECT DISTINCT source_id FROM news_articles WHERE assessed<? AND simulated=0
+        AND published>=? AND source_id NOT IN ('acled','gdelt') LIMIT 75`,judgeVersion,now-7*DAY).all<{source_id:string}>()
+      if(legacy.results.length)await env.POLL.sendBatch(legacy.results.map(s=>({body:{kind:'review' as const,id:s.source_id}})))
+      const failures=await rollup(env,now,Math.floor(tick/PERIOD)*PERIOD)
+      await stmt(env,"INSERT OR REPLACE INTO system_meta VALUES('outlook_fallback',?)",JSON.stringify(failures)).run()
     }
     await env.POLL.send({kind:'alerts',at:now})
     await stmt(env,`UPDATE ingest_runs SET finished=?,errors=expected-(SELECT count(*) FROM ingest_tasks WHERE tick=? AND status='ok')
@@ -108,6 +119,11 @@ async function finalize(env:Env,tick:number){
   await publish(env,{kind:'data',checked:tick,ids:full?[...byId.keys()]:['cuba']}).catch(()=>{})
 }
 async function handle(env:Env,job:Job){
+  if(job.kind==='review'){
+    const source=sourceIndex.get(job.id)
+    if(source?.kind==='rss')await reviewExisting(env,source,Date.now())
+    return
+  }
   if(job.kind==='poll')return pollSource(env,job.id,job.tick)
   if(job.kind==='rollup')return finalize(env,job.tick)
   if(job.kind==='bundle')return storeBundle(env,job.id)

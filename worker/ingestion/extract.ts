@@ -13,15 +13,15 @@ const categories:[EventType,RegExp][]=[
  ['territorial_capture',/\b(captured? (?:the )?(?:town|city|district|territory|region|village|port)|seized? (?:the )?(?:town|city|district|territory|region|village|port)|retook|recaptured|taken control of|takes? control of|gains? control|prennent le controle|a pris le controle|tomaron el control|tomo el control|recupero el control)\b|захватил|взял под контроль|سيطر على/],
  ['ceasefire',/\b(cease ?fire|truce|cessation of hostilities|peace deal|cessez le feu|tregua|alto el fuego)\b|перемир|وقف اطلاق النار|اتش بس/],
  ['diplomatic_shift',/\b(negotiations?|mediators?|mediation|negotiators?|direct talks|diplomatic talks|peace talks|negociaciones|negociations|dialogue de paix|pourparlers|peace process)\b|переговор|مفاوضات/],
- ['airstrike',/\b(air ?strikes?|air ?raids?|ataques? aereos?|bombardea\w*|bombardeo|bombardeiam|frappes?|luftangriff\w*|aerial bombardment|missile strikes?|missile attacks?|air attacks?|airstrikes?|bombardeos?|frappes? aeriennes?|attaques? aeriennes?|bombardements? aeriens?)\b|авиаудар|авіаудар|غارات|غارة|ضربة جوية/],
+ ['airstrike',/\b(air ?strikes?|air ?raids?|ataques? aereos?|bombardea\w*|bombardeo|bombardeiam|frappes?|luftangriff\w*|aerial bombardment|missile strikes?|missile attacks?|air attacks?|airstrikes?|bombardeos?|raid aereo|attacco aereo|bombardamenti aerei|frappes? aeriennes?|attaques? aeriennes?|bombardements? aeriens?)\b|авиаудар|авіаудар|غارات|غارة|ضربة جوية/],
  ['drone',/\b(drones?|uavs?|unmanned aircraft)\b|беспилотн|безпілотн|дрон|مسير[ةا]/],
  ['artillery',/\b(shelling|shelled|mortars?|artillery|rocket fire|tirs d artillerie|artilleria|bombardements?)\b|обстр[іе]л|قصف مدفعي/],
  ['naval_patrol',/\b(warships?|destroyer|naval patrol|naval blockade|navy patrol|navires? de guerre|buques? de guerra)\b/],
- ['troop_movement',/\b(redeployed|troops? (?:advance|withdraw|move|retreat)|ground offensive|retreats?|retreated|troop movements?|ground incursion|forces (?:advance|move|withdraw)|troops? withdrew|forces withdrew|withdrawal of troops|avance militaire|retrait des troupes|avance militar|retirada militar)\b/],
+ ['troop_movement',/\b(redeployed|troops? (?:advance[ds]?|withdraw\w*|move[ds]?|retreat\w*)|ground offensive|retreats?|retreated|troop movements?|ground incursion|forces (?:advance[ds]?|move[ds]?|withdraw\w*)|troops? withdrew|forces withdrew|withdrawal of troops|avance militaire|retrait des troupes|avance militar|retirada militar)\b/],
  ['clash',/\b(clashes?|clashed|firefight|gunfire|assault|ambush(?:ed)?|fighting|battle|combat|gunmen|armed attack|attacked|attack kills|attacks?|strikes? on|bombing|agresion militar|ataques?|atacan|ataca|angriff\w*|explosion\w*|ataque militar|military strikes?|air defense|affrontements?|combats?|ataques? armados?|enfrentamientos?|tiroteos?|emboscadas?|violencia armada|attentats?|attaque|attaques)\b|столкновен|наступлен|боевые действия|бойові дії|اشتباك|هجوم/],
  ['humanitarian',/\b(evacuat\w+|humanitarian|displaced|refugees|refugies|humanitaire|desplazados|ayuda humanitaria|refugiados)\b|نازح/]
 ]
-const conflictTerms=/\b(army|armed|arms|gobierno revolucionario|bombarde\w*|combate\w*|conflicto|agresion|ataques?|reacciona\w*|condena\w*|de guerra|misiles?|geopolitic\w*|intervencion|ataques?|ataque\w*|militar\w*|militarisch\w*|luftangriff\w*|angriff\w*|冲突|空袭|襲撃|爆撃|terrorist|terrorism|military|weapons?|insurgents?|troops|rebels|militants?|militias?|junta|soldiers?|war|missiles?|bombs?|explosions?|raid|attacks?|strikes?|cartels?|gangs?|security forces|hostages?|kidnapped|killed|hostilities|sanctions|invasion|peacekeeping|militaires?|armee|terroristes?|forces armees|conflit|guerre|djihadistes?|rebel\w*|tues?|crimen organizado|carteles?|ejercito|armados?|militar\w*|muertos?|asesinato|guerra|bandas|guerrilla|terrorismo)\b|войн|війна|військ|военн|армии|حرب|جيش|جنگ/
+const conflictTerms=/\b(army|armed|arms|attacco|attacchi|militare|bombardamenti|gobierno revolucionario|bombarde\w*|combate\w*|conflicto|agresion|ataques?|reacciona\w*|condena\w*|de guerra|misiles?|geopolitic\w*|intervencion|ataques?|ataque\w*|militar\w*|militarisch\w*|luftangriff\w*|angriff\w*|冲突|空袭|襲撃|爆撃|terrorist|terrorism|military|weapons?|insurgents?|troops|rebels|militants?|militias?|junta|soldiers?|war|missiles?|bombs?|explosions?|raid|attacks?|strikes?|cartels?|gangs?|security forces|hostages?|kidnapped|killed|hostilities|sanctions|invasion|peacekeeping|militaires?|armee|terroristes?|forces armees|conflit|guerre|djihadistes?|rebel\w*|tues?|crimen organizado|carteles?|ejercito|armados?|militar\w*|muertos?|asesinato|guerra|bandas|guerrilla|terrorismo)\b|войн|війна|військ|военн|армии|حرب|جيش|جنگ/
 const notConflict=/\b(football|soccer|world cup|cricket|rugby|premier league|baseball|trade war|bidding war|box office|league title|basketball)\b/
 export const typeOf=(s:string)=>categories.find(([,pattern])=>pattern.test(fold(s)))?.[0]
 export const tone=(s:string)=>{
@@ -29,6 +29,12 @@ export const tone=(s:string)=>{
   const heated=t.match(/\b(attack\w*|escalat\w*|retaliat\w*|ataqu\w*|bombarde\w*|muert\w*|herid\w*|agresion\w*|angriff\w*|kill\w*|dead|destroy\w*|warn\w*|threat\w*|fierce|severe|deadly|crisis|urgent|offensive|fatal\w*|massacre|muert\w*|asesina\w*|tues?|violenc\w*|frappes?)\b|قتل|تهديد|погиб|удар/gu)?.length??0
   const soft=t.match(/\b(truce|agreement|peace|talks|diplom\w*|ceasefire|pause|aid|deal|de escalat\w*|tregua|acuerdo|paix|cessez le feu)\b|перемир|مفاوضات/gu)?.length??0
   return Math.round(clamp(38+heated*17-soft*13,2,98))
+}
+const cubaTerms=keyTerms.get('cuba')!.concat(['kuba','havanna','cubain','cubaine','cubains','kubanischen','campagne cubaine','гаван','گوبا'])
+export function otherEpisode(id:string,headline:string){
+  if(id!=='cuba')return false
+  const title=padded(headline)
+  return /\b(iran|ukrain\w*|russia|gaza|israel|lebanon|syria|sudan|haiti|yemen|afghan\w*|pakistan)\b/.test(title)&&!cubaTerms.some(k=>has(title,k))
 }
 export function relate(source:Source,entry:Entry){
   const text=padded(entry.title+' '+entry.description.slice(0,320))
@@ -39,8 +45,9 @@ export function relate(source:Source,entry:Entry){
   // Statements about another country belong to the episode being discussed.
   // Regional source preferences should never hide reporting of a new campaign.
   const episode=byId.get('cuba')!
-  const cuba=keyTerms.get('cuba')!.concat(['kuba','havanna','cubain','cubaine','cubains','kubanischen','cubanos','кубe','گوبا'])
-  if((cuba.some(k=>has(title,k))||cuba.some(k=>has(text,k))&&/\b(havana|habana|cuba|kuba|havanna)\b.{0,75}\b(strike|attack|bombing|ataque|agresion)|\b(strikes?|attacks?|bombing|ataques?|bombardeo|agresion)\b.{0,56}\b(havana|habana|cuba|kuba|havanna)\b/.test(text))&&entry.published>=Date.parse(episode.start))return [episode]
+  const cuba=cubaTerms
+  const differentPlace=otherEpisode('cuba',entry.title)
+  if((cuba.some(k=>has(title,k))||!differentPlace&&cuba.some(k=>has(text,k))&&/\b(havana|habana|cuba|kuba|havanna)\b.{0,75}\b(strike|attack|bombing|ataque|agresion)|\b(strikes?|attacks?|bombing|ataques?|bombardeo|agresion)\b.{0,56}\b(havana|habana|cuba|kuba|havanna)\b/.test(text))&&entry.published>=Date.parse(episode.start))return [episode]
   const matches:{c:Conflict;rank:number}[]=[]
   for(const id of source.scope){
     const c=byId.get(id)
@@ -105,8 +112,12 @@ const reaction=/\b(condemn\w*|criticiz\w*|criticis\w*|condena\w*|reacts?|reactio
 export function openingCoverage(c:Conflict,entry:Entry){
   if(c.id!=='cuba')return false
   const h=fold(entry.title)
+  if(/\b(warns?|threatens?|could|would|if|threat|amenaza|advierte|respond forcefully|further aggression|ready to respond|retaliation|retaliate if)\b/.test(h))return true
   if(reaction.test(h))return true
-  return entry.published<Date.parse(c.start)+24*3600000&&!/\b(new|another|fresh|second|further|renewed|additional|nuev[oa]s?|segund[oa]s?|otr[oa]s?|ceasefire|negotiations?|alto el fuego|negociaciones)\b/.test(h)
+  if(entry.published>=Date.parse(c.start)+24*3600000)return false
+  if(/\b(fresh|another|second|additional|new|renewed|nuev[oa]s?|segund[oa]s?|otr[oa]s?) (?:(?:us |military |wave of |air |aerial |round of ){0,3})(?:attacks?|strikes?|airstrikes?|bombings?|ataques?|bombardeos?|oleada)\b/.test(h))return false
+  if(/\b(cease ?fire|mediation|evacuat\w*|blockade|humanitarian|naval patrol|negotiations?|alto el fuego|negociaciones|diplomatic talks|peace talks|evacuacion|aid convoy|humanitaria|ground offensive|incursion|withdrawal)\b/.test(h))return false
+  return true
 }
 export interface Candidate {c:Conflict;entry:Entry;article:NewsArticle;fingerprint:string;source:Source;event?:WarEvent;stance:'report'|'dispute'|'structured'|'context'}
 export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):Promise<Candidate>{
@@ -117,7 +128,7 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   const hash=await fingerprint(fold(title).replace(/\s+/g,''))
   const candidate:Candidate={c,entry,article,fingerprint:hash,source:s,stance:'context'}
   const cleanTitle=fold(title)
-  if(c.emerging&&openingCoverage(c,entry))return candidate
+  if(otherEpisode(c.id,title)||c.emerging&&openingCoverage(c,entry))return candidate
   const incidentText=cleanTitle.replace(/\b(christmas ceasefire|during (?:the )?ceasefire|ceasefire (?:ends|violations?|breaches?|talks))\b/g,' ')
   const event_type=typeOf(incidentText)
   if(/\b(world news in brief|press review|weekly roundup|opinion|editorial|in brief|quarter|annual report|health attack|heart attack|cyber attack|dog attack|market attack|shark attack|panic attack|labor strike|labour strike)\b/.test(cleanTitle))return candidate
@@ -133,7 +144,7 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   candidate.stance=disputed?'dispute':'report'
   candidate.event={id:'article-'+id,conflictId:c.id,title,actor,event_type,unit_type:unitFor[event_type],published,timestamp:published,precision:'minute',timeBasis:'publication',
     coordinates:null,precisionKm:null,confidence:null,...loc,source_urls:[url],source:s.name,status:disputed?'disputed':'reported',articleIds:[id],
-    summary:'Reported by '+s.name+'. Publication time shown. Event time is unconfirmed.'}
+  }
   return candidate
 }
 

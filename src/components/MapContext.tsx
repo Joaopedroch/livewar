@@ -1,33 +1,96 @@
-import {History,X} from 'lucide-react'
-import {type Conflict,type WarEvent,descriptions,eventNames} from '../../shared/types'
-import {dateOf} from '../../shared/time'
+import {useLayoutEffect,useRef} from 'react'
+import {ChevronDown,History,X} from 'lucide-react'
+import {type Conflict,type WarEvent,descriptions} from '../../shared/types'
+import {claimTabs,conciseHeadline,havanaClaims,reportedFigures,type Fact} from '../../shared/briefing'
+import {dateOf,atUTC} from '../../shared/time'
 import {useNow} from '../app/clock'
 import {store,useStore} from '../app/store'
 import {snapshotAt} from '../simulation/engine'
 import {External} from './Shared'
 import {EventIcon,eventDate} from './Details'
-const names={dataset:'UCDP GED',candidate:'UCDP candidate',reported:'Reported',disputed:'Conflicting reports',corroborated:'Corroborated',reconstruction:'Reconstruction',simulated:'Simulation'}
+
+const names={dataset:'UCDP GED',candidate:'UCDP candidate',reported:'Reported',disputed:'Disputed',corroborated:'Corroborated',reconstruction:'Reconstruction',simulated:'Simulation'}
+function Compare({e}:{e:WarEvent}){
+  const events=useStore(s=>s.live[e.conflictId]?.events),packed=useStore(s=>s.events)
+  return <div className="comparison" role="group" aria-label="Compare accounts by claim">
+    {claimTabs.map(([id,{label}])=>{
+      const claim=events?.find(o=>o.id===id)??packed.find(o=>o.id===id)
+      return claim?<button key={id} aria-pressed={e.id===id} onClick={()=>store().showEvent(claim)}>{label}</button>:null
+    })}
+  </div>
+}
+function Evidence({e}:{e:WarEvent}){
+  const a=e.assessment
+  const opposition=a?.opposing??a?.disputed??0
+  const tracked=a?.sources??[]
+  const data=e.status==='dataset'||e.status==='candidate'
+  const extra=e.source_urls.filter(url=>!tracked.some(s=>s.url.split('?')[0]===url.split('?')[0]))
+  const claim=havanaClaims[e.id]
+  const detail=claim?.detail??(e.summary&&!e.summary.startsWith('Reported by ')?e.summary:'')
+  return <div className="evidence">
+    {detail&&!claim?.sides&&e.id!=='cuba-impact'&&<p>{detail}</p>}
+    {e.coordinates&&e.precisionKm!==null&&<p>Location ±{e.precisionKm} km{e.confidence!==null?' · '+Math.round(e.confidence*100)+'% confidence':''}</p>}
+    {a&&<strong>{opposition?a.independent+' supporting · '+opposition+' disputing':a.independent+(a.independent===1?' distinct account':' distinct accounts')} · {a.total} {a.total===1?'report':'reports'}</strong>}
+    {!claim&&!e.id.startsWith('cuba-')&&a&&<p>{a.reason}</p>}
+    <div className="citations">{tracked.map(s=><div key={s.url}>
+      <External url={s.url} className="cite">{s.publisher}</External>
+      <small>{s.weight==='dispute'?'Disputes claim · ':s.weight==='same origin'?'Shared source · ':''}{s.origin?s.origin+' · ':''}{dateOf(s.published,true)} {atUTC(s.published)} UTC</small>
+    </div>)}
+      {extra.map(u=><External key={u} url={u} className="cite">{data?'UCDP record '+e.id.split('-')[1]:new URL(u).hostname.replace(/^www\./,'')}</External>)}
+    </div>
+  </div>
+}
+function Facts({e,compare,replay}:{e:WarEvent;compare:boolean;replay:boolean}){
+  const claim=compare?havanaClaims[e.id]:undefined
+  const facts:Fact[]=[]
+  if(claim){
+    facts.push(claim.fact)
+    if(claim.by)facts.push({name:e.id==='cuba-onset'?'Location':'Source',value:claim.by})
+    if(e.id==='cuba-onset')facts.push({name:'Status',value:names[e.status],kind:e.status==='corroborated'?'corroborated':undefined})
+  }else{
+    facts.push(...reportedFigures(e))
+    if(e.place&&!e.title.includes(e.place))facts.push({name:'Area',value:e.place})
+    if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'?'Speaker':e.timeBasis==='publication'?'Mentioned':'Party',value:e.actor})
+    if(e.unit_type&&e.unit_type!=='strike'&&e.status==='simulated')facts.push({name:'Unit',value:descriptions[e.unit_type]})
+    if(e.weight&&e.weight>1)facts.push({name:'Events',value:e.weight.toLocaleString('en-US')})
+    facts.push({name:e.assessment&&replay?'Status now':'Status',value:names[e.status],kind:e.status==='disputed'||e.status==='corroborated'?e.status:undefined})
+  }
+  return <>
+    <dl className="fact-table">{facts.map(f=><div key={f.name}><dt>{f.name}</dt><dd className={f.kind?'evidence-'+f.kind:''}>{f.value}</dd></div>)}</dl>
+    {claim?.sides&&<div className="claim-sides">{claim.sides.map(s=><div key={s.flag}><b><img alt="" src={'/flags/'+s.flag+'.svg'}/>{s.party}</b><p>{s.account}</p></div>)}</div>}
+  </>
+}
 function Focus({e}:{e:WarEvent}){
   const replay=useStore(s=>s.replay)
   const isTrack=e.status==='simulated'&&!e.id.startsWith('mock-')
-  const isData=e.status==='dataset'||e.status==='candidate'
-  return <section className="event-focus glass" role="region" aria-label="Event details">
-    <button className="plain-btn" aria-label="Close event" onClick={()=>store().set({focus:null})}><X size={17}/></button>
+  const compare=!replay&&!!havanaClaims[e.id]
+  const card=useRef<HTMLElement>(null)
+  useLayoutEffect(()=>{
+    const node=card.current
+    if(!node)return
+    const resize=()=>{
+      const height=window.innerWidth<=760?node.offsetHeight:0
+      if(store().focusHeight!==height)store().set({focusHeight:height})
+    }
+    const observer=new ResizeObserver(resize)
+    observer.observe(node)
+    resize()
+    return ()=>observer.disconnect()
+  },[])
+  const title=compare?'Havana, Cuba':conciseHeadline(e.title)
+  return <section ref={card} className={'event-focus glass'+(compare?' compare':'')} role="region" aria-label="Event details">
     <div className="focus-row"><EventIcon e={e}/><div>
-      <span className="time-stamp">{isTrack?'Simulated unit':eventDate(e)}</span>
-      <h2>{e.title}</h2></div></div>
-    {e.summary&&<p>{e.summary}</p>}
-    <dl>
-      <dt>Party</dt><dd>{e.actor}</dd>
-      <dt>Type</dt><dd>{eventNames[e.event_type]}{e.unit_type&&descriptions[e.unit_type]!==eventNames[e.event_type]&&' · '+descriptions[e.unit_type]}</dd>
-      <dt>Evidence</dt><dd>{names[e.status]}{e.weight&&e.weight>1?' · '+e.weight+' events here':''}</dd>
-      {e.place&&<><dt>Area</dt><dd>{e.place}</dd></>}
-      {!isTrack&&<><dt>Location</dt><dd>{!e.coordinates?'Unresolved':e.precisionKm?'Within ~'+e.precisionKm+' km':e.status==='simulated'?'Fictional':'Approximate'}{e.confidence!==null?' · '+Math.round(e.confidence*100)+'% confidence':''}</dd></>}
-      <dt>Source</dt><dd>{e.source}</dd>
-    </dl>
-    {isData&&<p>Dates and positions are generalized. Event types are inferred from source descriptions.</p>}
-    <div className="citations">{e.source_urls.map((u,i)=><External key={i} url={u} className="cite">{isData?'UCDP record '+e.id.split('-')[1]:new URL(u).hostname.replace(/^www\./,'')}</External>)}</div>
-    {!isTrack&&!replay&&<button className="link" onClick={()=>store().seek(e.timestamp)}><History size={15}/>Replay from this event</button>}
+      <h2>{title}</h2><span className="time-stamp">{isTrack?'Simulated unit':eventDate(e)}</span></div>
+      <button className="plain-btn" aria-label="Close event" onClick={()=>store().set({focus:null})}><X size={17}/></button>
+    </div>
+    {compare&&<Compare e={e}/>}
+    <Facts e={e} compare={compare} replay={replay}/>
+    <div className="focus-actions">
+      <details><summary><ChevronDown size={14}/>{e.source_urls.length?'Sources & details':'Details'}</summary>
+        <Evidence e={e}/>
+      </details>
+      {!isTrack&&!replay&&<button className="link" aria-label="Replay from this event" title="Replay from this event" onClick={()=>store().seek(e.timestamp)}><History size={14}/>Replay</button>}
+    </div>
   </section>
 }
 export function MapContext({c}:{c:Conflict}){
@@ -40,6 +103,6 @@ export function MapContext({c}:{c:Conflict}){
       {[...groups].sort(([a],[b])=>(a===-1?3:a)-(b===-1?3:b)).map(([side,label])=><span key={side} className={side===-1?'front-key':''}><i className={'group-'+side}/>{side===-1?'Frontline':c.id==='ukraine'&&side===0?'Ukraine':label}</span>)}
       <small>{c.id==='ukraine'?'VIINA · ':c.mode==='archive'?'Reconstruction · ':''}{dateOf(frame.timestamp)}</small>
     </button>}
-    {focus&&<Focus e={focus}/>}
+    {focus&&<Focus key={focus.id} e={focus}/>}
   </>
 }

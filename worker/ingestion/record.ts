@@ -1,49 +1,23 @@
 import type {Source} from './sources'
-import type {Candidate} from './extract'
-import {fold} from './actors'
-import {fingerprint,stmt,type Env,batch} from '../env'
-import {dayFloor} from '../../shared/time'
-import {articleStatement,eventStatement} from '../storage'
+import {makeCandidate,type Candidate} from './extract'
+import {byId as catalog} from '../../shared/catalog'
+import {DAY} from '../../shared/types'
+import {stmt,type Env,batch} from '../env'
+import {eventStatement} from '../storage'
 import type {WarEvent} from '../../shared/types'
 import {augment} from '../intelligence/provider'
+import {clusterId,consolidate,judgeVersion,openingClaims,originOf,publisherGroup,reviewed,type Claim,type Evidence} from './judging'
 
-export const publisherGroup=(s:Source)=>s.group??s.id
-function lexicon(s:string){
-  return new Set(fold(s).split(' ').filter(t=>t.length>=4&&!['from','have','that','this','over','says','with','what','news'].includes(t)))
-}
-function similarity(a:string,b:string){
-  const first=lexicon(a),second=lexicon(b)
-  const common=[...first].filter(t=>second.has(t)).length
-  return common/Math.max(1,Math.min(first.size,second.size))
-}
-export type Evidence={article_id:string;title:string;url:string;independent_key:string;stance:string;fingerprint:string;publisher:string}
-export function consolidate(e:WarEvent,evidence:Evidence[]):WarEvent{
-  const independent:Evidence[]=[]
-  const disputed=evidence.some(s=>s.stance==='dispute')
-  for(const s of evidence){
-    if(s.stance!=='report'||!s.url||s.independent_key==='context')continue
-    if(independent.some(i=>i.fingerprint===s.fingerprint||i.independent_key===s.independent_key||similarity(i.title,s.title)>.8))continue
-    independent.push(s)
-  }
-  const eligible=!!e.place&&!!e.coordinates&&(e.confidence??0)>=.65&&(e.precisionKm??Infinity)<=30
-  const corroborated=eligible&&independent.length>=2
-  const status=disputed?'disputed':corroborated?'corroborated':'reported'
-  const first=[...independent,...evidence.filter(r=>r.stance==='dispute'),...evidence]
-  return {...e,status,source:[...new Set(first.map(s=>s.publisher))].slice(0,4).join(' · '),
-    source_urls:[...new Set(first.map(s=>s.url))].slice(0,6),articleIds:[...new Set(first.map(s=>s.article_id))].slice(0,6)}
-}
-export async function clusterId(e:WarEvent,hash:string){
-  const type=e.event_type
-  const direction=/\b(withdraw\w*|retreat\w*|withdrew|retrait)\b/i.test(e.title)?'withdrawal':
-    /\b(canceled|cancelled|breached|ends|ended|breakdown|violated)\b/i.test(e.title)?'end':''
-  const location=e.place&&e.coordinates&&(e.confidence??0)>=.65?fold(e.place)+'|'+e.coordinates.join(','):hash
-  return 'report-'+await fingerprint([e.conflictId,dayFloor(e.timestamp),type,direction,location].join('|'))
-}
+type Prior={id:string;published:number;revised:number|null;fetched:number;fingerprint:string;assessed:number;revision:number;source_id:string;links:string|null;contextOnly:number}
 async function reconcile(env:Env,ids:string[],now:number){
-  const query=JSON.stringify(ids)
+  if(!ids.length)return
+  const query=JSON.stringify([...new Set(ids)])
   const [events,evidence]=await env.DB.batch([
     stmt(env,'SELECT id,details FROM events WHERE id IN (SELECT value FROM json_each(?))',query),
-    stmt(env,'SELECT e.event_id,e.article_id,e.independent_key,e.stance,a.title,a.url,a.fingerprint,a.publisher FROM event_evidence e JOIN news_articles a ON a.id=e.article_id WHERE e.event_id IN (SELECT value FROM json_each(?)) ORDER BY a.published DESC,a.id',query)
+    stmt(env,`SELECT e.event_id,e.article_id,e.independent_key,e.stance,e.claim_json,e.seen,
+      a.title,a.url,a.fingerprint,a.publisher,a.publisher_group,a.source_role,a.published
+      FROM event_evidence e JOIN news_articles a ON a.id=e.article_id
+      WHERE e.event_id IN (SELECT value FROM json_each(?))`,query)
   ])
   const map=new Map<string,Evidence[]>()
   for(const row of evidence.results as (Evidence&{event_id:string})[]){
@@ -52,48 +26,135 @@ async function reconcile(env:Env,ids:string[],now:number){
   }
   const statements=[]
   for(const row of events.results as {id:string;details:string}[]){
-    const list=map.get(row.id)
-    if(!list||list.length<2)continue
-    const event=consolidate(JSON.parse(row.details),list)
-    statements.push(stmt(env,"UPDATE events SET updated=?,status=?,source_urls=?,details=?,corroborated_at=CASE WHEN ?='corroborated' THEN coalesce(corroborated_at,?) ELSE NULL END WHERE id=? AND (SELECT count(*) FROM event_evidence WHERE event_id=?)=?",
-      now,event.status,JSON.stringify(event.source_urls),JSON.stringify(event),event.status,now,row.id,row.id,list.length))
+    const list=map.get(row.id)??[]
+    const fixed=reviewed.get(row.id)
+    if(!list.length&&!fixed){
+      // A publisher corrected a live story. Remove only an orphaned generated
+      // event. The previous edition of the report remains in private storage.
+      statements.push(stmt(env,"DELETE FROM events WHERE id=? AND id LIKE 'report-%' AND NOT EXISTS(SELECT 1 FROM event_evidence WHERE event_id=?)",row.id,row.id))
+      continue
+    }
+    const event=!list.length&&fixed?fixed:consolidate(JSON.parse(row.details),list,now)
+    const corroborated=!fixed&&event.status==='corroborated'
+    statements.push(stmt(env,`UPDATE events SET updated=?,status=?,source_urls=?,details=?,
+      occurred=?,published=?,actor=?,latitude=?,longitude=?,precision_km=?,confidence=?,kind=?,unit_type=?,
+      corroborated_at=CASE WHEN ?=1 THEN coalesce(corroborated_at,?) ELSE NULL END
+      WHERE id=? AND (SELECT count(*) FROM event_evidence WHERE event_id=?)=?
+      AND coalesce((SELECT max(seen) FROM event_evidence WHERE event_id=?),0)=?`,
+      now,event.status,JSON.stringify(event.source_urls),JSON.stringify(event),event.timestamp,event.published??null,event.actor,
+      event.coordinates?.[1]??null,event.coordinates?.[0]??null,event.precisionKm,event.confidence,event.event_type,event.unit_type,
+      corroborated?1:0,now,row.id,row.id,list.length,row.id,Math.max(0,...list.map(r=>r.seen??0))))
   }
   await batch(env,statements)
 }
-export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now:number){
+function changed(row:Candidate,old?:Prior){
+  if(!old)return true
+  if(row.source.kind!=='rss')return false
+  if(old.source_id!==row.source.id&&row.source.role==='context')return false
+  if((row.entry.updated??row.entry.published)<(old.revised??old.published))return false
+  // Only the source that owns the URL can revise it. A structured feed
+  // discovered first may be superseded by primary RSS coverage.
+  if(old.source_id!==row.source.id&&!['gdelt','acled'].includes(old.source_id))return false
+  return old.assessed<judgeVersion||old.assessed===judgeVersion&&old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
+}
+const articleSQL=`INSERT INTO news_articles
+  (id,conflict_id,source_id,title,url,publisher,perspective,language,published,fetched,rhetoric,fingerprint,simulated,raw_key,subjects,
+  first_seen,revised,origin,publisher_group,source_role,revision,assessed)
+  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?)
+  ON CONFLICT(id) DO UPDATE SET
+  source_id=excluded.source_id,title=excluded.title,publisher=excluded.publisher,perspective=excluded.perspective,language=excluded.language,
+  published=excluded.published,fetched=excluded.fetched,rhetoric=excluded.rhetoric,fingerprint=excluded.fingerprint,
+  raw_key=excluded.raw_key,subjects=excluded.subjects,first_seen=coalesce(news_articles.first_seen,news_articles.fetched),
+  revised=excluded.revised,origin=excluded.origin,publisher_group=excluded.publisher_group,source_role=excluded.source_role,
+  revision=excluded.revision,assessed=excluded.assessed
+  WHERE news_articles.fetched<=excluded.fetched AND news_articles.revision<excluded.revision`
+
+export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now:number,backfill=false){
   let note=''
-  const conflicts=new Set<string>(),ids:string[]=[]
+  const conflicts=new Set<string>(),ids=new Set<string>()
   let latestKey:string|undefined
-  const byId=new Map(rows.map(r=>[r.article.id,r]))
-  // Query existing IDs in bounded chunks even for large structured result sets.
+  const byId=new Map<string,Candidate>()
+  for(const row of rows){
+    const previous=byId.get(row.article.id)
+    if(!previous||(row.entry.updated??row.entry.published)>(previous.entry.updated??previous.entry.published))byId.set(row.article.id,row)
+  }
   const values=[...byId.values()]
-  for(let offset=0;offset<values.length;offset+=80){
-    const chunk=values.slice(offset,offset+80)
-    const existing=await stmt(env,'SELECT id FROM news_articles WHERE id IN (SELECT value FROM json_each(?))',JSON.stringify(chunk.map(r=>r.article.id))).all<{id:string}>()
-    const known=new Set(existing.results.map(row=>row.id))
-    const fresh=chunk.filter(r=>!known.has(r.article.id))
+  for(let offset=0;offset<values.length;offset+=50){
+    const chunk=values.slice(offset,offset+50)
+    const existing=await stmt(env,`SELECT a.id,a.fingerprint,a.published,a.revised,a.fetched,a.source_id,a.assessed,a.revision,a.source_role='context' AS contextOnly,
+      (SELECT group_concat(event_id) FROM event_evidence WHERE article_id=a.id) AS links
+      FROM news_articles a WHERE a.id IN (SELECT value FROM json_each(?))`,JSON.stringify(chunk.map(r=>r.article.id))).all<Prior>()
+    const prior=new Map(existing.results.map(row=>[row.id,row]))
+    const fresh=chunk.filter(r=>{
+      const old=prior.get(r.article.id)
+      return backfill?!!old&&old.assessed<judgeVersion&&old.source_id===source.id:changed(r,old)
+    })
     if(!fresh.length)continue
-    if(source.kind==='rss')note=await augment(env,fresh)||note
+    if(source.kind==='rss'&&!backfill){
+      const aiRows=fresh.filter(r=>!prior.has(r.article.id)||prior.get(r.article.id)!.fingerprint!==r.fingerprint)
+      note=await augment(env,aiRows)||note
+    }
     const stamp=new Date(now).toISOString()
-    const key='reports/'+stamp.slice(0,10)+'/'+source.id+'/'+stamp.slice(11,19).replaceAll(':','')+'-'+offset+'.json'
+    const key='reports/'+stamp.slice(0,10)+'/'+source.id+'/'+stamp.slice(11,23).replaceAll(':','')+'-'+offset+'-'+fresh[0].article.id.slice(0,7)+'.json'
     latestKey=key
-    // Store provenance and normalized facts only. HTML and full third-party stories are discarded.
-    const writes:D1PreparedStatement[][]=[]
+    const writes:D1PreparedStatement[][]=[],affected=new Set<string>()
+    const history=[]
     for(const row of fresh){
+      const a=row.article,old=prior.get(a.id)
       const statements:D1PreparedStatement[]=[]
       writes.push(statements)
-      statements.push(articleStatement(env,row.article,source.id,row.fingerprint,key))
+      const origin=backfill?'context':originOf(row),group=publisherGroup(source)
+      const revision=(old?.revision??0)+1
+      // A rolling headline may republish the same URL with a newer pubDate.
+      // Keep the original article time and track the update independently.
+      const published=Math.min(old?.published??a.published,a.published)
+      const editionTime=row.entry.updated??row.entry.published
+      const updated=editionTime>published?editionTime:old?.revised??null
+      const role=backfill?'context':source.role??(source.kind==='rss'?'press':'context')
+      statements.push(stmt(env,articleSQL,a.id,a.conflictId,source.id,a.title,a.url,a.source,a.perspective,a.language,published,now,a.rhetoric,
+        row.fingerprint,key,JSON.stringify(a.subjects??[]),now,updated,origin,group,role,revision,judgeVersion))
+      statements.push(stmt(env,`INSERT OR IGNORE INTO article_revisions(article_id,revision,observed,fingerprint,object_key)
+        SELECT id,revision,fetched,fingerprint,raw_key FROM news_articles WHERE id=? AND raw_key=?`,a.id,key))
       conflicts.add(row.c.id)
-      if(!row.event)continue
-      const e=row.event
-      e.id=await clusterId(e,row.fingerprint)
-      ids.push(e.id)
-      statements.push(eventStatement(env,e,now))
-      statements.push(stmt(env,'INSERT OR IGNORE INTO event_evidence(event_id,article_id,independent_key,stance) VALUES(?,?,?,?)',e.id,row.article.id,source.role==='context'?'context':publisherGroup(source),row.stance))
+      if(old?.links){
+        for(const id of old.links.split(','))affected.add(id)
+        statements.push(stmt(env,'DELETE FROM event_evidence WHERE article_id=? AND EXISTS(SELECT 1 FROM news_articles WHERE id=? AND raw_key=?)',a.id,a.id,key))
+      }
+      const claims:Claim[]=openingClaims(row)
+      if(!claims.length&&row.event){
+        const e=row.event
+        e.id=await clusterId(e,row.fingerprint)
+        claims.push({event:e,stance:row.stance})
+      }
+      for(const {event:e,stance} of claims){
+        affected.add(e.id)
+        statements.push(eventStatement(env,e,now))
+        statements.push(stmt(env,`INSERT OR REPLACE INTO event_evidence(event_id,article_id,independent_key,stance,claim_json,seen)
+          SELECT ?,id,?,?,?,? FROM news_articles WHERE id=? AND raw_key=?`,e.id,origin,stance,reviewed.has(e.id)?null:JSON.stringify(e),now,a.id,key))
+      }
+      history.push({article:{...a,published,origin,group,role,revision,revised:updated},claims:claims.map(({event,stance})=>({event,stance})),source:source.id})
     }
-    await env.SNAPSHOTS.put(key,JSON.stringify(fresh.map(r=>({article:r.article,event:r.event,source:source.id}))),{httpMetadata:{contentType:'application/json'}})
-    for(let i=0;i<writes.length;i+=20)await env.DB.batch(writes.slice(i,i+20).flat())
-    if(ids.length)await reconcile(env,[...new Set(ids.slice(-80))],now)
+    // Preserve normalized editions and evidence, not article bodies or markup.
+    await env.SNAPSHOTS.put(key,JSON.stringify(history),{httpMetadata:{contentType:'application/json'}})
+    for(let i=0;i<writes.length;i+=10)await env.DB.batch(writes.slice(i,i+10).flat())
+    await reconcile(env,[...affected],now)
+    for(const id of affected)ids.add(id)
   }
-  return {conflicts:[...conflicts],ids,note,latestKey}
+  return {conflicts:[...conflicts],ids:[...ids],note,latestKey}
+}
+
+// A headline ingested by an earlier release has no reliable wire/byline metadata.
+// Keep it as context until its publisher returns a complete copy. Never ask an LLM
+// to recover missing information from old headlines.
+export async function reviewExisting(env:Env,source:Source,now:number){
+  const legacy=await stmt(env,`SELECT conflict_id,title,published,url,revised FROM news_articles
+    WHERE source_id=? AND simulated=0 AND assessed<? AND published>=?
+    ORDER BY published DESC LIMIT 40`,source.id,judgeVersion,now-7*DAY)
+    .all<{conflict_id:string;title:string;published:number;url:string;revised?:number}>()
+  const records:Candidate[]=[]
+  for(const a of legacy.results){
+    const c=catalog.get(a.conflict_id)
+    if(c)records.push(await makeCandidate(c,source,{title:a.title,published:a.published,url:a.url,updated:a.revised??undefined,description:''},now))
+  }
+  if(records.length)await storeCandidates(env,source,records,now,true)
 }

@@ -16,14 +16,14 @@ export type Stream='connecting'|'connected'|'offline'|'cached'
 type Action='zoomIn'|'zoomOut'|'home'|'north'|'focus'|'reset'
 interface Store{
   selected:Conflict|null; page:Page; panel:Panel; collapsed:boolean; expanded:boolean; hovered:string|null; query:string
-  section:Section; toggles:Toggles; focus:WarEvent|null; mapAction:{kind:Action;token:number}|null; loaded:boolean
+  section:Section; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   replay:boolean; playing:boolean; time:number; speed:number; realTime:boolean; pan:boolean
   events:WarEvent[]; snapshots:Snapshot[]; phase:'idle'|'loading'|'ready'|'error'; live:Record<string,LiveState>; readings:Record<string,Reading>; stream:Stream; checked:number; service?:import('./live').Stamp
   set:(v:Partial<Store>)=>void; setToggle:(k:keyof Toggles)=>void; select:(c:Conflict|null,at?:number,write?:boolean)=>void
   seek:(t:number,play?:boolean)=>void; goLive:()=>void; action:(what:Action)=>void; showEvent:(e:WarEvent)=>void
 }
 export const useStore=create<Store>((set,get)=>({
-  selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,toggles:defaults,focus:null,mapAction:null,loaded:false,
+  selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   set:v=>set(v),

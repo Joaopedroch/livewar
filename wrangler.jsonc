@@ -42,7 +42,7 @@
       "max_batch_timeout": 1,
       "max_retries": 3,
       "retry_delay": 15,
-      "max_concurrency": 6,
+      "max_concurrency": 12,
       "dead_letter_queue": "livewar-dead"
     }]
   },

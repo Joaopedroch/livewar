@@ -25,10 +25,16 @@ export function positionPins(map:MapGL,items:Conflict[],root:HTMLElement,hovered
   for(const c of list){
     const pin=root.querySelector<HTMLElement>('[data-pin="'+c.id+'"]')
     if(!pin)continue
-    const [lon,lat]=c.center
-    const t=Math.PI/180,cosine=Math.sin(lat*t)*Math.sin(center.lat*t)+Math.cos(lat*t)*Math.cos(center.lat*t)*Math.cos((lon-center.lng)*t)
+    if(hide){pin.hidden=true;continue}
     const p=map.project(c.center)
-    if(hide||p.x<-25||p.y<-25||p.x>w+25||p.y>h+25||!Number.isFinite(p.x)||(zoom<11&&map.getPitch()<2&&cosine<R/(R+d)+.012)){
+    if(p.x<-25||p.y<-25||p.x>w+25||p.y>h+25||!Number.isFinite(p.x+p.y)){
+      pin.hidden=true;continue
+    }
+    // A tilted globe projects points on the far hemisphere into the same
+    // pixels as nearer countries. Invert that projection on the visible surface.
+    const surface=map.unproject(p)
+    const delta=Math.abs(((surface.lng-c.center[0])%360+540)%360-180)
+    if(!Number.isFinite(surface.lat+delta)||delta>.05||Math.abs(surface.lat-c.center[1])>.05){
       pin.hidden=true;continue
     }
     pin.hidden=false

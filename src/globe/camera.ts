@@ -7,7 +7,8 @@ export const HOME:LonLat=[-24,26.5]
 export function padding(w:number,h:number,selected=store().selected){
   const small=isSmall()
   const left=small||store().collapsed?0:Math.round(clamp(w*.256,318,370))+36
-  const bottom=small?(store().collapsed?44:selected?Math.min(h*.44,351):Math.min(h*.45,376)):selected?(store().replay?117:40):0
+  const focused=store().focus
+  const bottom=small?(focused?Math.min(h*.67,store().focusHeight||255)+9:store().collapsed?44:selected?Math.min(h*.44,351):Math.min(h*.45,376)):selected?(store().replay?117:40):0
   return {left,right:small?0:17,top:small?45:0,bottom:Math.round(bottom)}
 }
 export function earthZoom(w:number,h:number,lat=HOME[1]){

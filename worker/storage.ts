@@ -6,7 +6,7 @@ import {campaign} from '../data/historical/campaigns'
 import {simTick} from '../data/simulated/strait'
 import {batch,stmt,type Env} from './env'
 export const hasTerritory=(id:string)=>['falklands','gulf','strait','ukraine'].includes(id)
-export const edition='2026-12-28.4'
+export const edition='2026-12-28.7'
 const baseKey=(kind:string,id:string)=>'datasets/'+edition+'/'+kind+'/'+id+'.json'
 export function articleStatement(env:Env,a:NewsArticle,source:string,fingerprint:string,rawKey?:string){
   return stmt(env,`INSERT OR IGNORE INTO news_articles
@@ -20,7 +20,7 @@ export function eventStatement(env:Env,e:WarEvent,now:number){
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     e.id,e.conflictId,e.timestamp,e.published??null,now,e.event_type,e.actor,e.unit_type,e.coordinates?.[1]??null,e.coordinates?.[0]??null,e.precisionKm,e.confidence,e.status,JSON.stringify(e.source_urls),JSON.stringify(e))
 }
-export const newsSelect=`SELECT id,conflict_id AS conflictId,title,url,publisher AS source,perspective,language,published,fetched,rhetoric,simulated,subjects FROM news_articles`
+export const newsSelect=`SELECT id,conflict_id AS conflictId,title,url,publisher AS source,perspective,language,published,fetched,rhetoric,simulated,subjects,first_seen AS firstSeen,revised,origin,revision,publisher_group AS "group",source_role AS role FROM news_articles`
 export function parseArticle(a:Omit<NewsArticle,'subjects'|'simulated'>&{subjects:string;simulated:number}):NewsArticle{
   return {...a,subjects:JSON.parse(a.subjects),simulated:!!a.simulated}
 }

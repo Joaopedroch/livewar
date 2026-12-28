@@ -5,20 +5,22 @@ import {generateTraining} from '../../data/simulated/strait'
 import {json,stmt,type Context,type Env} from '../env'
 import {newsSelect,parseEvent,parseArticle,servePack} from '../storage'
 import {enabled,schedule,type FeedStatus} from '../scheduler'
+import {otherEpisode} from '../ingestion/extract'
 import {sources} from '../ingestion/sources'
 import {parseOutlook,type PredictionRow} from '../intelligence/rollup'
 import {measure} from '../intelligence/escalation'
 import {weightedOutlook} from '../intelligence/predictions'
 export const api=new Hono<Context>()
 async function getFeedStatuses(env:Env,id:string){
-  const read=await env.DB.prepare('SELECT id,last_check,last_success,status,note,counts FROM sources').all<FeedStatus>()
+  const read=await env.DB.prepare('SELECT id,last_check,last_success,last_published,checked_at,fetch_ms,status,note,counts FROM sources').all<FeedStatus>()
   const latest=new Map(read.results.map(row=>[row.id,row]))
   return sources.filter(s=>s.scope.includes(id)||!!JSON.parse(latest.get(s.id)?.counts??'{}')[id]).map((s):SourceStatus=>{
     const current=latest.get(s.id)
     const active=enabled(s,env)
     const status=!active?s.kind==='acled'?'No credentials':'Disabled':current?.status??'Pending'
     const count=current?JSON.parse(current.counts)[id]??0:0
-    return {id:s.id,name:s.name,url:s.url,perspective:s.perspective,lastCheck:current?.last_check,lastSuccess:current?.last_success,status,note:current?.note??undefined,count}
+    return {id:s.id,name:s.name,url:s.url,perspective:s.perspective,fast:!!s.fast,lastCheck:current?.checked_at??current?.last_check,
+      lastSuccess:current?.last_success,lastPublished:current?.last_published,fetchMs:current?.fetch_ms,status,note:current?.note??undefined,count}
   }).sort((a,b)=>(b.count??0)-(a.count??0)||a.name.localeCompare(b.name))
 }
 api.get('/state',async c=>{
@@ -46,14 +48,14 @@ api.get('/conflicts/:id',async c=>{
   const now=Date.now(),env=c.env
   const [events,articles,latest,score]=await env.DB.batch([
     stmt(env,'SELECT details FROM events WHERE conflict_id=? AND occurred<=? ORDER BY occurred DESC,id DESC LIMIT 500',id,now),
-    stmt(env,newsSelect+' WHERE conflict_id=? AND published>? ORDER BY published DESC LIMIT 280',id,now-7*DAY),
+    stmt(env,newsSelect+' WHERE conflict_id=? AND published>? ORDER BY coalesce(revised,published) DESC,id DESC LIMIT 420',id,now-7*DAY),
     stmt(env,'SELECT * FROM predictions WHERE conflict_id=? ORDER BY as_of DESC LIMIT 1',id),
     stmt(env,'SELECT signals FROM readings WHERE conflict_id=?',id)
   ])
   const p=latest.results[0] as PredictionRow|undefined
   const reading=(score.results[0] as {signals?:string}|undefined)?.signals
   const state:LiveState={seq:now,events:(events.results as {details:string}[]).map(parseEvent).reverse(),
-    articles:(articles.results as Parameters<typeof parseArticle>[0][]).map(parseArticle),
+    articles:(articles.results as Parameters<typeof parseArticle>[0][]).map(parseArticle).filter(a=>!otherEpisode(a.conflictId,a.title)),
     reading:reading?JSON.parse(reading):undefined,configured:!!env.OPENAI_API_KEY}
   if(p&&p.as_of+p.horizon*3600000>now)state.outlook=parseOutlook(p)
   if(conflict.mode==='simulation'){
@@ -74,7 +76,7 @@ api.get('/conflicts/:id',async c=>{
       }
     }
   }
-  state.updated=state.events.at(-1)?.timestamp
+  state.updated=Math.max(0,state.events.at(-1)?.timestamp??0,...state.articles.map(a=>a.revised??a.published))||undefined
   return json(state)
 })
 api.get('/conflicts/:id/events',async c=>{

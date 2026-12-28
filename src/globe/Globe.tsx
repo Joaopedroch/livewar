@@ -41,6 +41,7 @@ export function Globe(){
   const [map,setMap]=useState<MapGL|null>(null),[error,setError]=useState('')
   const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed),action=useStore(s=>s.mapAction)
   const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
+  const focusHeight=useStore(s=>s.focus?s.focusHeight:0)
   const previous=useRef<string|undefined>(undefined)
   useEffect(()=>{
     const el=target.current!,w=el.clientWidth,h=el.clientHeight
@@ -89,7 +90,7 @@ export function Globe(){
       const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
       map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
     }
-  },[map,selected,collapsed,replay])
+  },[map,selected,collapsed,replay,focusHeight])
   useEffect(()=>{
     if(!map)return
     const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'
@@ -105,7 +106,7 @@ export function Globe(){
     if(action.kind==='zoomIn')map.zoomIn({duration:320})
     if(action.kind==='zoomOut')map.zoomOut({duration:320})
     if(action.kind==='north')map.easeTo({pitch:0,bearing:0,duration:450})
-    if(action.kind==='focus'&&s.focus?.coordinates)map.easeTo({center:s.focus.coordinates,zoom:Math.max(s.selected?.mode==='monitored'?6.4:8.2,map.getZoom()),duration:760})
+    if(action.kind==='focus'&&s.focus?.coordinates)map.easeTo({center:s.focus.coordinates,padding:padding(map.getContainer().clientWidth,map.getContainer().clientHeight),zoom:Math.max(s.selected?.mode==='monitored'?6.4:8.2,map.getZoom()),duration:760})
   },[map,action])
   return <div className="world">
     <canvas className="stars" ref={background}/>

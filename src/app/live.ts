@@ -95,17 +95,28 @@ export function useLive(){
     return ()=>{abort.abort();clearInterval(handle)}
   },[selected])
 }
+// The recent slice is authoritative. A correction can retire a report completely.
+export function recentWindow(previous:WarEvent[]|undefined,fresh:WarEvent[]){
+  if(!previous||fresh.length<500)return fresh
+  const oldest=fresh[0]
+  return merged(previous.filter(e=>e.timestamp<oldest.timestamp||e.timestamp===oldest.timestamp&&e.id<oldest.id),fresh)
+}
 async function pull(id:string,signal:AbortSignal,all=false){
   const data=await request<LiveState>('/conflicts/'+id,signal)
   if(signal.aborted||store().selected?.id!==id)return
   const commit=(events:WarEvent[],value:LiveState)=>{
     const existing=store().live[id]
-    const latest=existing&&existing.seq>value.seq?existing:value
-    const records=merged(events,existing&&existing.seq>value.seq?existing.events:undefined)
-    store().set({live:{...store().live,[id]:{...latest,events:records}}})
+    if(existing&&existing.seq>value.seq){
+      if(existing.events.length<500)return
+      events=recentWindow(events,existing.events)
+      value=existing
+    }
+    const focused=store().focus
+    const refreshFocus=focused&&focused.conflictId===id&&existing?.events.some(e=>e.id===focused.id)
+    store().set({live:{...store().live,[id]:{...value,events}},...(refreshFocus?{focus:events.find(e=>e.id===focused.id)??null}:{})})
   }
   const old=store().live[id]?.events
-  commit(old&&old.length>data.events.length?merged(old,data.events):data.events,data)
+  commit(recentWindow(old,data.events),data)
   if(!all||id==='strait'||data.events.length<500)return
   let next:string|null='',events:WarEvent[]=[]
   do{

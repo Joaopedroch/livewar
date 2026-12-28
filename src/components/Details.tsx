@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
+import {claimTabs,conciseHeadline} from '../../shared/briefing'
 import {latestByDay} from '../../shared/daily'
 import {atUTC,dateOf} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
@@ -42,8 +43,8 @@ function Chapter({c,time}:{c:Conflict;time:number}){
   const frames=useStore(s=>s.snapshots)
   const snap=snapshotAt(frames,time)
   const first=frames[0]
-  if(c.shortOperation)return <div className="chapter"><h2>Operation Absolute Resolve</h2><p>The US briefing places authorization at 03:46 UTC and departure over water at 08:29 UTC. No change of territorial control is inferred.</p></div>
-  if(!snap&&!first)return <div className="chapter"><p>{Date.parse(c.firstRecord)>time?'The first available event is dated '+dateOf(c.firstRecord)+'. ':''}No territorial series is available for this conflict.</p></div>
+  if(c.shortOperation)return <div className="chapter"><h2>Operation Absolute Resolve</h2><p>03:46–08:29 UTC · US briefing</p></div>
+  if(!snap&&!first)return <div className="chapter"><p>{Date.parse(c.firstRecord)>time?'The first available event is dated '+dateOf(c.firstRecord)+'. ':''}No control map for this period.</p></div>
   const name=c.mode==='archive'?'Reconstructed control':c.mode==='simulation'?'Simulated control':'VIINA · Generalized control'
   return <div className="chapter">
     <div className="row-between"><h2>{snap?snap.label:'Before first snapshot'}</h2><button aria-label="Territory sources" title="Territory sources" onClick={()=>store().set({section:'sources'})}><Info size={15}/></button></div>
@@ -72,7 +73,7 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
     {display.map((e,i)=><button key={e.id} ref={archive&&i===n-1?current:null} className={'event-row '+(selected===e.id||archive&&i===n-1?'current ':'')+(archive&&i>=n?'future':'')}
       onClick={()=>{if(archive)store().seek(e.timestamp);store().showEvent(e)}}>
       <EventIcon e={e}/>
-      <span className="event-text"><small>{eventDate(e)}</small><b>{e.title}</b><span>{e.actor}</span></span>
+      <span className="event-text"><small>{eventDate(e)}</small><b>{conciseHeadline(e.title)}</b><span>{e.actor==='Attribution pending'?e.source:e.actor}{!replay&&e.status==='disputed'&&<em className="challenge"> · Disputed</em>}{!replay&&e.status==='corroborated'&&<em> · Corroborated</em>}</span></span>
       <ChevronRight size={14}/>
     </button>)}
     {!archive&&more&&<button className="load-more" onClick={()=>setLimit(l=>l+30)}>{daily?'Earlier days':'Earlier events'}<ChevronDown size={14}/></button>}
@@ -83,18 +84,34 @@ export function ArticleLink({a}:{a:NewsArticle}){
 }
 function Reports({live,c}:{live?:LiveState;c:Conflict}){
   const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24)
-  const articles=live?.articles??[]
+  const articles=useMemo(()=>{
+    const seen=new Set<string>()
+    return (live?.articles??[]).filter(a=>{
+      const key=(a.group??a.source)+'|'+a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
+      if(seen.has(key))return false
+      seen.add(key)
+      return true
+    })
+  },[live?.articles])
   const filtered=filter==='All perspectives'?articles:articles.filter(x=>x.perspective===filter)
   return <div className="reports">
     <div className="row-between"><h2>News reports</h2><button className="link" onClick={()=>store().set({section:'coverage'})}>Source coverage <ChevronRight size={13}/></button></div>
-    <p>{c.mode==='simulation'?'Fictional bulletins from three outlets.':live?.lastCheck?'Last check '+dateOf(live.lastCheck,true)+' · '+atUTC(live.lastCheck)+' UTC':'Live feeds have not been checked yet.'}</p>
+    <p>{c.mode==='simulation'?'Simulated reports':live?.lastCheck?'Checked '+dateOf(live.lastCheck,true)+' · '+atUTC(live.lastCheck)+' UTC':'Awaiting first check'}</p>
     {articles.length>0&&<div className="select-field"><select aria-label="Report perspective" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(24)}}>
       {['All perspectives',...new Set(articles.map(a=>a.perspective))].map(x=><option key={x}>{x}</option>)}
     </select><ChevronDown size={14}/></div>}
-    {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3><p>Event history remains available in Overview. Check source coverage for gaps or feed errors.</p></div>}
+    {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3></div>}
     {filtered.slice(0,limit).map(a=><article key={a.id} className="article">
-      <small>{a.perspective} · {dateOf(a.published,true)} {atUTC(a.published)} UTC</small>
-      <External url={a.url}>{a.title}</External><span>{a.source}</span>
+      <External url={a.url}>{conciseHeadline(a.title)}</External>
+      <details><summary><span>{a.source}</span><small>{dateOf(a.revised??a.published,true)} · {atUTC(a.revised??a.published)}</small><ChevronDown size={13}/></summary>
+        <dl className="fact-table">
+          <div><dt>Perspective</dt><dd>{a.perspective}</dd></div>
+          {a.origin&&/^(statement|wire):/.test(a.origin)&&<div><dt>{a.origin.startsWith('wire:')?'Agency':'Cites'}</dt><dd>{a.origin.split(':')[1]}</dd></div>}
+          <div><dt>{a.firstSeen&&a.firstSeen<a.published?'Feed update':'Published'}</dt><dd>{dateOf(a.published,true)} · {atUTC(a.published)} UTC</dd></div>
+          {a.revised&&<div><dt>Updated</dt><dd>{dateOf(a.revised,true)} · {atUTC(a.revised)} UTC</dd></div>}
+          {a.firstSeen&&<div><dt>First seen</dt><dd>{dateOf(a.firstSeen,true)} · {atUTC(a.firstSeen)} UTC</dd></div>}
+        </dl>
+      </details>
     </article>)}
     {filtered.length>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+24)}>Earlier articles<ChevronDown size={14}/></button>}
   </div>
@@ -102,19 +119,18 @@ function Reports({live,c}:{live?:LiveState;c:Conflict}){
 function Scenarios({live}:{live?:LiveState}){
   const outlook=live?.outlook
   const articles=new Map((live?.articles??[]).map(a=>[a.id,a]))
-  if(!outlook||outlook.asOf+outlook.horizon*3600000<Date.now())return <div className="away"><Radio size={25}/><h3>Awaiting recent reporting</h3><p>Scenarios require current evidence. Older history alone cannot support a near-term outlook.</p><button className="link" onClick={()=>store().set({section:'coverage'})}>Check coverage <ChevronRight size={13}/></button></div>
+  if(!outlook||outlook.asOf+outlook.horizon*3600000<Date.now())return <div className="away"><Radio size={25}/><h3>Awaiting recent reporting</h3><button className="link" onClick={()=>store().set({section:'coverage'})}>Check coverage <ChevronRight size={13}/></button></div>
   const ai=!outlook.simulated&&outlook.model!=='Weighted indicators'
   return <section className="scenarios">
     <h2>Speculated next moves</h2>
     <p>{outlook.simulated?'Fictional simulation':ai?'AI-generated speculation':'Indicator-based speculation'} · Next {outlook.horizon} hours</p>
-    <p>These relative weights total 100%. They are not calibrated forecasts.</p>
-    {outlook.scenarios.map((scenario,i)=>{
+    {outlook.scenarios.map(scenario=>{
       const citations=scenario.citations.map(id=>articles.get(id)).filter((a):a is NewsArticle=>!!a)
-      return <article className="prediction" key={i}>
-        <div className="row-between"><h3>{scenario.title}</h3><strong>{scenario.probability}%</strong></div>
+      return <details className="prediction" key={scenario.title}>
+        <summary><b>{scenario.title}</b><strong>{scenario.probability}%</strong><ChevronDown size={15}/></summary>
         <p>{scenario.reason}</p>
         <div className="citations">{citations.map(a=><ArticleLink key={a.id} a={a}/>)}</div>
-      </article>
+      </details>
     })}
     <p className="model-note">{outlook.model} · {dateOf(outlook.asOf,true)} {atUTC(outlook.asOf)} UTC</p>
   </section>
@@ -152,9 +168,11 @@ export function Details({c}:{c:Conflict}){
     <div className="detail-scroll" ref={content}>
       {replay||panel==='overview'?<>
         {!replay&&c.id==='cuba'&&<section className="briefing">
-          <h2>What we know</h2>
-          <p>Washington and Havana both acknowledge a US strike in Havana. The stated purpose and extent of damage remain separate claims.</p>
-          <button className="link" onClick={()=>{const e=events.find(o=>o.id==='cuba-onset');if(e)store().showEvent(e)}}>Compare sources <ChevronRight size={13}/></button>
+          <div className="row-between"><h2>Havana</h2><button className="link" onClick={()=>{const e=events.find(o=>o.id==='cuba-onset');if(e)store().showEvent(e)}}>Compare sources <ChevronRight size={13}/></button></div>
+          <dl className="fact-table">{claimTabs.map(([id,{fact}])=>{
+            const e=events.find(o=>o.id===id)
+            return e&&e.timestamp<=time?<div key={id}><dt>{fact.name}</dt><dd><button aria-label={'View '+fact.name.toLowerCase()+' reports'} className={fact.kind?'evidence-'+fact.kind:''} onClick={()=>store().showEvent(e)}>{fact.value}<ChevronRight size={13}/></button></dd></div>:null
+          })}</dl>
         </section>}
         {replay?<Chapter c={c} time={time}/>:c.emerging&&!reading?.coverage?<p className="inner-note">Waiting for the first news assessment.</p>:live?.reading||reading?<Gauge r={live?.reading??reading} training={sim}/>:null}
         <EventRows c={c} events={events} time={time} replay={replay}/>

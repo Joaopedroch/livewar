@@ -19,7 +19,8 @@ function Methods(){
     </section>}
     <section>
       <h3>Time and reporting</h3>
-      <p>{stream==='connected'?'The update stream is connected.':'The live update stream is unavailable. Showing stored data.'}{checked?' Last check '+dateOf(checked)+' at '+atUTC(checked)+' UTC.':''} Priority feeds are checked every minute. The wider feed network and the model refresh every five minutes. Publisher delays vary. A connected stream does not mean every source is current.</p>
+      <p>{stream==='connected'?'The update stream is connected.':'The live update stream is unavailable. Showing stored data.'}{checked?' Last check '+dateOf(checked)+' at '+atUTC(checked)+' UTC.':''} Priority feeds are checked every minute. The wider feed network and the escalation index refresh every five minutes. Publisher delays vary. A connected stream does not mean every source is current.</p>
+      <p>For automatic corroboration, at least two distinct accounts must match on the reported incident, actor, area and six-hour window. At least one must come from the press. Matching headlines, shared publishers, wire copies and repeated official claims count once when identifiable. Explicit contradictions flag the claim for review. Corroboration covers the broad incident only.</p>
       <p>Reports may be incomplete or disputed. Symbols indicate reported event types and generalized locations. Only simulations and historical reconstructions show illustrative routes. Email alerts are informational. Follow official local warnings for emergencies.</p>
       <button className="link" onClick={()=>store().set({section:'coverage'})}>View coverage and gaps <ChevronRight size={14}/></button>
     </section>
@@ -54,11 +55,13 @@ function Coverage(){
       <h3>Orion Strait</h3><p>Northport Dispatch, Meridian Radio and Strait Observer are fictional outlets. A new bulletin appears every five minutes. No simulation data is eligible for email alerts.</p>
     </section>:c?.mode==='monitored'?<section>
       <h3>{c.name}</h3>
-      <p>Tracked parties include {c.parties.join(', ')}. A source location or search target does not establish a party’s position. A successful check may return no matching articles.</p>
-      <p>{live?.lastCheck?'Last checked '+dateOf(live.lastCheck)+' · '+atUTC(live.lastCheck)+' UTC.':'The feed service has no completed check yet.'} {live?.configured?'Structured AI extraction enabled.':'Using rule-based extraction where available.'}</p>
+      <p>{c.parties.join(' · ')}</p>
+      <p>{live?.lastCheck?'Last checked '+dateOf(live.lastCheck)+' · '+atUTC(live.lastCheck)+' UTC.':'Awaiting first check.'} {live?.configured?'AI extraction':'Rule-based extraction'}</p>
       {live?.sources?.map(s=><div key={s.id} className="source-row">
-        <div><External url={s.url}>{s.name}</External><small>{s.perspective}{s.note?' · '+s.note:''}</small></div>
-        <span className={s.status==='ok'?'ok':''}>{s.status==='ok'?(s.count??0)+' matches':s.status}<small>{s.lastSuccess?dateOf(s.lastSuccess,true)+' '+atUTC(s.lastSuccess):'No success yet'}</small></span>
+        <div><External url={s.url}>{s.name}</External><small>{s.perspective} · {s.id==='acled'?'6 hr':s.fast?'1 min':'5 min'}{s.note?' · '+s.note:''}</small>
+          {s.lastPublished&&<small>Latest in feed {dateOf(s.lastPublished,true)} {atUTC(s.lastPublished)} UTC</small>}</div>
+        <span className={s.status==='ok'?'ok':''}>{s.status==='ok'?(s.count??0)+(s.count===1?' match':' matches'):s.status}<small>{s.lastCheck?'Checked '+atUTC(s.lastCheck)+' UTC':'No check yet'}</small>
+          {s.status!=='ok'&&s.lastSuccess&&<small>Last OK {dateOf(s.lastSuccess,true)} {atUTC(s.lastSuccess)}</small>}</span>
       </div>)}
     </section>:<section><h3>Reporting by conflict</h3><p>Select an active conflict, then open Reports to see the outlets, groups and latest checks for that conflict. The archive uses curated historical sources.</p></section>}
     <section><h3>Catalog review</h3>

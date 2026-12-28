@@ -3,7 +3,7 @@ import {DAY} from '../../shared/types'
 import {readBody,textBody} from '../env'
 import type {Source} from './sources'
 
-export type Entry={title:string;description:string;url:string;published:number}
+export type Entry={title:string;description:string;url:string;published:number;updated?:number;byline?:string}
 export type FeedData={rows:Entry[];modified?:string;etag?:string;unchanged?:boolean;latest?:number}
 type Node=Record<string,unknown>
 const array=(v:unknown)=>Array.isArray(v)?v:v?[v]:[]
@@ -33,9 +33,20 @@ export function normalizeURL(raw:string,base?:string){
     return u.href
   }catch{return ''}
 }
+const zoneClocks=new Map<string,Intl.DateTimeFormat>()
 function parseDate(date:string,zone?:string){
   const hasZone=/(?:Z|GMT|[A-Z]{2,4}|[+-]\d\d:?\d\d)$/i.test(date)
   if(!hasZone&&zone){
+    if(zone.includes('/')&&/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(date)){
+      // Some newsrooms publish wall time without an offset. Respect DST.
+      const clock=Date.parse(date.replace(' ','T')+'Z')
+      if(!Number.isFinite(clock))return NaN
+      const fmt=zoneClocks.get(zone)??new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+      zoneClocks.set(zone,fmt)
+      const wall=(instant:number)=>Date.parse(fmt.format(instant).replace(' ','T')+'Z')
+      const utc=clock-(wall(clock)-clock)
+      return wall(utc)===clock?utc:NaN
+    }
     if(/^\d{4}-\d\d-\d\d[ T]/.test(date))return Date.parse(date.replace(' ','T')+zone)
     return Date.parse(date+' '+zone.replace(':',''))
   }
@@ -59,7 +70,9 @@ export function parseFeed(xml:string,source:Source,now:number):FeedData{
     seen.add(url);latest=Math.max(latest,published)
     if(published>now||published<now-7*DAY)continue
     const description=clean(item.description??item.summary??item.encoded??item.content,700)
-    rows.push({title,url,published,description})
+    const updated=parseDate(value(item.updated??item.modified),source.zone)
+    const byline=clean([item.creator,item.author?.name??item.author,item.source?.title??item.source,item.credit],220)
+    rows.push({title,url,published,description,byline,updated:Number.isFinite(updated)&&updated>published&&updated<=now?updated:undefined})
   }
   if(!latest&&array(feed.item??feed.entry).length)throw new Error('Unusable article dates')
   return {rows:rows.sort((a,b)=>b.published-a.published),latest}
@@ -69,10 +82,13 @@ export async function fetchFeed(source:Source,now:number,cache:{etag?:string|nul
   const headers=new Headers({Accept:'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.1','User-Agent':userAgent})
   if(cache.etag)headers.set('If-None-Match',cache.etag)
   if(cache.modified)headers.set('If-Modified-Since',cache.modified)
-  const r=await fetch(source.url,{headers,signal:AbortSignal.timeout(13500)})
+  const r=await fetch(source.url,{headers,cache:'no-store',signal:AbortSignal.timeout(13500)})
   if(r.status===304)return {rows:[],unchanged:true}
   if(!r.ok)throw new Error('HTTP '+r.status)
-  const xml=await textBody(r,2_000_000)
+  const bytes=await readBody(r,2_000_000)
+  const xml=bytes[0]===31&&bytes[1]===139
+    ?await textBody(new Response(new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'))),2_000_000)
+    :new TextDecoder().decode(bytes)
   return {...parseFeed(xml,source,now),etag:r.headers.get('etag')??undefined,modified:r.headers.get('last-modified')??undefined}
 }
 

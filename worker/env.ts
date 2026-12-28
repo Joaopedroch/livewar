@@ -3,6 +3,7 @@ export type Job=
   | {kind:'poll';id:string;tick:number}
   | {kind:'rollup';tick:number}
   | {kind:'bundle';id:string}
+  | {kind:'review';id:string}
   | {kind:'alerts';at:number;after?:string}
   | {kind:'deliver';id:string}
 export interface Env {
