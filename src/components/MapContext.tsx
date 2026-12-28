@@ -63,11 +63,13 @@ function Evidence({e}:{e:WarEvent}){
   const opposition=a?.opposing??a?.disputed??0
   const tracked=a?.sources??[]
   const data=e.status==='dataset'||e.status==='candidate'
+  const regional=e.id.startsWith('cnmh-')
   const extra=e.source_urls.filter(url=>!tracked.some(s=>s.url.split('?')[0]===url.split('?')[0]))
   const claim=havanaClaims[e.id]
   const detail=claim?.detail??(e.summary&&!e.summary.startsWith('Reported by ')?e.summary:'')
   return <div className="evidence">
     {detail&&!claim?.sides&&e.id!=='cuba-impact'&&<p>{detail}</p>}
+    {regional&&<p>{e.coordinates?'Approximate municipality location.':'No municipality location available.'}{e.calendarPrecision?' The exact date is unknown.':''}</p>}
     {e.coordinates&&e.precisionKm!==null&&<p>Location ±{e.precisionKm} km{e.confidence!==null?' · '+Math.round(e.confidence*100)+'% confidence':''}</p>}
     {a&&!claim?.sides&&<strong>{opposition?a.independent+' supporting · '+opposition+' disputing':a.independent+(a.independent===1?' account':' accounts')}</strong>}
     {!claim&&!e.id.startsWith('cuba-')&&a&&<p>{a.reason}</p>}
@@ -75,7 +77,7 @@ function Evidence({e}:{e:WarEvent}){
       <External url={s.url} className="cite">{s.publisher}</External>
       <small>{s.weight==='dispute'?'Disputes claim · ':s.weight==='same origin'?'Shared source · ':s.weight==='context'?'Context · ':''}{s.origin?s.origin+' · ':''}{s.observed?'Seen ':''}{dateOf(s.published,true)} {atUTC(s.published)} UTC</small>
     </div>)}
-      {extra.map(u=><External key={u} url={u} className="cite">{data?'UCDP record '+e.id.split('-')[1]:sourceName(u)+(e.id==='cuba-contact-denial'&&sourceName(u)==='ABC News'?' · US account':'')}</External>)}
+      {extra.map(u=><External key={u} url={u} className="cite">{regional?'CNMH case '+e.id.slice(5):data?'UCDP record '+e.id.split('-')[1]:e.id.startsWith('milestone-')&&u===extra[0]?e.source:sourceName(u)+(e.id==='cuba-contact-denial'&&sourceName(u)==='ABC News'?' · US account':'')}</External>)}
       {a&&a.total>tracked.length&&<ExtraReports key={e.id} e={e} seen={new Set([...tracked.map(s=>s.url),...extra])}/>}
     </div>
   </div>
@@ -94,7 +96,7 @@ function Facts({e,compare,replay}:{e:WarEvent;compare:boolean;replay:boolean}){
     else if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'?'Speaker':e.timeBasis==='publication'||e.timeBasis==='observation'?'Mentioned':'Party',value:e.actor})
     if(e.unit_type&&e.unit_type!=='strike'&&e.status==='simulated')facts.push({name:'Unit',value:descriptions[e.unit_type]})
     if(e.weight&&e.weight>1)facts.push({name:'Events',value:e.weight.toLocaleString('en-US')})
-    facts.push({name:e.assessment&&replay?'Status now':'Status',value:names[e.status],kind:e.status==='disputed'||e.status==='corroborated'?e.status:undefined})
+    facts.push({name:e.assessment&&replay?'Status now':'Status',value:e.id.startsWith('cnmh-')?'CNMH record':e.id.startsWith('milestone-')?'Historical milestone':names[e.status],kind:e.status==='disputed'||e.status==='corroborated'?e.status:undefined})
   }
   return <>
     <dl className="fact-table">{facts.map(f=><div key={f.name}><dt>{f.name}</dt><dd className={f.kind?'evidence-'+f.kind:''}>{f.value}</dd></div>)}</dl>

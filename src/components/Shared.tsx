@@ -18,8 +18,8 @@ export function External({url,children,className=''}:{url:string;children:ReactN
 export function Duration({c,time,compact=false}:{c:Conflict;time?:number;compact?:boolean}){
   const now=useNow(),until=time??(c.end?Date.parse(c.end):now)
   const [day,h,m,s]=elapsed(Date.parse(c.start),until)
-  const title=c.basis+' · '+dateOf(c.start)+' · '+(c.precision==='minute'?atUTC(Date.parse(c.start)):'date anchored at 00:00')+' UTC'
-  if(compact)return <span className="duration-small" title={title}><Clock3 size={12}/>{day}d {h}h {m}m</span>
+  const title=(c.precision==='approximate'?'Approximate · ':'')+c.basis+' · '+dateOf(c.start)+' · '+(c.precision==='minute'?atUTC(Date.parse(c.start)):'date anchored at 00:00')+' UTC'
+  if(compact)return <span className="duration-small" title={title}><Clock3 size={12}/>{c.precision==='approximate'?'≈ ':''}{day}d {h}h {m}m</span>
   return <div className="duration" title={title} aria-label={day+' days '+h+' hours '+m+' minutes '+s+' seconds'}>
     {[day,h,m,s].map((v,i)=><span key={i}><b>{v}</b><small>{['Days','Hours','Minutes','Seconds'][i]}</small></span>)}
   </div>

@@ -113,7 +113,8 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     if(c.mode==='archive')layers.push(...historicalLayers(frame,store().atlas,store().comparison))
     else layers.push(controlLayer(frame))
   }
-  const spot=(p:WarEvent):Color=>p.status==='simulated'||p.status==='reconstruction'?color(p.side):p.status==='reported'?[255,196,84,219]:p.event_type==='clash'?[255,126,82,216]:[255,76,80,224]
+  const nonCombat=(p:WarEvent)=>p.id.startsWith('milestone-')&&['ceasefire','diplomatic_shift','statement'].includes(p.event_type)
+  const spot=(p:WarEvent):Color=>nonCombat(p)?[114,213,243,235]:p.status==='simulated'||p.status==='reconstruction'?color(p.side):p.status==='reported'?[255,196,84,219]:p.event_type==='clash'?[255,126,82,216]:[255,76,80,224]
   const depth={depthWriteEnabled:false,depthCompare:'always' as const}
   const clip=store().clip
   if(clip){
@@ -140,7 +141,7 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     layers.push(new ScatterplotLayer<WarEvent>({id:'area-glow',data:pins,getPosition:e=>e.coordinates!,radiusUnits:'meters',getRadius:e=>(e.precisionKm??10)*1000,radiusMinPixels:8,radiusMaxPixels:28,
       getFillColor:e=>[...spot(e).slice(0,3),e.id===focus?.id?90:17] as Color,parameters:depth}))
     layers.push(new ScatterplotLayer<WarEvent>({id:'events',data:pins,pickable:true,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:e=>e.id===focus?.id?8:3.3+Math.min(5,Math.log(e.weight??1)),stroked:true,lineWidthUnits:'pixels',getLineWidth:1.05,getLineColor:[255,230,221,202],getFillColor:spot,parameters:depth}))
-    const pulses=pins.slice(0,6)
+    const pulses=pins.slice(0,6).filter(p=>!nonCombat(p))
     layers.push(new ScatterplotLayer<WarEvent>({id:'event-ripples',data:pulses,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:7+22*tick,stroked:true,filled:false,lineWidthUnits:'pixels',getLineWidth:1.5,getLineColor:[255,132,79,Math.round(222*(1-tick))],parameters:depth}))
   }
   if(options.paths){

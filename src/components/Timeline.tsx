@@ -34,7 +34,7 @@ function Chart({events,c}:{events:WarEvent[];c:Conflict}){
   const data=useMemo(()=>bins(events,start,end),[events,start,Math.floor(end/DAY)])
   const pos=(n:number)=>n*100+'%'
   return <div className="track">
-    <div className="hist" aria-hidden>{data.map((n,i)=><i key={i} style={{height:Math.max(n*88,4)+'%',background:i/data.length<=ratio?'#95b8ef':'#53647d'}}/>)}</div>
+    <div className="hist" aria-hidden>{data.map((n,i)=><i key={i} style={{height:(n?Math.max(n*88,4):0)+'%',background:i/data.length<=ratio?'#95b8ef':'#53647d'}}/>)}</div>
     <div className="time-line"><span style={{width:pos(ratio)}}/><b style={{left:pos(ratio)}}/></div>
     <input type="range" min={0} max={max} value={clamp(Math.round(time-start),0,max)} step={1} aria-label="Replay date" aria-valuetext={dateOf(time)+' '+atUTC(time)+' UTC'}
       onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();store().seek(time+(e.key==='ArrowRight'?1:-1)*(max<DAY*2?60000:DAY))}}}
@@ -49,6 +49,9 @@ export function Timeline({c}:{c:Conflict}){
   const replay=useStore(s=>s.replay),playing=useStore(s=>s.playing),time=useStore(s=>s.time),speed=useStore(s=>s.speed),realTime=useStore(s=>s.realTime),phase=useStore(s=>s.phase)
   const events=useEvents(),now=useNow(),[first,last]=rangeOf(c)
   const atEnd=time>=last-1
+  const n=eventCursor(events,time),prev=events[n-1],next=events[n]
+  const gap=c.mode==='monitored'&&phase==='ready'&&(!prev||time-(prev.end??prev.timestamp)>30*DAY)
+  const regional=c.history?.regional&&time<Date.parse(c.history.ucdpFirst)
   const [copied,setCopied]=useState(false)
   const [editing,setEditing]=useState(false)
   const edit=useRef<HTMLInputElement>(null)
@@ -97,7 +100,9 @@ export function Timeline({c}:{c:Conflict}){
       </div>
     </div>
     <Chart c={c} events={events}/>
-    <div className="track-ends"><button onClick={()=>store().seek(first)}>{last-first<DAY?atUTC(first)+' UTC':dateOf(first)}</button>
+    <div className="track-ends"><button onClick={()=>{store().seek(first);if(c.mode==='monitored')store().action('home')}}>{last-first<DAY?atUTC(first)+' UTC':dateOf(first)}</button>
+      {gap?next?<button className="gap" title="No records in the last 30 days. Jump to the next record." onClick={()=>store().seek(next.timestamp)}><span>Gap in records · </span>Next {dateOf(next.timestamp)} →</button>:<button className="gap" onClick={()=>store().set({section:'sources'})}>Gap in records</button>:
+        c.history?.regional&&<button onClick={()=>store().set({section:'sources'})} title="Historical coverage">{regional?'CNMH · 1964–88':time>Date.parse(c.last)+DAY?'News reports':'UCDP · 1989–'+c.last.slice(0,4)}</button>}
       <button onClick={()=>store().seek(last)}>{c.end?last-first<DAY?atUTC(last)+' UTC':dateOf(last):'Present'}</button></div>
   </section>
 }

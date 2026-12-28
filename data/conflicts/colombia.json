@@ -1,0 +1,10 @@
+{
+  "url": "https://serviciosgiscnmh.centrodememoriahistorica.gov.co/agccnmh/rest/services/OMC/Acciones_Belicas/FeatureServer/1",
+  "start": "1964-05-27",
+  "count": 3496,
+  "monthOnly": 146,
+  "yearOnly": 73,
+  "unmapped": 235,
+  "before": 67,
+  "overlapsStart": 3
+}

@@ -13,6 +13,7 @@ export interface Conflict {
   id:string; name:string; label:string; flags:string[]; region:string; center:LonLat; zoom:number
   parties:string[]; ids:string[]; start:string; end?:string; basis:string; precision:'minute'|'day'|'approximate'
   source:string; keywords:string[]; mode:Mode; last:string; firstRecord:string; count:number
+  history?:{epoch:string; ucdpFirst:string; ucdpCount:number; milestones:WarEvent[]; regional?:{count:number;url:string;unmapped:number;monthOnly:number;yearOnly:number}}
   views?:ArchiveView[]; jumps?:ArchiveJump[]; emblem?:Model
   asOf:string; emerging?:boolean; shortOperation?:boolean; trend:number[]; mentions:number[]; types:number[]; subtitle?:string
 }
@@ -38,6 +39,7 @@ export interface WarEvent {
   unit_type:Unit|null; actor:string; title:string; coordinates:LonLat|null; precisionKm:number|null
   precision:'minute'|'day'|'range'; source_urls:string[]; source:string; confidence:number|null
   status:'dataset'|'candidate'|'simulated'|'reconstruction'|'reported'|'corroborated'|'disputed'
+  calendarPrecision?:'year'|'month'
   timeBasis?:'publication'|'estimate'|'observation'; summary?:string; path?:LonLat[]; side?:number; weight?:number; place?:string; articleIds?:string[]
 }
 export interface NewsArticle {
@@ -62,7 +64,9 @@ export interface LiveState {
   sources?:SourceStatus[]; seq:number; updated?:number; configured?:boolean
 }
 export type SourceStatus={id:string;name:string;perspective:string;url:string;lastSuccess?:number;lastCheck?:number;lastPublished?:number;fetchMs?:number;fast?:boolean;status:string;note?:string;count?:number}
-export type HistoryPack={names:string[]; rows:[number,number,number,number,number,number,number,number,number,number,number][]}
+// CNMH case ID, partial ISO date, rounded position, place / actors / action indices.
+export type RegionalPack={names:string[];rows:[number,string,number|null,number|null,number,number,number][]}
+export type HistoryPack={regional?:RegionalPack; names:string[]; rows:[number,number,number,number,number,number,number,number,number,number,number][]}
 export const DAY=86400000
 export const PERIOD=300000
 export const descriptions:Record<Unit,string>={infantry:'Infantry',armor:'Armor',airforce:'Aircraft',drone:'Drone',naval:'Warship',base:'Base',strike:'Strike',artillery:'Artillery',carrier:'Carrier',helicopter:'Helicopter'}

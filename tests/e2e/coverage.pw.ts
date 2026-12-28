@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test'
+
+test('Colombia has a sourced event at the 1988 cursor, a 1964 opening and a searchable 2016 accord',async({page})=>{
+  await page.goto('/colombia-122?t=569801040000',{waitUntil:'domcontentloaded'})
+  const row=page.locator('.event-row').first()
+  await expect(row).toContainText('San Luis, Antioquia')
+  await row.click()
+  await page.locator('.focus-actions summary').click()
+  await expect(page.getByText('CNMH case 3184')).toHaveAttribute('href',/IdCaso.*3184/)
+  await page.getByRole('button',{name:'Close event'}).click()
+  await page.getByRole('button',{name:'27 May 1964',exact:true}).click()
+  await expect(row).toContainText('Marquetalia')
+  await expect(page.locator('.timeline-date small')).toContainText('Day 0')
+  await page.getByRole('button',{name:'Jump to milestone'}).click()
+  await page.getByRole('combobox').fill('2016')
+  await page.getByRole('option').first().click()
+  await expect(page.locator('.event-focus')).toContainText('peace accord')
+  await expect(page.locator('.timeline-date')).toContainText('24 Nov 2016')
+})
+test('unrecorded intervals retain elapsed time and link directly to the next record',async({page})=>{
+  await page.goto('/west-papua-127?t='+Date.parse('2019-01-08'),{waitUntil:'domcontentloaded'})
+  await expect(page.locator('.timeline-date')).toContainText('Day 37')
+  await page.locator('.track-ends .gap').click()
+  await expect(page.locator('.timeline-date')).toContainText('18 Jan 2019')
+})

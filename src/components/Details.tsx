@@ -22,6 +22,8 @@ export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
 export function eventDate(e:WarEvent){
   const prefix=e.timeBasis==='observation'?'Seen ':e.timeBasis==='publication'?'Published ':e.timeBasis==='estimate'?'About ':''
   const date=dateOf(e.timestamp)
+  if(e.calendarPrecision==='year')return date.slice(-4)+' · Year only'
+  if(e.calendarPrecision==='month')return date.slice(date.indexOf(' ')+1)+' · Month only'
   const range=e.precision==='range'&&e.end
   return prefix+date+(e.precision==='minute'?' · '+atUTC(e.timestamp)+' UTC':range?date===dateOf(range)?' · '+atUTC(e.timestamp)+'–'+atUTC(range)+' UTC':' – '+dateOf(range):'')
 }
@@ -81,6 +83,18 @@ function Chapter({c,time}:{c:Conflict;time:number}){
     </div>
   }
   if(c.shortOperation)return <div className="chapter"><h2>Operation Absolute Resolve</h2><p>03:46–08:29 UTC · US briefing</p></div>
+  if(c.history?.regional){
+    const moments=c.history.milestones
+    return <div className="chapter milestones">
+      <SearchSelect label="Jump to milestone" search="Search events or years" placeholder="Jump to milestone"
+        options={moments.map(e=>({id:e.id,label:e.title,detail:eventDate(e),keywords:e.actor+' '+(e.place??'')}))}
+        onChange={id=>{
+          const mark=moments.find(e=>e.id===id)
+          if(mark){store().seek(mark.timestamp);store().showEvent(mark)}
+        }}/>
+      <p>{time<moments.at(-1)!.timestamp?'The clock starts with the Marquetalia operation. Records cover multiple armed groups.':c.subtitle}</p>
+    </div>
+  }
   if(!snap&&!first)return <div className="chapter"><p>{Date.parse(c.firstRecord)>time?'The first available event is dated '+dateOf(c.firstRecord)+'. ':''}No control map for this period.</p></div>
   const name=c.mode==='archive'?'Reconstructed control':c.mode==='simulation'?'Simulated control':'VIINA · Generalized control'
   return <div className="chapter">
@@ -231,13 +245,14 @@ export function Details({c}:{c:Conflict}){
   const panel=useStore(s=>s.panel)
   const content=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(c.mode!=='archive')content.current?.scrollTo(0,0)},[panel,replay,c])
-  const header=c.shortOperation?dateOf(c.start)+' · 1 day':c.emerging?dateOf(c.start)+' · Reported start '+atUTC(Date.parse(c.start))+' UTC':archive?dateOf(c.start)+' – '+dateOf(c.end!):sim?'Fictional conflict · '+dateOf(c.start):'Since '+dateOf(c.start)+(c.precision==='approximate'?' · Approximate':'')
+  const anchor=c.history?.regional?'Marquetalia · ':c.history||c.basis==='UCDP episode threshold'?'Tracked episode · ':'Since '
+  const header=c.shortOperation?dateOf(c.start)+' · 1 day':c.emerging?dateOf(c.start)+' · Reported start '+atUTC(Date.parse(c.start))+' UTC':archive?dateOf(c.start)+' – '+dateOf(c.end!):sim?'Fictional conflict · '+dateOf(c.start):anchor+(c.precision==='approximate'?'≈ ':'')+dateOf(c.start)
   return <>
     <div className="detail-top row-between">
       <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{archive?'Archive':'All conflicts'}</button>
       <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true,expanded:false})}><PanelLeftClose size={18}/></button>
     </div>
-    <div className="identity"><Flags c={c}/><div><h1>{c.name}</h1><p>{c.parties.join(' · ')}</p></div></div>
+    <div className="identity"><Flags c={c}/><div><h1>{c.name}</h1><p>{c.history?.regional&&replay?'Armed groups and state forces':c.parties.join(' · ')}</p></div></div>
     <div className="clock-area">
       <button className="anchor" onClick={()=>store().set({section:'sources'})} title={c.basis+' · See date precision'}>{replay&&!archive?<><History size={13}/>Replay · {dateOf(time)}</>:header}<Info size={13}/></button>
       <Duration c={c} time={time}/>
@@ -253,6 +268,7 @@ export function Details({c}:{c:Conflict}){
             return e&&e.timestamp<=time?<div key={id}><dt>{fact.name}</dt><dd><button aria-label={'View '+fact.name.toLowerCase()+' reports'} className={fact.kind?'evidence-'+fact.kind:''} onClick={()=>store().showEvent(e)}>{fact.value}<ChevronRight size={13}/></button></dd></div>:null
           })}</dl>
         </section>}
+        {!replay&&c.history?.regional&&<p className="conflict-scope">{c.subtitle}</p>}
         {replay?<Chapter c={c} time={time}/>:c.emerging&&!reading?.coverage?<p className="inner-note">Waiting for the first news assessment.</p>:live?.reading||reading?<Gauge r={live?.reading??reading} training={sim}/>:null}
         <EventRows c={c} events={events} time={time} replay={replay}/>
       </>:panel==='reports'?<Reports c={c} live={live}/>:<Scenarios live={live}/>}

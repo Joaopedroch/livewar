@@ -57,12 +57,18 @@ function Methods(){
   const c=useStore(s=>s.selected),frames=useStore(s=>s.snapshots),stream=useStore(s=>s.stream)
   const checked=useStore(s=>s.checked)
   const archive=c?.mode==='archive'
+  const regional=c?.history?.regional
   const comparison=useStore(s=>s.comparison)
   return <>
     {c&&<section>
       <h3>{c.name}</h3>
       <p>{c.basis} · <External url={c.source}>{dateOf(c.start)}{c.precision==='minute'?' · '+atUTC(Date.parse(c.start))+' UTC':''}</External>{c.precision!=='minute'&&(c.precision==='approximate'?' · Approximate date, clock starts at 00:00 UTC.':' · Date only, clock starts at 00:00 UTC.')}</p>
-      <p>{c.mode==='simulation'?'Orion Strait uses fictional reports, units and borders on real terrain.':archive?c.views?c.subtitle:'Reconstructed milestones. Open each event for its sources.':c.emerging?'The opening timeline draws on US, Cuban and international accounts. News times refer to publication unless the event time is documented.':c.count.toLocaleString('en-US')+' UCDP records from '+dateOf(c.firstRecord)+' through '+dateOf(c.last)+'.'}</p>
+      {regional&&<>
+        <p>{c.subtitle}</p>
+        <p><External url={regional.url}>Colombia’s National Centre for Historical Memory (CNMH)</External> · {regional.count.toLocaleString('en-US')} military actions from 1964 to 1988. {regional.monthOnly} have only a month and {regional.yearOnly} only a year. Day-specific map markers require a date and a known municipality.</p>
+      </>}
+      <p>{c.mode==='simulation'?'Orion Strait uses fictional reports, units and borders on real terrain.':archive?c.views?c.subtitle:'Reconstructed milestones. Open each event for its sources.':c.emerging?'The opening timeline draws on US, Cuban and international accounts. News times refer to publication unless the event time is documented.':(c.history?.ucdpCount??c.count).toLocaleString('en-US')+' UCDP records from '+dateOf(c.history?.ucdpFirst??c.firstRecord)+' through '+dateOf(c.last)+'.'}</p>
+      {c.mode==='monitored'&&!c.emerging&&<p>Dates mark the tracked episode. Gaps in the record do not mean fighting stopped. Each historical milestone links to its source.</p>}
       {c.shortOperation&&comparison&&<ComparisonSources pair={comparison} frames={frames}/>}
       {archive&&frames.length>0?<ArchiveMaps c={c} frames={frames}/>:frames.length>0?<p>{frames.length} dated maps through {dateOf(frames.at(-1)!.timestamp)}. <a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>:c.mode==='monitored'&&<p>No verified control series for this region.</p>}
     </section>}

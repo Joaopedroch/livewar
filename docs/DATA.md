@@ -10,6 +10,16 @@ The clock uses a sourced UTC anchor. Day-only anchors begin at 00:00 UTC. An app
 - [Venezuela](../data/historical/venezuela.ts) covers one UTC calendar day, 3 January 2026. The US operational window runs from authorization to departure over water, 03:46–08:29 UTC. It is not a measure of continuous combat or of the broader political crisis. See the [US briefing](https://www.govinfo.gov/content/pkg/DCPD-202600003/html/DCPD-202600003.htm), [RTVE](https://www.rtve.es/noticias/20260103/mapas-imagenes-asi-fue-operacion-captura-maduro-ataque-venezuela/16881734.shtml) and [United Nations](https://venezuela.un.org/es/307995-declaraciones-del-secretario-general-ante-el-consejo-de-seguridad-sobre-venezuela).
 - [Gulf War and Falklands / Malvinas War](../data/historical/campaigns.ts) use selected milestones with sources attached to each event. Campaign paths and control polygons are generalized reconstructions. Orion Strait is fictional.
 
+Reviewed [opening events](../data/conflicts/openings.ts) bridge short gaps before the first UCDP entry in nine other series. Haiti uses the [29 February 2024 attacks](https://digitallibrary.un.org/record/4064700/files/S_2024_704-EN.pdf#page=8) for the monitored episode. Each UCDP pack keeps its original date origin. Empty bars represent missing observations. After 30 days without a record, the timeline offers a jump to the next available event.
+
+## Colombia
+
+The replay begins at the [Marquetalia operation](https://www.govinfo.gov/content/pkg/GOVPUB-D101-PURL-gpo72762/pdf/GOVPUB-D101-PURL-gpo72762.pdf#page=29) on 27 May 1964. Violence predates this reference point. The [FARC name](https://www.comisiondelaverdad.co/operacion-soberania-en-marquetalia) dates to the 1966 conference. The [2016 peace accord](https://dppa.un.org/en/news/eight-years-of-building-peace-in-colombia) covered the FARC-EP. Later records cover other groups, including [dissident factions](https://digitallibrary.un.org/record/4071880/files/FARCdissidentColombia_FINAL.pdf#page=4).
+
+[CNMH, Observatorio de Memoria y Conflicto, SIEVCAC, Acciones Bélicas](https://serviciosgiscnmh.centrodememoriahistorica.gov.co/agccnmh/rest/services/OMC/Acciones_Belicas/FeatureServer/1) supplies 3,496 historical records through 1988, from the 31 March 2026 release. Of 3,566 records queried, 67 predate the reference event and three undated within 1964 could fall on either side. Each entry links to its case. Categories are translated to English and retain broad actor labels. Locations are rounded to 0.25 degrees. The list retains 235 cases without a usable municipality, 146 with month precision and 73 with year precision. Partial dates sort at the start of their stated period and stay off the daily map. UCDP takes over in 1989. The sources use different inclusion criteria, so bar heights measure records rather than intensity.
+
+Run `python3 scripts/colombia.py` to refresh the regional section of the existing pack. The full catalog build also calls it. Remove the local `work/coverage/colombia-early.json` cache to refetch the public records.
+
 ## Historical maps
 
 Each event includes its references. The date for a battle or political decision follows its source's calendar. Local dates can differ across the international date line. The archive highlights milestones. Event counts measure selected records.

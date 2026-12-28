@@ -21,7 +21,7 @@ const names:Record<string,string>={reported:'Reported',disputed:'Disputed',corro
 function timeline(events:WarEvent[]){
   return '<ol>'+events.map(e=>{
     const stamp=dateOf(e.timestamp)+(e.precision==='minute'?' · '+atUTC(e.timestamp)+' UTC':'')
-    return '<li><time datetime="'+new Date(e.timestamp).toISOString()+'">'+stamp+'</time> · '+(names[e.status]??'Event')+'<br>'+source(e.source_urls[0]??'',e.title)+(e.summary?'<p>'+escape(e.summary)+'</p>':'')+'</li>'
+    return '<li><time datetime="'+new Date(e.timestamp).toISOString()+'">'+stamp+(e.end&&e.precision==='range'?' – '+dateOf(e.end):'')+'</time> · '+(e.id.startsWith('milestone-')?'Milestone':names[e.status]??'Event')+'<br>'+source(e.source_urls[0]??'',e.title)+(e.summary?'<p>'+escape(e.summary)+'</p>':'')+'</li>'
   }).join('')+'</ol>'
 }
 export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
@@ -45,7 +45,12 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
     if(c.mode==='archive')body+='<h2>Campaign timeline</h2>'+timeline(campaign(c))
     else if(c.mode==='monitored'){
       if(c.emerging&&c.id==='cuba')body+='<h2>Opening reports</h2>'+timeline(cuba as WarEvent[])
-      if(c.count&&!c.emerging)body+='<p>'+c.count.toLocaleString('en-US')+' records in the '+anchor('https://ucdp.uu.se/downloads/','Uppsala Conflict Data Program')+' history, from '+dateOf(c.firstRecord)+' through '+dateOf(c.last)+'. Locations are approximate. Recent reports can be incomplete or disputed.</p>'
+      if(c.history){
+        const {milestones,regional}=c.history
+        body+='<h2>Historical milestones</h2>'+timeline(milestones)
+        if(regional)body+='<p>'+regional.count.toLocaleString('en-US')+' records from 1964 through 1988 from '+anchor(regional.url,'Colombia’s National Centre for Historical Memory')+'.</p>'
+      }
+      if(c.count&&!c.emerging)body+='<p>'+(c.history?.ucdpCount??c.count).toLocaleString('en-US')+' records in the '+anchor('https://ucdp.uu.se/downloads/','Uppsala Conflict Data Program')+' history, from '+dateOf(c.history?.ucdpFirst??c.firstRecord)+' through '+dateOf(c.last)+'. Locations are approximate. Recent reports can be incomplete or disputed.</p>'
       if(c.id==='ukraine')body+='<p>'+anchor('https://github.com/zhukovyuri/VIINA','VIINA 2.0')+' by Yuri Zhukov and Natalie Ayers. '+anchor('/territory/ukraine.json','Download the derived control series')+' under '+anchor('https://opendatacommons.org/licenses/odbl/1-0/','ODbL 1.0')+'.</p>'
       if(updates.length)body+='<h2>Latest developments by day</h2>'+timeline(updates)
     }

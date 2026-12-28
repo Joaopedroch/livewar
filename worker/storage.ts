@@ -7,7 +7,7 @@ import {simTick} from '../data/simulated/strait'
 import {batch,stmt,type Env} from './env'
 import {hasTerritory,type ControlPack} from '../shared/territory'
 export {hasTerritory}
-export const edition='2026-12-28.11'
+export const edition='2026-12-28.13'
 const baseKey=(kind:string,id:string)=>'datasets/'+edition+'/'+kind+'/'+id+'.json'
 export function articleStatement(env:Env,a:NewsArticle,source:string,fingerprint:string,rawKey?:string){
   return stmt(env,`INSERT OR IGNORE INTO news_articles

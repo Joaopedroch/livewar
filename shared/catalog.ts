@@ -1,8 +1,9 @@
+import {withHistory} from '../data/conflicts/openings'
 import {longWars} from '../data/historical/pack'
 import catalog from '../data/conflicts/catalog.json'
 import emerging from '../data/conflicts/emerging.json'
 import type {Conflict} from './types'
-export const monitored=[...emerging,...catalog] as Conflict[]
+export const monitored=([...emerging,...catalog] as Conflict[]).map(withHistory)
 export const datasetDate=catalog[0].asOf
 const empty={ids:[],keywords:[],basis:'Opening of hostilities',precision:'day' as const,mode:'archive' as const,last:'',firstRecord:'',count:0,asOf:'',trend:[],mentions:[],types:[]}
 export const archive:Conflict[]=[

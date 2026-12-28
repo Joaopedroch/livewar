@@ -1,4 +1,4 @@
-import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
+import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type RegionalPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
 import {clamp,through} from '../../shared/time'
 import {mapsAt,decodeMaps,hasTerritory,type ControlPack} from '../../shared/territory'
 import {store,rangeOf} from '../app/store'
@@ -9,21 +9,53 @@ import {generateTraining} from '../../data/simulated/strait'
 const comparisons=import.meta.glob<ReplayAtlas>('../../data/historical/replay/*.json',{import:'default'})
 const source='https://ucdp.uu.se/downloads/'
 export const byTime=(a:WarEvent,b:WarEvent)=>a.timestamp-b.timestamp
+function decodeRegional(c:Conflict,pack:RegionalPack,url:string):WarEvent[]{
+  const {names}=pack
+  return pack.rows.map(([id,date,x,y,place,actors,action])=>{
+    const calendarPrecision=date.length===4?'year':date.length===7?'month':undefined
+    const timestamp=Date.parse(date),first=new Date(timestamp)
+    const end=calendarPrecision?Date.UTC(first.getUTCFullYear(),calendarPrecision==='year'?12:first.getUTCMonth()+1,0):undefined
+    const air=names[action]==='Air raid'||names[action]==='Aerial strafing'
+    const coordinates:LonLat|null=x===null||y===null?null:[x,y]
+    const record=url+'/query?where=IdCaso%3D%27'+id+'%27&outFields=IdCaso,Anio_hecho,mes_hecho,dia_hecho,Nombre_Municipio,Nombre_Departamento,Modalidad,Grupo_Armado_1,Grupo_Armado_2,Grupo_Armado_3&returnGeometry=false&f=html'
+    return {id:'cnmh-'+id,conflictId:c.id,timestamp,end,calendarPrecision,precision:end===undefined?'day':'range',
+      title:names[action]+(names[place]?' · '+names[place]:''),place:names[place],actor:names[actors],
+      coordinates,precisionKm:null,event_type:air?'airstrike':'clash',unit_type:air?'strike':null,
+      source_urls:[record],source:'CNMH',confidence:null,status:'dataset'}
+  })
+}
 export function decode(c:Conflict,d:HistoryPack):WarEvent[]{
-  const start=Date.parse(c.start),base=Math.floor(start/DAY)*DAY
-  return d.rows.map(([days,x,y,region,code,actors,precisionKm,id,sources,prec,duration])=>{
+  // Packed day offsets are relative to the original UCDP anchor, even when the replay starts earlier.
+  const start=Date.parse(c.history?.epoch??c.start),base=Math.floor(start/DAY)*DAY
+  const ucdp=d.rows.map(([days,x,y,region,code,actors,precisionKm,id,sources,prec,duration]):WarEvent=>{
     const timestamp=Math.max(start,base+days*DAY)
     const event_type=eventTypes[code]
     const candidate=timestamp>=Date.UTC(2026,0,1)
     return {id:'ucdp-'+id,conflictId:c.id,timestamp,end:duration?timestamp+duration*DAY:undefined,event_type,unit_type:unitFor[event_type],actor:d.names[actors],title:eventNames[event_type]+' · '+d.names[region],place:d.names[region],coordinates:[x,y],precisionKm,precision:prec===1?'day':'range',source_urls:[source],source:d.names[sources]||'UCDP',confidence:null,status:candidate?'candidate':'dataset'}
   })
+  if(!c.history)return ucdp
+  const {regional,milestones}=c.history
+  if(regional&&regional.count!==d.regional?.rows.length)throw Error('Missing regional history for '+c.id)
+  const prior=regional&&d.regional?decodeRegional(c,d.regional,regional.url):[]
+  return [...prior,...ucdp,...milestones].sort(byTime)
 }
-async function loadJSON<T>(path:string,signal:AbortSignal):Promise<T>{
-  const alternate='/api/packs'+path.slice(0,-5)
+async function loadJSON<T>(path:string,signal:AbortSignal,version=''):Promise<T>{
+  const alternate='/api/packs'+path.slice(0,-5)+version
   let r=await fetch(alternate,{signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])}).catch(()=>null)
-  if(!r?.ok||!r.headers.get('content-type')?.includes('json'))r=await fetch(path,{signal})
+  if(!r?.ok||!r.headers.get('content-type')?.includes('json'))r=await fetch(path+version,{signal})
   if(!r.ok||r.headers.get('content-type')?.includes('html'))throw new Error('Unavailable: '+path)
   return r.json()
+}
+async function loadHistory(c:Conflict,signal:AbortSignal){
+  const path='/history/'+c.id+'.json',expected=c.history?.regional?.count
+  const version=expected?'?regional='+expected:''
+  let pack=await loadJSON<HistoryPack>(path,signal,version)
+  // During a rolling deployment R2 or the browser can still have the previous pack.
+  if(expected&&pack.regional?.rows.length!==expected){
+    const fresh=await fetch(path+version,{signal,cache:'reload'})
+    if(fresh.ok)pack=await fresh.json()
+  }
+  return decode(c,pack)
 }
 export async function snapshots(c:Conflict,signal:AbortSignal):Promise<Snapshot[]>{
   if(!hasTerritory(c.id))return []
@@ -39,7 +71,7 @@ export async function loadTheater(c:Conflict,signal:AbortSignal){
       if(!signal.aborted)console.warn('Archive comparison data unavailable',err)
       return null
     })??null
-    const events=c.emerging?loadJSON<WarEvent[]>('/history/'+c.id+'.json',signal):c.mode==='monitored'?loadJSON<HistoryPack>('/history/'+c.id+'.json',signal).then(d=>decode(c,d)):c.mode==='archive'?campaign(c):generateTraining(Date.now()).records
+    const events=c.emerging?loadJSON<WarEvent[]>('/history/'+c.id+'.json',signal):c.mode==='monitored'?loadHistory(c,signal):c.mode==='archive'?campaign(c):generateTraining(Date.now()).records
     const [rows,frames,raw]=await Promise.all([events,control,atlas])
     if(signal.aborted||store().selected?.id!==c.id)return
     const data=raw?attachAtlas(raw,frames,c):null
@@ -81,7 +113,8 @@ export function mapEvents(c:Conflict,events:WarEvent[],time:number){
   for(let i=end-1;i>=Math.max(0,end-count);i--){
     const e=events[i]
     if(e.timestamp<reference-lookback&&(points.size||!c.views&&store().replay))break
-    if(!e.coordinates)continue
+    // Month/year-only cases are available in the event list, never as a particular day's map activity.
+    if(!e.coordinates||e.calendarPrecision)continue
     if(c.mode==='simulation'&&e.unit_type!=='strike')continue
     const key=e.coordinates.join('/')+(c.mode==='archive'&&!c.views?e.id:'')
     const match=points.get(key)

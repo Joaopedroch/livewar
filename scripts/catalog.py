@@ -126,6 +126,8 @@ def make():
         c.update(trend=points,mentions=counts,types=units)
         write(target/(slug+'.json'),{'names':list(strings),'rows':rows})
         print(slug,len(rows),c['start'][:10],r[-1][0])
+    from colombia import extend_colombia
+    extend_colombia()
     gaps=[]
     for cid,(total,last,label,count) in sorted(above.items()):
         if cid in bycode or total<25 or cid=='277':continue  # 3 Jan Venezuela operation is archived separately

@@ -1,6 +1,6 @@
 # LiveWar
 
-[**Explore livewar.org**](https://livewar.org/) · [Cuba](https://livewar.org/usa-cuba-101) · [Ukraine](https://livewar.org/russia-ukraine-102) · [Venezuela replay](https://livewar.org/usa-venezuela-201) · [Archive](https://livewar.org/archive) · [Simulation](https://livewar.org/orion-strait-simulation)
+[**Explore livewar.org**](https://livewar.org/) · [Cuba](https://livewar.org/usa-cuba-101) · [Ukraine](https://livewar.org/russia-ukraine-102) · [Colombia](https://livewar.org/colombia-122?t=569801040000) · [Venezuela replay](https://livewar.org/usa-venezuela-201) · [Archive](https://livewar.org/archive) · [Simulation](https://livewar.org/orion-strait-simulation)
 
 [![LiveWar showing the global conflict map, escalation readings, and the developing Cuba episode](docs/livewar.png)](https://livewar.org/)
 
@@ -13,6 +13,10 @@ LiveWar is a public map for following conflict reporting and replaying historica
 Follow the ongoing Russia–Ukraine war. The replay starts with the full-scale invasion on 24 February 2022. Scrub through the [VIINA](https://github.com/zhukovyuri/VIINA) control estimates, compare contested areas across dates, and open the Reports tab for current Ukrainian, Russian and international coverage. The map legend dates each territorial observation separately from the news feed.
 
 [![Ukraine in LiveWar with dated control zones, a generalized frontline and links to current reports](docs/ukraine.png)](https://livewar.org/russia-ukraine-102)
+
+## [Colombia](https://livewar.org/colombia-122?t=-176688000000)
+
+Start at Marquetalia in 1964, inspect a [January 1988 record](https://livewar.org/colombia-122?t=569801040000), or search for the [2016 peace accord](https://livewar.org/colombia-122?t=1479945600000). The replay covers the wider Colombian conflict. [Coverage notes](docs/DATA.md#colombia) explain the change of sources in 1989.
 
 ## [Historical archive](https://livewar.org/archive)
 

@@ -27,7 +27,7 @@ function Item({c}:{c:Conflict}){
     onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}>
     <Flags c={c}/>
     <span className="item-text"><b>{c.name}</b>
-      <span>{active?<>{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:c.shortOperation?<>{dateOf(c.start)} · 1 day</>:<>{dateOf(c.start)} – {dateOf(c.end!)}</>}</span></span>
+      <span title={active?c.basis+' · '+dateOf(c.start):undefined}>{active?<>{c.precision==='approximate'?'≈ ':''}{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:c.shortOperation?<>{dateOf(c.start)} · 1 day</>:<>{dateOf(c.start)} – {dateOf(c.end!)}</>}</span></span>
     {active&&c.emerging?<span className="item-viz"><span className="developing">Developing</span>{!pending&&<Score value={score}/>}</span>:active?<span className="item-viz" title={'Escalation '+score+' / 100 · '+level(score).name+' · 30-day UCDP activity through '+dateOf(c.asOf)}><Spark values={c.trend} score={score}/><Score value={score}/></span>:<ChevronRight size={16}/>}
   </a>
 }
