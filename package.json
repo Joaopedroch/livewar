@@ -10,6 +10,7 @@
     "test": "vitest run",
     "verify": "npm run build && npm test && npm run cf:check",
     "test:e2e": "playwright test",
+    "cf:config": "node scripts/production.mjs",
     "cf:check": "wrangler deploy --dry-run --outdir work/dry",
     "art": "node art/build.mjs"
   },

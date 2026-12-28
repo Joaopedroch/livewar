@@ -50,7 +50,9 @@ npm run dev
 
 Open [127.0.0.1:5173](http://127.0.0.1:5173/). To run the bundled history and simulation without polling news publishers, use `npm run dev -- --seed`. Verification email is captured in Wrangler’s local development environment. The local alert secret is generated on first run. Keep both local mail and secrets out of Git.
 
-`npm run build` type-checks and bundles the app. `npm run cf:check` validates the Worker build without deploying it. The public configuration uses a placeholder D1 ID, and email delivery defaults to disabled. OpenAI and ACLED settings are optional. See [the configuration template](.dev.vars.example).
+Run `npm run verify` for type checks, the production build, unit tests and a Worker dry run. Run `npx playwright install chromium` once and `npm run test:e2e` to exercise the interface. These tests block email submissions.
+
+See the [Cloudflare deployment guide](docs/DEPLOYMENT.md) for D1, R2, Queues, email and release checks. The checked-in configuration uses a placeholder D1 ID and disabled email delivery. OpenAI and ACLED credentials are [optional](.dev.vars.example).
 
 ## How it fits together
 

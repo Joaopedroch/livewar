@@ -67,20 +67,39 @@ export function conciseHeadline(s:string){
   return short||s
 }
 
+// Only link a report to the reviewed claim it supports. Background references to
+// the opening strike and opposing responses stay out of the group summary.
+function specificClaim(a:NewsArticle){
+  const claims=a.claimIds?.filter(id=>id!=='cuba-onset')??[]
+  if(a.origin&&/^(statement|wire):/.test(a.origin)&&claims.length===1&&a.role!=='context')return claims[0]
+}
+export function reportKey(a:NewsArticle){
+  const claim=specificClaim(a)
+  if(!claim)return a.id
+  const figures=headlineFigures(a.title,a.language).map(f=>f.name+f.value).join('|')
+  return [a.conflictId,dayFloor(editionAt(a)),a.origin,claim,figures].join('|')
+}
+export function commonHeadline(lead:NewsArticle,events:WarEvent[]){
+  const id=specificClaim(lead)
+  const reviewed=id?.startsWith('cuba-')&&lead.conflictId==='cuba'&&events.find(e=>e.id===id&&e.conflictId===lead.conflictId)
+  if(!reviewed)return conciseHeadline(lead.title)
+  if(id==='cuba-us-statement'&&reviewed.status==='disputed')return 'US cites weapons program. Cuba denies it.'
+  if(reviewed.status==='disputed')return conciseHeadline(lead.title)
+  if(id==='cuba-relations')return 'Cuba announces diplomatic break with US'
+  if(id==='cuba-impact')return conciseHeadline(lead.title)
+  return reviewed.title
+}
 export function groupedReports(articles:NewsArticle[],perspective:string){
   const groups=new Map<string,{lead:NewsArticle;related:NewsArticle[]}>()
   const seen=new Set<string>()
   for(const a of articles){
     if(perspective!=='All perspectives'&&a.perspective!==perspective)continue
-    const copy=(a.group??a.source)+'|'+conciseHeadline(a.title).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
+    const copy=dayFloor(editionAt(a))+'|'+(a.group??a.source)+'|'+conciseHeadline(a.title).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
     if(seen.has(copy))continue
     seen.add(copy)
     // Only collapse positive reports that point to the same precise claim and
     // named account. Separate disputes, follow-up events and different figures.
-    const claims=a.claimIds?.filter(id=>id!=='cuba-onset')??[]
-    const shared=a.origin&&/^(statement|wire):/.test(a.origin)&&claims.length===1&&a.role!=='context'
-    const figures=shared?headlineFigures(a.title,a.language).map(f=>f.name+f.value).join('|'):''
-    const group=shared?[dayFloor(editionAt(a)),a.origin,claims[0],figures].join('|'):a.id
+    const group=reportKey(a)
     const previous=groups.get(group)
     if(previous)previous.related.push(a)
     else groups.set(group,{lead:a,related:[]})

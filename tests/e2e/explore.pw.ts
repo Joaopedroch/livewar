@@ -1,0 +1,203 @@
+import {test,expect,type Page} from '@playwright/test'
+
+const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true}).first()
+const map=(page:Page)=>page.locator('.map')
+const axis=async(page:Page,key:string)=>Number(await map(page).getAttribute('data-'+key))
+async function open(page:Page,path:string){
+  await page.goto(path,{waitUntil:'domcontentloaded'})
+  await expect(map(page)).toHaveAttribute('data-idle','yes',{timeout:22000})
+  await expect(page.locator('.map-error')).toHaveCount(0)
+}
+
+test.beforeEach(async({page})=>{
+  // These checks exercise the public experience without sending real mail.
+  await page.route('**/api/alerts/**',route=>route.request().method()==='GET'?route.continue():route.abort())
+  page.on('pageerror',err=>{throw err})
+})
+
+test('global marker, conflict navigation, daily overview and persistent Ukraine overlays',async({page})=>{
+  await open(page,'/')
+  const marker=page.locator('[data-pin=ukraine] .pin-button')
+  await marker.hover()
+  const tip=page.getByRole('tooltip')
+  await expect(tip).toContainText('Ukraine')
+  await expect(tip.locator('.duration-small')).toBeVisible()
+  await expect(tip.locator('.score')).toBeVisible()
+  await marker.click()
+  await expect(page).toHaveURL(/\/russia-ukraine-102$/)
+  await expect.poll(()=>axis(page,'zoom')).toBeGreaterThan(4.5)
+  await expect(map(page)).toHaveAttribute('data-snapshot',/.+/)
+  const rows=page.locator('[data-group="utc-day"] .event-row small')
+  await expect(rows.first()).toBeVisible()
+  const days=(await rows.allTextContents()).map(s=>s.match(/\d+ [A-Z][a-z]+ \d{4}/)?.[0])
+  expect(days.length).toBeGreaterThan(1)
+  expect(new Set(days).size).toBe(days.length)
+  const initial=await map(page).getAttribute('data-snapshot')
+  await page.mouse.move(900,415)
+  for(let n=0;n<4;n++){
+    await page.mouse.wheel(0,1200)
+    await page.waitForTimeout(510)
+  }
+  expect(await axis(page,'zoom')).toBeLessThan(3.2)
+  await expect(map(page)).toHaveAttribute('data-snapshot',initial!)
+  await expect(page.locator('.territory-key')).toBeVisible()
+  await button(page,'Map layers').click()
+  const territory=page.getByRole('switch',{name:'Territory'})
+  await territory.click()
+  await expect(page.locator('.territory-key')).toHaveCount(0)
+  await territory.click()
+  await expect(page.locator('.territory-key')).toBeVisible()
+})
+
+test('pan follows the hand and orbit and arrow keys agree in all four directions',async({page})=>{
+  await open(page,'/usa-cuba-101')
+  await expect.poll(()=>axis(page,'zoom')).toBeGreaterThan(5)
+  const canvas=page.locator('.maplibregl-canvas')
+  for(const orbit of [false,true]){
+    if(orbit)await button(page,'Switch to orbit').click()
+    for(const [key,dx,dy] of [['Right',54,0],['Left',-54,0],['Up',0,-44],['Down',0,44]] as const){
+      const target=orbit?(dx?'bearing':'pitch'):(dx?'lon':'lat')
+      // Rightward hand motion brings western terrain into view. Map pitch
+      // is measured down from vertical, so it increases as elevation falls.
+      const sign=orbit?Math.sign(dx||-dy):Math.sign(-dx||dy)
+      await page.mouse.move(820,465)
+      const before=await axis(page,target)
+      await page.mouse.down()
+      await page.mouse.move(820+dx,465+dy,{steps:10})
+      await page.mouse.up()
+      await expect.poll(async()=>((await axis(page,target))-before)*sign).toBeGreaterThan(.03)
+      await page.waitForTimeout(230)
+      await canvas.focus()
+      const after=await axis(page,target)
+      await page.keyboard.press('Arrow'+key)
+      await expect.poll(async()=>((await axis(page,target))-after)*sign).toBeGreaterThan(.03)
+    }
+  }
+})
+
+test('claim first, disclosure second on phone, with a working deep link',async({page})=>{
+  await page.setViewportSize({width:375,height:812})
+  await open(page,'/#/cuba')
+  await expect(page).toHaveURL(/\/usa-cuba-101$/)
+  await button(page,'Compare sources').click()
+  const card=page.getByRole('region',{name:'Event details'})
+  for(const [tab,text] of [['Strike','US airstrike'],['Purpose','Disputed'],['Injuries','1 reported'],['Diplomacy','Cuba announced a break']]){
+    await button(page,tab).click()
+    await expect(card.locator('.fact-table')).toContainText(text)
+    await expect(card.locator('details[open]')).toHaveCount(0)
+    if(tab==='Purpose')await expect(card.locator('.claim-sides b')).toHaveCount(2)
+    await card.locator('summary').click()
+    await expect(card.locator('a').first()).toHaveAttribute('href',/^https:\/\//)
+    const box=await card.boundingBox()
+    expect(box!.y+box!.height).toBeLessThanOrEqual(812)
+    expect(await card.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThan(2)
+  }
+  await button(page,'Replay from this event').click()
+  await expect(page.getByRole('slider',{name:'Replay date'})).toHaveAttribute('aria-valuetext',/14:05 UTC/)
+})
+
+test('archived dates, contemporaneous fronts and sector changes',async({page})=>{
+  await open(page,'/archive')
+  for(const slug of ['world-war-i-204','world-war-ii-205','vietnam-war-206','usa-venezuela-201']){
+    await expect(page.locator('a.conflict-row[href="/'+slug+'"]')).toHaveCount(1)
+  }
+  await page.locator('a.conflict-row[href="/world-war-ii-205"]').click()
+  const jump=page.getByLabel('Jump to campaign')
+  const track=page.getByLabel('Replay date')
+  await expect(page.locator('.event-row').first()).toBeAttached()
+  await jump.selectOption('jump:3')
+  await expect(track).toHaveAttribute('aria-valuetext',/6 Jun 1944/)
+  await expect(map(page)).toHaveAttribute('data-view','west')
+  await page.getByLabel('Theater',{exact:true}).selectOption('east')
+  await expect(track).toHaveAttribute('aria-valuetext',/6 Jun 1944/)
+  await expect(map(page)).toHaveAttribute('data-view','east')
+  await open(page,'/world-war-ii-205?t='+Date.parse('1945-04-18'))
+  await expect(map(page)).toHaveAttribute('data-snapshot',/,/)
+  await open(page,'/usa-venezuela-201')
+  await expect(page.locator('.anchor')).toContainText('1 day')
+  await expect(page.locator('.event-row')).toHaveCount(6)
+  await expect(track).toHaveAttribute('max',String((4*60+43)*60000))
+})
+
+test('simulation, layers and the four playback speeds',async({page})=>{
+  await open(page,'/orion-strait-simulation')
+  await expect.poll(()=>axis(page,'models')).toBeGreaterThan(1)
+  await button(page,'Map layers').click()
+  await page.getByRole('switch',{name:'3D units'}).click()
+  await expect(map(page)).toHaveAttribute('data-models','0')
+  await page.getByRole('switch',{name:'3D units'}).click()
+  await expect.poll(()=>axis(page,'models')).toBeGreaterThan(1)
+  await button(page,'Map layers').click()
+  await button(page,'Replay conflict').click()
+  const track=page.getByLabel('Replay date')
+  for(const speed of [1,5,10,50]){
+    const choice=button(page,speed+'x speed')
+    await choice.click()
+    await expect(choice).toHaveAttribute('aria-pressed','true')
+  }
+  await button(page,'Play replay').click()
+  await expect.poll(async()=>Number(await track.inputValue())).toBeGreaterThan(0)
+  await button(page,'Pause replay').click()
+  await track.press('Home')
+  await expect(track).toHaveValue('0')
+})
+
+test('credit and alert choices are accessible before email confirmation',async({page})=>{
+  await open(page,'/')
+  const brand=page.getByRole('link',{name:'Created by Tokens4Humanity'})
+  await expect(brand).toHaveAttribute('href','https://tokens4humanity.com/')
+  await expect.poll(()=>brand.locator('img').evaluate(i=>(i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await button(page,'Alert me').click()
+  for(const name of ['Conflict developments','Global summary','Major city threats']){
+    const option=page.getByRole('checkbox',{name,exact:true})
+    if(await option.getAttribute('aria-checked')==='false')await option.click()
+    await expect(option).toHaveAttribute('aria-checked','true')
+  }
+  await expect(page.getByLabel('Email address')).toHaveValue('')
+  await expect(page.locator('.consent input')).not.toBeChecked()
+})
+
+test('mobile RSS groups, source language, attribution and outlook evidence',async({page})=>{
+  const events=JSON.parse((await import('node:fs')).readFileSync('public/history/cuba.json','utf8'))
+  const time=Date.now()-60000
+  const story={conflictId:'cuba',published:time,fetched:time,rhetoric:20,origin:'statement:Cuban foreign ministry',role:'press',claimIds:['cuba-relations']}
+  const articles=[
+    {...story,id:'g',title:'Kuba bricht diplomatische Beziehungen zu USA ab',language:'de',source:'Desk A',url:'https://a.example/one',perspective:'German reports'},
+    {...story,id:'s',title:'Cuba rompe relaciones diplomáticas con Estados Unidos',language:'es',source:'Desk B',url:'https://b.example/two',perspective:'Spanish reports'},
+    {...story,id:'n',title:'Live updates: President reports one person wounded',claimIds:['cuba-impact'],origin:'statement:Cuban presidency',language:'en',source:'Desk C',url:'https://c.example/three',perspective:'US reports'}
+  ]
+  const outlook={asOf:time,model:'Weighted indicators',horizon:72,scenarios:[
+    {title:'Continued fighting',probability:41,citations:['g'],factors:[{name:'Escalation',value:'51/100'}]},
+    {title:'Temporary lull',probability:39,citations:[],reason:'No additional reports'},
+    {title:'Diplomatic engagement',probability:20,citations:[],reason:'Talks may resume'}
+  ]}
+  await page.route('**/api/conflicts/cuba',route=>route.fulfill({json:{events,articles,seq:time,lastCheck:time,outlook}}))
+  await page.setViewportSize({width:375,height:812})
+  await open(page,'/usa-cuba-101')
+  await button(page,'Reports').click()
+  const grouped=page.locator('.shared-report')
+  await expect(page.locator('.article')).toHaveCount(2)
+  await expect(grouped.locator('summary')).toContainText('Cuba announces diplomatic break with US')
+  await expect(grouped.locator('summary')).toContainText('2 reports')
+  await expect(grouped.locator('a').first()).not.toBeVisible()
+  await expect(page.locator('.report-figures dt')).toHaveText('Injuries')
+  await expect(page.locator('.report-figures dd')).toHaveText('1 reported')
+  await expect(page.locator('.report-short')).toHaveText('President reports one person wounded')
+  await grouped.locator('summary').click()
+  await expect(grouped.locator('a')).toHaveCount(2)
+  await expect(grouped.locator('.group-lead')).toContainText(articles[0].title)
+  await expect(grouped.locator('.related-report a')).toHaveAttribute('href',articles[1].url)
+  expect(await grouped.evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThan(2)
+  await page.getByLabel('Report perspective').selectOption({label:'Spanish reports'})
+  await expect(grouped).toHaveCount(0)
+  await expect(page.locator('.article')).toHaveCount(1)
+  await expect(page.locator('.report-short')).toContainText(articles[1].title)
+  await button(page,'Outlook').click()
+  const first=page.locator('.prediction').first()
+  await expect(page.locator('.prediction[open]')).toHaveCount(0)
+  await expect(first.locator('summary strong')).toHaveText('41%')
+  await first.locator('summary').click()
+  await expect(first.locator('.fact-table')).toContainText('51/100')
+  await expect(first.locator('a')).toHaveAttribute('href',articles[0].url)
+})
+

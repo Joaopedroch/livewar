@@ -1,0 +1,64 @@
+# Releasing LiveWar
+
+The public site runs on the `livewar` Worker at [livewar.org](https://livewar.org/). Its scheduled handler runs every minute. Queue consumers fetch and assess reports, write snapshots and deliver eligible alerts independently of a developer machine. The browser receives updates through a Durable Object.
+
+## Existing deployment
+
+Use Node.js 24 or later. Authenticate Wrangler in the account that owns the site. From the repository root, run the following checks and select the existing D1 database.
+
+```sh
+npm ci
+npx playwright install chromium
+npm run verify
+npm run test:e2e
+npm run cf:config -- --discover --mail
+npm run cf:config -- --check
+npx wrangler d1 migrations list livewar --config production.local.json --remote
+npx wrangler deploy --config production.local.json --dry-run
+```
+
+The config command resolves `livewar` by name and writes a private, ignored `production.local.json` with the custom domain. It also accepts `LIVEWAR_D1_ID`. A later call to `npm run cf:config` reuses the saved ID and delivery mode. `--discover` checks the account again. The script refuses to silently switch an existing database. It never writes secrets.
+
+Review pending migrations. Apply them before publishing the Worker and its built assets.
+
+```sh
+npx wrangler d1 migrations apply livewar --config production.local.json --remote
+npx wrangler deploy --config production.local.json
+LIVEWAR_TEST_ORIGIN=https://livewar.org npm run test:e2e
+```
+
+The browser tests block mail submissions. Check [health](https://livewar.org/api/health), [delivery mode](https://livewar.org/api/alerts/status), [the sitemap](https://livewar.org/sitemap.xml) and [poll status](https://livewar.org/api/state). A running poll has a null finish time. Compare the last completed priority and full polls with the query below. Open Reports → Source coverage to inspect individual feeds.
+
+```sql
+SELECT datetime(tick/1000,'unixepoch') AS utc, expected, errors,
+       (finished-tick)/1000 AS elapsed_seconds
+FROM ingest_runs WHERE finished IS NOT NULL ORDER BY tick DESC LIMIT 10;
+```
+
+The loader reads bundled history and writes versioned copies to R2. When changing a pack, increment `edition` in [storage.ts](../worker/storage.ts), rebuild and verify the corresponding `/api/packs/history/:id` or `/api/packs/territory/:id` response after the next cycle. Preserve previous packs for rollback.
+
+## First installation
+
+The following resource names belong to this deployment. Only create resources that are missing. For a fork, change the domain, bindings, allowed sender, branding and canonical URLs first.
+
+```sh
+npx wrangler d1 create livewar
+npx wrangler r2 bucket create livewar-snapshots
+npx wrangler queues create livewar-dead
+npx wrangler queues create livewar-poll
+npm run cf:config -- --no-mail
+```
+
+Run the checks, migrations and deployment above with email disabled. The checked-in configuration uses a placeholder D1 ID. A new local production configuration defaults to disabled mail until the sender is set up. Follow the [sender and privacy notes](ALERTS.md), set the Worker secret once, then rebuild the configuration with `--mail` and deploy again.
+
+```sh
+openssl rand -hex 32 | npx wrangler secret put ALERT_SECRET --config production.local.json
+npm run cf:config -- --mail
+```
+
+Keep the original production secret for as long as it protects existing addresses and unsubscribe tokens. Never rerun the generation command for an existing installation. The local development secret is separate.
+
+## Optional providers
+
+`OPENAI_MODEL` selects a model. Only a separate `OPENAI_API_KEY` secret enables direct OpenAI requests. The extraction and scenario services share the D1 request limit in `AI_DAILY_REQUEST_LIMIT`. Without a key, rules extract events and the scenario panel displays indicator weights. Optional ACLED ingestion requires both `ACLED_EMAIL` and `ACLED_PASSWORD`. Set optional credentials through Wrangler secrets. Keep local credentials in the ignored `.dev.vars` file.
+

@@ -57,7 +57,7 @@ main{height:100dvh;isolation:isolate}
 .map-tip .flags{--flag:24px;width:auto}
 .row-between{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .duration-small{display:flex;align-items:center;gap:5px;font-size:12px;color:#d4deed;font-variant-numeric:tabular-nums}
-.rail{position:absolute;left:var(--space);top:var(--space);bottom:var(--space);width:var(--rail);max-height:calc(100% - 2*var(--space));border-radius:20px;display:flex;flex-direction:column;z-index:6;background:linear-gradient(155deg,#141b26f7,#0e141df5 38%,#0d131cf5);box-shadow:0 12px 45px #0004,0 0 1px #ffffff1a inset;overflow:hidden}
+.rail{position:absolute;left:var(--space);top:var(--space);bottom:var(--space);width:var(--rail);max-height:calc(100% - 2*var(--space));border-radius:20px;display:flex;flex-direction:column;z-index:6;background:linear-gradient(155deg,#141b26,#0e141d 38%,#0d131c);box-shadow:0 12px 45px #0004,0 0 1px #ffffff1a inset;overflow:hidden}
 .rail-head{display:flex;align-items:center;justify-content:space-between;padding:20px var(--pad) 19px}
 .brand{font-size:27px;font-weight:745;letter-spacing:-1.55px;gap:8px;color:#fafbff;line-height:1}
 .brand img{width:36px;height:36px;display:block;margin-left:-2px}

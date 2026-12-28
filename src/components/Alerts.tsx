@@ -85,22 +85,22 @@ export function AlertForm({remove}:{remove:boolean}){
     <button className="link" type="button" onClick={()=>void submit()} disabled={remaining>0||busy}>{remaining?'Resend in '+remaining+'s':'Resend code'}</button></div>
   </form>
   return <form className="alert-form" onSubmit={submit}>
-    <p>Choose which developments reach your inbox. Verify your address to start alerts or replace existing preferences.</p>
+    <p>Verify your email to start alerts or update your choices.</p>
     <label htmlFor="email">Email address</label>
     <input id="email" placeholder="you@example.com" autoComplete="email" type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/>
     <div className="choices">
-      <Choice index={0} body="Corroborated advances, retreats and ceasefires in wars you follow." on={specific} toggle={()=>setSpecific(!specific)}>
+      <Choice index={0} body="Corroborated advances, retreats and ceasefires." on={specific} toggle={()=>setSpecific(!specific)}>
         <Choices title="Choose a conflict" items={wars} value={conflicts} change={setConflicts}/>
       </Choice>
-      <Choice index={1} body="A daily email at 08:00 UTC, only when there are material changes." on={global} toggle={()=>setGlobal(!global)}/>
-      <Choice index={2} body="Corroborated reports of attacks near major cities. Leave the list empty for all cities." on={cityAlerts} toggle={()=>setCityAlerts(!cityAlerts)}>
+      <Choice index={1} body="Daily at 08:00 UTC, only after material changes." on={global} toggle={()=>setGlobal(!global)}/>
+      <Choice index={2} body="Corroborated attacks near cities. Leave blank for all." on={cityAlerts} toggle={()=>setCityAlerts(!cityAlerts)}>
         {locations.length<40&&<Choices title="Add a city (optional)" items={cities} value={locations} change={setLocations}/>}
         {locations.length>=40&&<button type="button" className="link" onClick={()=>setLocations([])}>Clear selected cities</button>}
       </Choice>
     </div>
-    <p className="privacy">Alerts can arrive late or miss events. Follow official emergency warnings. Simulations and speculation are excluded.</p>
+    <p className="privacy">Alerts can be delayed or incomplete. Follow official warnings.</p>
     <label className="consent"><input type="checkbox" checked={agreed} required onChange={e=>agree(e.target.checked)}/><span>I agree to receive these emails. I can unsubscribe anytime. LiveWar keeps unconfirmed addresses encrypted for up to 7 days to troubleshoot delivery.</span></label>
-    {delivery==='local'&&<p className="local-hint">Local preview · Mail is saved on this Mac. Nothing is sent to your inbox.</p>}
+    {delivery==='local'&&<p className="local-hint">Local preview · Mail stays in the test inbox.</p>}
     {delivery==='disabled'&&<p className="form-error">Email delivery is currently unavailable.</p>}
     {problem}
     <button className="solid" disabled={busy||!delivery||delivery==='disabled'||!!remaining}><BellRing size={16}/>{busy?'Requesting…':remaining?'Try again in '+remaining+'s':'Send verification code'}</button>

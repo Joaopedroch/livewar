@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
-import {claimTabs,conciseHeadline,headlineFigures,groupedReports} from '../../shared/briefing'
+import {claimTabs,conciseHeadline,headlineFigures,groupedReports,reportKey,commonHeadline} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
 import {latestByDay} from '../../shared/daily'
 import {atUTC,dateOf,editionAt} from '../../shared/time'
@@ -137,19 +137,27 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
 export function ArticleLink({a}:{a:NewsArticle}){
   return <External url={a.url} className="cite">{a.source} · {dateOf(editionAt(a),true)}</External>
 }
-function Report({a,related}:{a:NewsArticle;related:NewsArticle[]}){
+function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:WarEvent[]}){
   const title=conciseHeadline(a.title)
   const facts=a.simulated||a.role==='context'?[]:headlineFigures(a.title,a.language)
   const at=editionAt(a)
-  return <article className="article">
+  const grouped=related.length>0
+  const heading=grouped?commonHeadline(a,events):title
+  const showHeading=!(grouped&&a.claimIds?.includes('cuba-impact')&&facts.some(f=>f.name==='Injuries'))
+  return <article className={'article'+(grouped?' shared-report':'')}>
     {facts.length>0&&<dl className="report-figures">
       {facts.map(f=><div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}
     </dl>}
-    <External url={a.url}>
+    {!grouped&&<External url={a.url}>
       <span className="report-short" dir="auto">{title}</span>
       {title!==a.title&&<span className="report-full" dir="auto">{a.title}</span>}
-    </External>
-    <details><summary><span>{related.length?(a.origin?.split(':')[1]??a.source)+' · '+(related.length+1)+' reports':a.source}</span><small>{a.observedUpdate?'Seen ':''}{dateOf(at,true)} · {atUTC(at)}</small><ChevronDown size={13}/></summary>
+    </External>}
+    <details><summary>
+      {grouped&&showHeading&&<b className="shared-headline" dir="auto">{heading}</b>}
+      <span>{grouped?(a.origin?.split(':')[1]??a.source)+' · '+(related.length+1)+' reports':a.source}</span>
+      <small>{a.observedUpdate?'Seen ':''}{dateOf(at,true)} · {atUTC(at)}</small><ChevronDown size={13}/>
+    </summary>
+      {grouped&&<External className="group-lead" url={a.url}><span dir="auto">{a.title}</span></External>}
       <dl className="fact-table">
         {related.length>0&&<div><dt>Publisher</dt><dd>{a.source}</dd></div>}
         <div><dt>Perspective</dt><dd>{a.perspective}</dd></div>
@@ -177,7 +185,7 @@ function Reports({live,c}:{live?:LiveState;c:Conflict}){
       {['All perspectives',...new Set(articles.map(a=>a.perspective))].map(x=><option key={x}>{x}</option>)}
     </select><ChevronDown size={14}/></div>}
     {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3></div>}
-    {filtered.slice(0,limit).map(({lead,related})=><Report a={lead} related={related} key={lead.id}/>)}
+    {filtered.slice(0,limit).map(({lead,related})=><Report a={lead} related={related} events={live?.events??[]} key={reportKey(lead)}/>)}
     {filtered.length>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+24)}>Earlier articles<ChevronDown size={14}/></button>}
   </div>
 }

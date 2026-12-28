@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {reportedFigures,conciseHeadline,havanaClaims,headlineFigures,groupedReports} from '../shared/briefing'
+import {commonHeadline,reportKey,reportedFigures,conciseHeadline,havanaClaims,headlineFigures,groupedReports} from '../shared/briefing'
 import {sourceIndex,sources} from '../worker/ingestion/sources'
 import {relate,makeCandidate} from '../worker/ingestion/extract'
 import {parseFeed} from '../worker/ingestion/feed'
@@ -106,4 +106,20 @@ it('groups one cited claim without merging a different count, date, speaker, dis
   expect(groups).toHaveLength(6)
   expect(groups[0].related.map(a=>a.id)).toEqual(['b'])
   expect(groupedReports(items,'Spanish press')).toEqual([{lead:items[1],related:[]}])
+})
+
+it('summarizes reviewed shared claims only and keeps the disclosure key stable across editions',()=>{
+  const base={id:'a',conflictId:'cuba',title:'Kuba bricht diplomatische Beziehungen zu USA ab',claimIds:['cuba-relations'],published:now,language:'de',perspective:'German press',source:'Desk A',url:'https://a.example',origin:'statement:Cuban foreign ministry',rhetoric:20,fetched:now}
+  const reviewed=cuba as WarEvent[]
+  expect(commonHeadline(base,reviewed)).toBe('Cuba announces diplomatic break with US')
+  expect(commonHeadline(base,[])).toBe(base.title)
+  expect(commonHeadline({...base,role:'context'},reviewed)).toBe(base.title)
+  expect(commonHeadline({...base,claimIds:['cuba-onset']},reviewed)).toBe(base.title)
+  expect(commonHeadline({...base,claimIds:['cuba-impact','cuba-relations']},reviewed)).toBe(base.title)
+  expect(commonHeadline({...base,conflictId:'ukraine'},reviewed)).toBe(base.title)
+  const fresh={...base,id:'b',published:now+5*60000,language:'es',title:'Cuba rompe relaciones con EEUU'}
+  expect(reportKey(fresh)).toEqual(reportKey(base))
+  const later={...base,id:'c',published:now+86400000}
+  expect(reportKey(later)).not.toEqual(reportKey(base))
+  expect(groupedReports([later,fresh,base],'All perspectives')).toHaveLength(2)
 })
