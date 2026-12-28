@@ -3,6 +3,10 @@ import {test,expect,type Page} from '@playwright/test'
 const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true}).first()
 const map=(page:Page)=>page.locator('.map')
 const axis=async(page:Page,key:string)=>Number(await map(page).getAttribute('data-'+key))
+// A fixed feed must not receive unrelated production edits mid-assertion.
+const fixedStream=(page:Page)=>page.routeWebSocket('**/api/stream',socket=>{
+  socket.onMessage(msg=>{if(msg==='ping')socket.send('pong')})
+})
 async function open(page:Page,path:string){
   await page.goto(path,{waitUntil:'domcontentloaded'})
   await expect(map(page)).toHaveAttribute('data-idle','yes',{timeout:22000})
@@ -158,6 +162,7 @@ test('credit and alert choices are accessible before email confirmation',async({
 })
 
 test('mobile RSS groups, source language, attribution and outlook evidence',async({page})=>{
+  await fixedStream(page)
   const events=JSON.parse((await import('node:fs')).readFileSync('public/history/cuba.json','utf8'))
   const time=Date.now()-60000
   const story={conflictId:'cuba',published:time,fetched:time,rhetoric:20,origin:'statement:Cuban foreign ministry',role:'press',claimIds:['cuba-relations']}
@@ -187,7 +192,15 @@ test('mobile RSS groups, source language, attribution and outlook evidence',asyn
   await expect(grouped.locator('a')).toHaveCount(2)
   await expect(grouped.locator('.group-lead')).toContainText(articles[0].title)
   await expect(grouped.locator('.related-report a')).toHaveAttribute('href',articles[1].url)
-  expect(await grouped.evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThan(2)
+  expect(await grouped.evaluate(async n=>{
+    // A rotating chevron can exceed the row for just one frame.
+    let width=n.scrollWidth-n.clientWidth
+    while(n.getAnimations({subtree:true}).some(a=>a.playState==='running')){
+      await new Promise(requestAnimationFrame)
+      width=Math.max(width,n.scrollWidth-n.clientWidth)
+    }
+    return width
+  })).toBe(0)
   await page.getByLabel('Report perspective').selectOption({label:'Spanish reports'})
   await expect(grouped).toHaveCount(0)
   await expect(page.locator('.article')).toHaveCount(1)
@@ -203,6 +216,7 @@ test('mobile RSS groups, source language, attribution and outlook evidence',asyn
 
 
 test('one headline for local and national editions retains both publishers and URLs',async({page})=>{
+  await fixedStream(page)
   const time=Date.now()-60000
   const story={conflictId:'cuba',published:time,fetched:time,rhetoric:20,origin:'publisher:daily',group:'daily',role:'press',claimIds:['cuba-onset'],language:'en'}
   const articles=[
@@ -233,6 +247,7 @@ test('one headline for local and national editions retains both publishers and U
 
 
 test('slow phone opens a comparison on the first tap and receives the live sources in place',async({page})=>{
+  await fixedStream(page)
   const events=JSON.parse((await import('node:fs')).readFileSync('public/history/cuba.json','utf8'))
   function gate(){
     let resolve!:()=>void

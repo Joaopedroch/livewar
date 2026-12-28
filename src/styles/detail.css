@@ -165,6 +165,8 @@ details>summary::-webkit-details-marker{display:none}
 .focus-actions summary,.prediction summary,.article summary{display:flex;align-items:center;gap:7px}
 details>summary>svg{transition:transform .15s ease;flex-shrink:0;color:#9eb0c8}
 details[open]>summary>svg{transform:rotate(180deg)}
+/* Leave room for the corners of the rotating disclosure icon. */
+.article summary>svg,.prediction summary>svg{margin-inline-end:4px}
 .focus-actions summary{padding:0 16px;height:43px;font-weight:520;color:#c4d4e9;font-size:12.5px;width:max-content}
 .focus-actions summary:hover,.article summary:hover,.prediction summary:hover{color:white}
 .focus-actions .link{position:absolute;top:0;right:0;margin:0;height:43px;padding:0 16px;gap:6px}
