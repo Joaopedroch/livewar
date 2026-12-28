@@ -1,4 +1,5 @@
 import {create} from 'zustand'
+import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
 import {lookup,route,formPaths} from '../../shared/routes'
 import {archive,monitored} from '../../shared/catalog'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
@@ -17,12 +18,13 @@ export type Section='sources'|'coverage'|'guide'|'alerts'|'unsubscribe'|null
 export const defaults:Toggles={borders:true,streets:true,labels:true,lights:true,control:true,markers:true,paths:true,units:true,rings:true}
 export const initialReadings=Object.fromEntries(monitored.map(c=>[c.id,baseline(c)]))
 export type Stream='connecting'|'connected'|'offline'|'cached'
-type Action='zoomIn'|'zoomOut'|'campaign'|'locate'|'home'|'north'|'focus'|'reset'
+type Action='zoomIn'|'zoomOut'|'campaign'|'locate'|'home'|'north'|'focus'|'clip'|'reset'
 interface Store{
   selected:Conflict|null; page:Page; panel:Panel; collapsed:boolean; expanded:boolean; hovered:string|null; query:string
   section:Section; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   atlas:ReplayAtlas|null; comparison:Comparison|null; compareMaps:(id:string|null,time?:number,write?:boolean)=>void
   view:string; switchView:(id:string,at?:number)=>void
+  clip:EventClip|null; replayEvent:(e:WarEvent)=>void; setClip:(elapsed:number,running:boolean)=>void; endClip:(timeline?:boolean)=>void
   replay:boolean; playing:boolean; time:number; speed:number; realTime:boolean; pan:boolean
   events:WarEvent[]; snapshots:Snapshot[]; phase:'idle'|'loading'|'ready'|'error'; live:Record<string,LiveState>; readings:Record<string,Reading>; stream:Stream; checked:number; service?:import('./live').Stamp
   set:(v:Partial<Store>)=>void; setToggle:(k:keyof Toggles)=>void; select:(c:Conflict|null,at?:number,write?:boolean)=>void
@@ -30,7 +32,7 @@ interface Store{
 }
 export const useStore=create<Store>((set,get)=>({
   selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
-  atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
+  clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   set:v=>set(v),
   setToggle:k=>set(s=>({toggles:{...s.toggles,[k]:!s.toggles[k]}})),
@@ -43,7 +45,7 @@ export const useStore=create<Store>((set,get)=>({
     const view=comparison?.theater??s.view
     const time=comparison?(at===comparison.times[0]?at:comparison.times[1]):s.time
     const keep=!!comparison&&comparison===s.comparison&&!s.focus
-    set({view,time,comparison,focus:null,section:null,playing:false,expanded:false,
+    set({view,time,comparison,clip:null,focus:null,section:null,playing:false,expanded:false,
       ...(comparison&&(isSmall()||shortScreen())?{collapsed:true}:{}),
       ...(keep?{}:{mapAction:{kind:comparison?'campaign':'home',token:(s.mapAction?.token??0)+1}})})
     if(write)history.replaceState(null,'',replayPath(c,time,view,comparison))
@@ -55,7 +57,7 @@ export const useStore=create<Store>((set,get)=>({
     const pair=at===undefined?null:pairForMap(s.atlas,id,at)
     if(pair){s.compareMaps(pair.id,at);return}
     history.replaceState(null,'',replayPath(s.selected,at??s.time,id,null))
-    set({comparison:null,view:id,focus:null,section:null,expanded:false,
+    set({comparison:null,view:id,clip:null,focus:null,section:null,expanded:false,
       ...(at===undefined?{}:{time:clamp(at,start,end),playing:false}),
       mapAction:{kind:at===undefined?'home':'campaign',token:(s.mapAction?.token??0)+1}})
   },
@@ -66,18 +68,37 @@ export const useStore=create<Store>((set,get)=>({
     const time=replay?clamp(at??start,start,finish):now
     const view=write?'all':c?.views?.find(v=>v.id===new URLSearchParams(location.search).get('view'))?.id??'all'
     set({selected:c,page,view,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
-      query:'',focus:null,playing:false,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
+      query:'',focus:null,clip:null,playing:false,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
     if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?'/archive':'/')
   },
   seek:(t,play=false)=>{
-    const {selected:c,view,comparison}=get()
+    const {selected:c,view,comparison,clip}=get()
     if(!c)return
     const time=clamp(t,Date.parse(c.start),c.end?Date.parse(c.end):Date.now())
     if(comparison)history.replaceState(null,'',replayPath(c,time,view,null))
-    set({comparison:null,replay:true,time,playing:play,focus:null})
+    set({comparison:null,replay:true,time,playing:play,focus:null,clip:null,...(clip?{collapsed:clip.previous.collapsed}:{})})
   },
-  goLive:()=>set({replay:false,time:Date.now(),playing:false,focus:null}),
-  showEvent:e=>{set({focus:e,playing:false,expanded:false});if(e.coordinates)get().action('focus')}
+  goLive:()=>set({replay:false,time:Date.now(),playing:false,focus:null,clip:null}),
+  replayEvent:e=>{
+    const s=get()
+    if(s.selected?.id!==e.conflictId)return
+    if(!droneEvent(e)){s.seek(e.timestamp);return}
+    const previous=s.clip?.previous??{time:s.time,replay:s.replay,collapsed:s.collapsed}
+    set({clip:{event:e,elapsed:0,running:true,previous},focus:null,playing:false,replay:true,time:e.timestamp,
+      collapsed:isSmall()||shortScreen()||s.collapsed,expanded:false,mapAction:{kind:'clip',token:(s.mapAction?.token??0)+1}})
+  },
+  setClip:(elapsed,running)=>{
+    const clip=get().clip
+    if(clip)set({clip:{...clip,elapsed:clamp(elapsed,0,clipDuration),running:running&&elapsed<clipDuration}})
+  },
+  endClip:(timeline=false)=>{
+    const s=get(),clip=s.clip
+    if(!clip)return
+    if(s.selected&&location.search.includes('event='))history.replaceState(null,'',route(s.selected))
+    if(timeline){s.seek(clip.event.timestamp);return}
+    set({...clip.previous,clip:null,focus:null,playing:false,time:clip.previous.replay?clip.previous.time:Date.now()})
+  },
+  showEvent:e=>{get().endClip();set({focus:e,playing:false,expanded:false});if(e.coordinates)get().action('focus')}
 }))
 export const store=useStore.getState
 export function openRoute(){

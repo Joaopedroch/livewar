@@ -43,6 +43,7 @@ export function Globe(){
   const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed||!!s.comparison&&s.expanded&&isSmall()),action=useStore(s=>s.mapAction)
   const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
   const comparing=useStore(s=>!!s.comparison)
+  const inClip=useStore(s=>!!s.clip)
   const focusHeight=useStore(s=>s.focus?s.focusHeight:0)
   const focusPadding=action?.kind==='focus'?focusHeight:0
   const previous=useRef<string|undefined>(undefined)
@@ -98,7 +99,7 @@ export function Globe(){
       const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
       map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
     }
-  },[map,selected,collapsed,replay,focusHeight,comparing])
+  },[map,selected,collapsed,replay,focusHeight,comparing,inClip])
   useEffect(()=>{
     if(!map)return
     const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'
@@ -109,6 +110,16 @@ export function Globe(){
   useEffect(()=>{
     if(!map||!action)return
     const s=store()
+    if((action.kind==='clip'||action.kind==='home')&&s.clip){
+      const event=s.clip.event
+      const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
+      const pad=padding(w,h)
+      const km=Math.max(2,event.precisionKm??(event.path?35:25))
+      const pixels=Math.max(54,Math.min(w-pad.left-pad.right,h-pad.top-pad.bottom)*.29)
+      const zoom=Math.log2(40075*Math.cos(event.coordinates[1]*Math.PI/180)*pixels/(512*km))
+      map.easeTo({center:event.coordinates,padding:pad,pitch:36,bearing:0,zoom:Math.max(6,Math.min(10,zoom)),duration:reduced()?0:540})
+      return
+    }
     if(action.kind==='home')home(map,s.selected,940)
     if(action.kind==='campaign'||action.kind==='locate')home(map,s.selected,940,action.kind)
     if(action.kind==='reset')home(map,null,900)

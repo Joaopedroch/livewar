@@ -12,6 +12,12 @@ export function padding(w:number,h:number,selected=store().selected){
   const small=isSmall()
   const left=small||store().collapsed?0:Math.round(clamp(w*.256,318,370))+36
   const focused=store().focus
+  if(store().clip){
+    const base=small||store().collapsed?0:left
+    const right=small?30:62
+    const bottom=Math.min(h*.35,small?176:138)
+    return {left:Math.min(w-right-1,base+Math.max(0,w-base-right)*.29),right,top:Math.min(h*.2,small?102:106),bottom}
+  }
   if(selected?.mode==='archive'&&!focused&&store().collapsed&&w>=580&&h<=590){
     const bottom=Math.min(118,Math.max(0,h-82))
     return {left:315,right:62,top:Math.max(0,Math.min(62,h-bottom-80)),bottom}

@@ -1,4 +1,5 @@
 import {useEffect} from 'react'
+import {droneEvent} from '../simulation/eventReplay'
 import {type LiveState,type Reading,type WarEvent,PERIOD} from '../../shared/types'
 import {generateTraining} from '../../data/simulated/strait'
 import {store,useStore,initialReadings} from './store'
@@ -150,12 +151,17 @@ function commit(id:string,events:WarEvent[],value:LiveState){
     events=recentWindow(events,existing.events)
     value=existing
   }
-  const focused=store().focus
+  const clip=store().clip
+  const focused=clip?.event??store().focus
   // A card can open from the history pack before the first live response.
   // Update that card in place and close only a withdrawn live report.
   const updated=focused?.conflictId===id?events.find(e=>e.id===focused.id):undefined
   const withdrawn=focused?.conflictId===id&&!updated&&existing?.events.some(e=>e.id===focused.id)
-  store().set({live:{...store().live,[id]:{...value,events}},...(updated||withdrawn?{focus:updated??null}:{})})
+  if(clip){
+    if(withdrawn||updated&&(!droneEvent(updated)||JSON.stringify(updated.coordinates)!==JSON.stringify(clip.event.coordinates)))store().endClip()
+    else if(updated&&droneEvent(updated))store().set({clip:{...clip,event:updated}})
+  }
+  store().set({live:{...store().live,[id]:{...value,events}},...(!clip&&(updated||withdrawn)?{focus:updated??null}:{})})
 }
 async function pull(id:string,signal:AbortSignal,all=false){
   const data=await request<LiveState>('/conflicts/'+id,signal)

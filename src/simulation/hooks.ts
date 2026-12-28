@@ -1,5 +1,6 @@
-import {useEffect,useMemo} from 'react'
-import {useStore} from '../app/store'
+import {useEffect,useMemo,useRef} from 'react'
+import {useStore,store} from '../app/store'
+import {droneEvent} from './eventReplay'
 import {advanceRealOrReplay,loadTheater,merged} from './engine'
 export function useTheater(){
   const c=useStore(s=>s.selected)
@@ -9,6 +10,20 @@ export function useTheater(){
     void loadTheater(c,cancel.signal)
     return ()=>cancel.abort()
   },[c])
+  const events=useStore(s=>s.events),updates=useStore(s=>s.selected?s.live[s.selected.id]?.events:undefined)
+  const ready=useStore(s=>s.loaded&&s.phase==='ready')
+  const opened=useRef<string|null>(null)
+  useEffect(()=>{
+    // Shared clips resolve against the same published records as a map click.
+    const id=new URLSearchParams(location.search).get('event')
+    if(!id){opened.current=null;return}
+    if(!ready||!c||opened.current===id||store().focus||store().clip)return
+    const e=updates?.find(e=>e.id===id)??events.find(e=>e.id===id)
+    if(!e||!droneEvent(e))return
+    opened.current=id
+    store().replayEvent(e)
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)store().setClip(0,false)
+  },[c,ready,events,updates])
   useEffect(()=>advanceRealOrReplay(),[])
 }
 export function useEvents(){

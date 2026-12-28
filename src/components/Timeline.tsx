@@ -1,3 +1,4 @@
+import {DroneReplay,toggleClip} from './DroneReplay'
 import {SearchSelect} from './SearchSelect'
 import {route} from "../../shared/routes"
 import {replayPath} from '../simulation/comparison'
@@ -44,6 +45,7 @@ function Chart({events,c}:{events:WarEvent[];c:Conflict}){
   </div>
 }
 export function Timeline({c}:{c:Conflict}){
+  const inClip=useStore(s=>!!s.clip)
   const replay=useStore(s=>s.replay),playing=useStore(s=>s.playing),time=useStore(s=>s.time),speed=useStore(s=>s.speed),realTime=useStore(s=>s.realTime),phase=useStore(s=>s.phase)
   const events=useEvents(),now=useNow(),[first,last]=rangeOf(c)
   const atEnd=time>=last-1
@@ -53,6 +55,7 @@ export function Timeline({c}:{c:Conflict}){
   useEffect(()=>{
     function key(e:KeyboardEvent){
       if(store().section||e.target instanceof HTMLInputElement||e.target instanceof HTMLButtonElement||e.target instanceof HTMLTextAreaElement||e.metaKey||e.ctrlKey)return
+      if(store().clip){if(e.code==='Space'){e.preventDefault();toggleClip()}return}
       if(e.code==='Space'){e.preventDefault();toggle(c)}
       if(e.key==='[')step(c,events,-1)
       if(e.key===']')step(c,events,1)
@@ -66,6 +69,7 @@ export function Timeline({c}:{c:Conflict}){
     history.replaceState(null,'',replayPath(c,time,view,comparison))
     try{await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),1500)}catch{setCopied(false)}
   }
+  if(inClip)return <DroneReplay/>
   if(!replay)return <div className="quick-replay glass">
     <button onClick={()=>store().seek(first)} disabled={phase!=='ready'}><History size={17}/>Replay conflict</button>
     <span/><button onClick={()=>store().seek(first,true)} aria-label="Play from day zero" disabled={phase!=='ready'}><Play size={15} fill="currentColor"/></button>

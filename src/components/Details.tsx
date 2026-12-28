@@ -90,7 +90,7 @@ function Chapter({c,time}:{c:Conflict;time:number}){
 }
 function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:number;replay:boolean}){
   const phase=useStore(s=>s.phase)
-  const selected=useStore(s=>s.focus?.id)
+  const selected=useStore(s=>s.focus?.id??s.clip?.event.id)
   const [limit,setLimit]=useState(24)
   const n=eventCursor(events,time),archive=c.mode==='archive'
   const daily=c.mode==='monitored'&&!replay

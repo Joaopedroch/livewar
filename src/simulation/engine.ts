@@ -96,7 +96,10 @@ export function advanceRealOrReplay(){
   let handle=0,previous=0
   function loop(now:number){
     const s=store()
-    if(s.selected&&s.playing&&s.replay&&s.phase==='ready'&&!document.hidden){
+    if(s.clip?.running&&!document.hidden&&!s.section){
+      const dt=now-(previous||now)
+      if(dt>=16){s.setClip(s.clip.elapsed+Math.min(100,dt),true);previous=now}
+    }else if(s.selected&&s.playing&&s.replay&&s.phase==='ready'&&!document.hidden){
       const [start,end]=rangeOf(s.selected)
       const rate=s.realTime?1:Math.max(1,(end-start)/180000)
       const next=Math.min(end,s.time+Math.min(250,now-(previous||now))*rate*s.speed)

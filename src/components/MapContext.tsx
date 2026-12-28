@@ -9,6 +9,7 @@ import {mapsAt} from '../../shared/territory'
 import {External} from './Shared'
 import {EventIcon,eventDate} from './Details'
 import {ArchiveContext} from './ArchiveContext'
+import {droneEvent} from '../simulation/eventReplay'
 
 const names={dataset:'UCDP GED',candidate:'UCDP candidate',reported:'Reported',disputed:'Disputed',corroborated:'Corroborated',reconstruction:'Reconstruction',simulated:'Simulation'}
 function Compare({e}:{e:WarEvent}){
@@ -129,7 +130,7 @@ function Focus({e}:{e:WarEvent}){
       <details><summary><ChevronDown size={14}/>{e.source_urls.length?'Sources':'Details'}{(e.assessment?.publishers??0)>1?' · '+e.assessment?.publishers+' outlets':''}</summary>
         <Evidence e={e}/>
       </details>
-      {!isTrack&&!replay&&<button className="link" aria-label="Replay from this event" title="Replay from this event" onClick={()=>store().seek(e.timestamp)}><History size={14}/>Replay</button>}
+      {(droneEvent(e)||!isTrack&&!replay)&&<button className="link" aria-label="Replay from this event" title={droneEvent(e)?'Replay drone approach':'Replay from this event'} onClick={()=>store().replayEvent(e)}><History size={14}/>Replay</button>}
     </div>
   </section>
 }

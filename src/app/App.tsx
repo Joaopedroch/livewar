@@ -13,6 +13,7 @@ export function App(){
   useTheater()
   useLive()
   const collapsed=useStore(s=>s.collapsed),chosen=useStore(s=>s.selected),replay=useStore(s=>s.replay)
+  const inClip=useStore(s=>!!s.clip)
   const page=useStore(s=>s.page),section=useStore(s=>s.section)
   useEffect(()=>{
     const update=()=>{
@@ -41,6 +42,7 @@ export function App(){
       if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||document.querySelector('.layers,.filter-menu,.pick-popup'))return
       const s=store()
       if(s.section)s.set({section:null})
+      else if(s.clip)s.endClip()
       else if(s.focus)s.set({focus:null})
       else if(s.expanded)resizePanel(false)
       else if(s.comparison)s.compareMaps(null)
@@ -50,7 +52,7 @@ export function App(){
     window.addEventListener('popstate',openRoute);window.addEventListener('keydown',escape,true)
     return ()=>{window.removeEventListener('popstate',openRoute);window.removeEventListener('keydown',escape,true)}
   },[])
-  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')}>
+  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')}>
     <Globe/><Controls/><Sidebar/>
     {chosen&&<><MapContext c={chosen}/><Timeline key={chosen.id} c={chosen}/></>}
     <InfoDialog/>

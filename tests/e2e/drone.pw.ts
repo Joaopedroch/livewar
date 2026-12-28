@@ -1,0 +1,45 @@
+import {expect,test,type Page} from '@playwright/test'
+
+const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true})
+const event={id:'fixture-drone',conflictId:'ukraine',event_type:'drone',unit_type:'drone',actor:'Attribution pending',
+  title:'Test drone report over the city',place:'Kyiv',coordinates:[30.5,50.5],precisionKm:25,precision:'minute',
+  timeBasis:'publication',source:'Fixture',source_urls:[],status:'reported',timestamp:Date.now()-40000}
+const motion=(page:Page)=>page.getByRole('slider',{name:'Drone replay position'})
+test.beforeEach(async({page})=>{
+  await page.routeWebSocket('**/api/stream',socket=>socket.onMessage(msg=>{if(msg==='ping')socket.send('pong')}))
+  await page.route('**/api/conflicts/ukraine',r=>r.fulfill({json:{seq:1,events:[event],articles:[]}}))
+  page.on('pageerror',err=>{throw err})
+})
+test('replays the chosen drone independently of the war clock with pause, restart and full timeline',async({page})=>{
+  await page.goto('/russia-ukraine-102',{waitUntil:'domcontentloaded'})
+  await page.locator('.event-row').filter({hasText:event.title}).first().click()
+  await button(page,'Replay from this event').click()
+  await expect(page.locator('.map')).toHaveAttribute('data-clip',event.id)
+  await expect(page.locator('.drone-replay')).toContainText('Illustrative approach')
+  await expect(page.locator('.drone-replay')).toContainText(event.title)
+  await expect.poll(async()=>Number(await motion(page).inputValue())).toBeGreaterThan(850)
+  await button(page,'Pause drone replay').click()
+  const t=await motion(page).inputValue()
+  await page.waitForTimeout(140)
+  await expect(motion(page)).toHaveValue(t)
+  await motion(page).press('End')
+  await button(page,'Replay drone again').click()
+  await expect.poll(async()=>Number(await motion(page).inputValue())).toBeLessThan(1500)
+  await button(page,'Full timeline').click()
+  const slider=page.getByRole('slider',{name:'Replay date'})
+  await expect(slider).toHaveValue(String(event.timestamp-Date.parse('2022-02-24T00:00:00Z')))
+  await expect(page.locator('.drone-replay')).toHaveCount(0)
+  await expect(page.locator('.map-warning,.gpu-error')).toHaveCount(0)
+})
+test('on a phone, shared drone replay respects reduced motion and exits to the original view',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('/russia-ukraine-102?event='+event.id,{waitUntil:'domcontentloaded'})
+  await button(page,'Resume drone replay').click()
+  await expect.poll(async()=>Number(await motion(page).inputValue())).toBeGreaterThan(60)
+  await button(page,'Exit drone replay').click()
+  await expect(page.locator('.drone-replay')).toHaveCount(0)
+  await expect(page).toHaveURL(/russia-ukraine-102$/)
+  await expect(button(page,'Replay conflict')).toBeVisible()
+  await expect(page.locator('.rail')).toBeVisible()
+})
