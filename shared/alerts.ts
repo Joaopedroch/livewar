@@ -13,6 +13,6 @@ export function validatePrefs(p:unknown):p is AlertPrefs{
     (prefs.global||prefs.cityAlerts||prefs.conflicts.length>0)
 }
 export const notificationTitles=['Conflict developments','Global summary','Major city threats']
-export const consentVersion='2026-12-28'
+export const consentVersion='2026-12-28.2'
 export const cityLabel=(id:string)=>cities.find(c=>c.id===id)?.label??''
 

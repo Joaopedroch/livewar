@@ -44,13 +44,11 @@ export async function permit(env:Env,scope:string,key:string,limit:number,ttl:nu
     WHERE attempts<? OR until_utc<=? RETURNING 1`,bucket,now+ttl,now,now,limit,now).first()
 }
 export async function reserve(env:Env,confirmation:boolean,now:number){
-  const limit=Math.min(100000,Math.max(0,Math.floor(Number(env.DAILY_EMAIL_LIMIT))||0))
+  const limit=Math.min(200,Math.max(0,Math.floor(Number(env.DAILY_EMAIL_LIMIT))||0))
   if(!limit)return false
-  const confirmationCap=Math.max(1,Math.floor(limit*.4))
-  const cap=confirmation?limit:Math.max(1,Math.floor(limit*.9))
   return !!await stmt(env,`INSERT INTO mail_budget(day_utc,reserved,confirmations) VALUES (?,1,?)
     ON CONFLICT(day_utc) DO UPDATE SET reserved=reserved+1, confirmations=confirmations+excluded.confirmations
-    WHERE reserved<? AND (excluded.confirmations=0 OR confirmations<?)
-    RETURNING 1`,dayFloor(now),confirmation?1:0,cap,confirmationCap).first()
+    WHERE reserved<?
+    RETURNING 1`,dayFloor(now),confirmation?1:0,limit).first()
 }
 

@@ -27,7 +27,10 @@ export default defineConfig({
       for(const name of ['livewar','ukraine'])this.emitFile({type:'asset',fileName:'preview/'+name+'.png',source:readFileSync('docs/'+name+'.png')})
     }
   }],
-  server:{host:'127.0.0.1',port:5173,strictPort:true,proxy:{'/api':{target:'http://127.0.0.1:8787',ws:true}}},
+  server:{host:'127.0.0.1',port:5173,strictPort:true,
+    fs:{deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/.dev.vars*','**/.wrangler/**','**/work/**','**/production.local.json','**/*.sqlite*']},
+    watch:{ignored:['**/.wrangler/**','**/work/**','**/production.local.json']},
+    proxy:{'/api':{target:'http://127.0.0.1:8787',ws:true}}},
   build:{target:'es2022',assetsInlineLimit:1000,chunkSizeWarningLimit:1300},
   optimizeDeps:{include:['maplibre-gl','@deck.gl/core','@deck.gl/maplibre','@deck.gl/layers','@deck.gl/mesh-layers','@deck.gl/geo-layers']}
 })

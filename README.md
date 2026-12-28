@@ -21,7 +21,7 @@ Follow the ongoing Russia–Ukraine war. The replay starts with the full-scale i
 - **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1× the overview takes three minutes. Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
 - **Archive** includes the single-day US operation in Venezuela, the Gulf War and the Falklands / Malvinas War. Territory is shown only for campaigns with a dated series.
 - **Orion Strait** is a fictional simulation with ten original 3D assets, animated paths, changing boundaries and a five-minute bulletin cycle.
-- **Alert me** supports selected conflicts, a daily summary when material changes occur, and major-city reports. A single-use email code verifies mailbox ownership before preferences take effect. Delivery requires a configured Cloudflare sender.
+- **[Alert me](https://livewar.org/alerts)** supports selected conflicts, a daily summary when material changes occur, and major-city reports. A single-use email code verifies mailbox ownership before preferences take effect. No alerts go to an unconfirmed address. See [delivery and privacy](docs/ALERTS.md).
 
 Read [data sources and attribution](docs/DATA.md) for coverage, licenses and precision. Positions are approximate. Reporting can be incomplete, disputed or delayed. Scenario weights describe speculation. For safety decisions, follow local authorities and official emergency channels.
 

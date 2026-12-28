@@ -99,7 +99,7 @@ export function AlertForm({remove}:{remove:boolean}){
       </Choice>
     </div>
     <p className="privacy">Alerts can arrive late or miss events. Follow official emergency warnings. Simulations and speculation are excluded.</p>
-    <label className="consent"><input type="checkbox" checked={agreed} required onChange={e=>agree(e.target.checked)}/><span>I agree to receive these emails from LiveWar. I can unsubscribe at any time.</span></label>
+    <label className="consent"><input type="checkbox" checked={agreed} required onChange={e=>agree(e.target.checked)}/><span>I agree to receive these emails. I can unsubscribe anytime. LiveWar keeps unconfirmed addresses encrypted for up to 7 days to troubleshoot delivery.</span></label>
     {delivery==='local'&&<p className="local-hint">Local preview · Mail is saved on this Mac. Nothing is sent to your inbox.</p>}
     {delivery==='disabled'&&<p className="form-error">Email delivery is currently unavailable.</p>}
     {problem}

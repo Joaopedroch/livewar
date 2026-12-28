@@ -9,7 +9,7 @@ import {storeCandidates} from './ingestion/record'
 import {initCatalog,storeBundle,writeSimulation} from './storage'
 import {rollup} from './intelligence/rollup'
 import {publish} from './realtime/hub'
-import {planAlerts,deliver,cleanExpired} from './alerts/dispatch'
+import {planAlerts,deliver,cleanExpired,purgeSignups} from './alerts/dispatch'
 export const enabled=(s:Source,env:Env)=>env.LIVE_FEEDS==='true'&&(s.kind!=='acled'||!!env.ACLED_EMAIL&&!!env.ACLED_PASSWORD)
 const minute=60000
 export async function schedule(env:Env,at:number){
@@ -31,6 +31,7 @@ export async function schedule(env:Env,at:number){
   // If a task fails repeatedly, publish a partial roll-up before the next cycle.
   await env.POLL.send({kind:'rollup',tick},{delaySeconds:due.length?(full?115:44):0})
   await stmt(env,'UPDATE ingest_runs SET enqueued=? WHERE tick=?',Date.now(),tick).run()
+  await purgeSignups(env,at)
   if(tick%3600000===0)await cleanExpired(env,at)
 }
 export type FeedStatus={id:string;last_check:number;last_success?:number;etag?:string;modified?:string;counts:string;latest_key?:string;status:string;note?:string}

@@ -26,8 +26,8 @@ export async function fixture(){
   }}
   const objects=new Map<string,string|ArrayBuffer>()
   const jobs:Job[]=[],mails:TestMessage[]=[],signals:unknown[]=[]
-  const env={DB,PUBLIC_ORIGIN:'http://127.0.0.1:5173',LOCAL_DEV:'true',EMAIL_DELIVERY:'local',EMAIL_FROM:'alerts@livewar.org',DAILY_EMAIL_LIMIT:'150',ALERT_SECRET:randomBytes(32).toString('hex'),OPENAI_MODEL:'test-model',
-    LIVE_FEEDS:'false',EMAIL:{send:async(m:TestMessage)=>{mails.push(m)}},
+  const env={DB,PUBLIC_ORIGIN:'http://127.0.0.1:5173',LOCAL_DEV:'true',EMAIL_DELIVERY:'local',EMAIL_FROM:'alerts@livewar.org',DAILY_EMAIL_LIMIT:'200',ALERT_SECRET:randomBytes(32).toString('hex'),OPENAI_MODEL:'test-model',
+    LIVE_FEEDS:'false',EMAIL:{send:async(m:TestMessage)=>{mails.push(m);return {messageId:"fixture-mail-"+mails.length}}},
     POLL:{send:async(body:Job)=>jobs.push(body),sendBatch:async(rows:{body:Job}[])=>jobs.push(...rows.map(j=>j.body))},
     STREAM:{idFromName:(n:string)=>n,get:()=>({fetch:async(_:string,init:RequestInit)=>{signals.push(JSON.parse(String(init.body)));return new Response(null,{status:204})}})},
     ASSETS:{fetch:async(url:string)=>new Response(readFileSync('public'+new URL(url).pathname),{headers:{'Content-Type':'application/json'}})},

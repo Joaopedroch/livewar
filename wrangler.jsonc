@@ -16,7 +16,7 @@
     "PUBLIC_ORIGIN": "https://livewar.org",
     "EMAIL_DELIVERY": "disabled",
     "EMAIL_FROM": "alerts@livewar.org",
-    "DAILY_EMAIL_LIMIT": "150",
+    "DAILY_EMAIL_LIMIT": "200",
     "AI_DAILY_REQUEST_LIMIT": "100",
     "OPENAI_MODEL": "gpt-5.4-nano"
   },
@@ -46,5 +46,5 @@
       "dead_letter_queue": "livewar-dead"
     }]
   },
-  "send_email": [{ "name": "EMAIL" }]
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["alerts@livewar.org"] }]
 }

@@ -8,7 +8,7 @@ export const alerts=new Hono<Context>()
 export function deliveryMode(env:Env):DeliveryMode{
   if(!env.EMAIL||!env.ALERT_SECRET||env.ALERT_SECRET.length<32)return 'disabled'
   if(isLocal(env)&&env.EMAIL_DELIVERY==='local')return 'local'
-  return env.EMAIL_DELIVERY==='cloudflare'&&env.PUBLIC_ORIGIN==='https://livewar.org'&&env.EMAIL_FROM.endsWith('@livewar.org')?'cloudflare':'disabled'
+  return env.EMAIL_DELIVERY==='cloudflare'&&env.PUBLIC_ORIGIN==='https://livewar.org'&&env.EMAIL_FROM==='alerts@livewar.org'?'cloudflare':'disabled'
 }
 const failure=(error:string,status=400)=>json({error},status)
 const slow=()=>failure('Too many requests. Wait before requesting another code.',429)
@@ -35,19 +35,38 @@ async function requestCode(request:Request,env:Env,data:Record<string,unknown>,n
   if(!await reserve(env,true,now))return unavailable()
   const id=opaque(),code=otp()
   const encoded=await seal(env,email,identity)
-  await stmt(env,`INSERT INTO email_challenges(id,identity_key,mailbox,proof,prefs,consent,requested,expires)
+  // A resend replaces the previous code. Drop its contact data in the same transaction.
+  await env.DB.batch([
+    stmt(env,`UPDATE signup_attempts SET state=CASE WHEN state IN ('requesting','pending') THEN 'replaced' ELSE state END,
+      identity_key=NULL,mailbox=NULL,provider_id=NULL WHERE identity_key=?`,identity),
+    stmt(env,`INSERT INTO email_challenges(id,identity_key,mailbox,proof,prefs,consent,requested,expires)
     VALUES(?,?,?,?,?,?,?,?)
     ON CONFLICT(identity_key) DO UPDATE SET id=excluded.id,mailbox=excluded.mailbox,proof=excluded.proof,
       prefs=excluded.prefs,consent=excluded.consent,requested=excluded.requested,expires=excluded.expires,
-      tries=0,completion=NULL,sent=0`,id,identity,encoded,await proof(env,'challenge',id+':'+code),prefs,consentVersion,now,now+600000).run()
+      tries=0,completion=NULL,sent=0`,id,identity,encoded,await proof(env,'challenge',id+':'+code),prefs,consentVersion,now,now+600000),
+    stmt(env,`INSERT INTO signup_attempts(id,identity_key,mailbox,requested,expires,purge_at,state)
+      VALUES(?,?,?,?,?,?,'requesting')`,id,identity,encoded,now,now+600000,now+7*DAY)
+  ])
+  let result:EmailSendResult
   try{
-    await sendVerification(env,email,code,data.prefs)
-    await stmt(env,'UPDATE email_challenges SET sent=1 WHERE id=?',id).run()
-    return json({id,delivery})
-  }catch{
-    await stmt(env,'DELETE FROM email_challenges WHERE id=?',id).run()
+    result=await sendVerification(env,email,code,data.prefs)
+  }catch(error){
+    // Never log provider text. It may contain an email address or message content.
+    const raw=String((error as {code?:unknown})?.code??'')
+    const reason=/^E_[A-Z_]{1,60}$/.test(raw)?raw:'SEND_ERROR'
+    await env.DB.batch([
+      stmt(env,"UPDATE signup_attempts SET state='failed',error_code=? WHERE id=? AND state='requesting'",reason,id),
+      stmt(env,'DELETE FROM email_challenges WHERE id=?',id)
+    ])
     return unavailable()
   }
+  const ref=result?.messageId
+  await env.DB.batch([
+    stmt(env,'UPDATE email_challenges SET sent=1 WHERE id=?',id),
+    stmt(env,`UPDATE signup_attempts SET state='pending',accepted_at=?,provider_id=?
+      WHERE id=? AND state='requesting'`,Date.now(),ref&&/^[a-zA-Z0-9._:-]{1,140}$/.test(ref)?ref:null,id)
+  ])
+  return json({id,delivery})
 }
 async function confirm(request:Request,env:Env,data:Record<string,unknown>,now:number){
   if(deliveryMode(env)==='disabled')return unavailable()
@@ -72,6 +91,7 @@ async function unsubscribe(env:Env,token:unknown){
   if(typeof token!=='string'||!/^[\da-f]{64}$/.test(token))return failure('Invalid unsubscribe link.')
   const removal=await fingerprint(token)
   await env.DB.batch([
+    stmt(env,'DELETE FROM signup_attempts WHERE identity_key IN (SELECT identity_key FROM subscriptions WHERE removal=?)',removal),
     stmt(env,'DELETE FROM email_challenges WHERE identity_key IN (SELECT identity_key FROM subscriptions WHERE removal=?)',removal),
     stmt(env,'DELETE FROM subscriptions WHERE removal=?',removal)
   ])

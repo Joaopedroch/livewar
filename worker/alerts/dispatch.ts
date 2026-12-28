@@ -108,9 +108,14 @@ export async function deliver(env:Env,id:string){
     else await finish('review')
   }
 }
+export async function purgeSignups(env:Env,now:number){
+  await env.DB.batch([
+    stmt(env,'DELETE FROM email_challenges WHERE expires<=?',now),
+    stmt(env,'DELETE FROM signup_attempts WHERE purge_at<=?',now)
+  ])
+}
 export async function cleanExpired(env:Env,now:number){
   await batch(env,[
-    stmt(env,'DELETE FROM email_challenges WHERE expires<=?',now),
     stmt(env,'DELETE FROM rate_limits WHERE until_utc<=?',now),
     stmt(env,'DELETE FROM deliveries WHERE created<?',now-14*DAY),
     stmt(env,'DELETE FROM mail_budget WHERE day_utc<?',now-32*DAY),

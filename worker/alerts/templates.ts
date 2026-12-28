@@ -15,7 +15,7 @@ export async function sendVerification(env:Env,email:string,code:string,prefs:Al
     prefs.cityAlerts?'Major city threats — '+(prefs.cities.length?prefs.cities.map(cityLabel).join(', '):'all covered cities'):''
   ].filter(Boolean)
   const note='The code expires in 10 minutes. Enter it only in the LiveWar window where you requested it. If this wasn’t you, ignore this email. Your preferences will stay unchanged.'
-  await env.EMAIL!.send({from:{email:env.EMAIL_FROM,name:'LiveWar'},to:email,subject:'Your LiveWar verification code',
+  return env.EMAIL!.send({from:{email:env.EMAIL_FROM,name:'LiveWar'},to:email,subject:'Your LiveWar verification code',
     text:'Verify your LiveWar alerts\n\n'+code+'\n\n'+note+'\n\n'+settings.join('\n')+'\n\nCreated by Tokens4Humanity',
     html:wrap('<h2>Verify your email</h2><p>Use this code to confirm your alert preferences.</p><div style="background:#edf3fb;padding:17px;border-radius:10px;font-size:30px;font-weight:bold;text-align:center;letter-spacing:7px">'+code+'</div><p>'+escape(note)+'</p><ul>'+settings.map(v=>'<li>'+escape(v)+'</li>').join('')+'</ul>')
   })
