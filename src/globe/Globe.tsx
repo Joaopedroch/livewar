@@ -1,0 +1,110 @@
+import {useState,useRef,useEffect,useLayoutEffect,type CSSProperties} from 'react'
+import {Map as MapGL,setWorkerUrl} from 'maplibre-gl'
+import worker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import {monitored} from '../../shared/catalog'
+import {level} from '../../worker/intelligence/escalation'
+import {store,useStore,isSmall} from '../app/store'
+import {Duration,Flags,Score} from '../components/Shared'
+import {earthStyle,localDetail,styleOptions} from './style'
+import {earthZoom,home,installOrbit,padding,HOME,reduced} from './camera'
+import {positionPins} from './markers'
+import {stars} from './stars'
+import {lazy,Suspense} from 'react'
+const TheaterLayers=lazy(()=>import('./layers/TheaterLayers'))
+setWorkerUrl(worker)
+function Pins({map}:{map:MapGL}){
+  const root=useRef<HTMLDivElement>(null)
+  const hover=useStore(s=>s.hovered),readings=useStore(s=>s.readings),selected=useStore(s=>s.selected)
+  const show=useStore(s=>s.toggles.markers)
+  const c=monitored.find(k=>k.id===hover)
+  useLayoutEffect(()=>{
+    const draw=()=>{if(root.current)positionPins(map,monitored,root.current,hover,!show||!!selected)}
+    draw()
+    map.on('move',draw);map.on('resize',draw)
+    return ()=>{map.off('move',draw);map.off('resize',draw)}
+  },[map,hover,show,selected])
+  return <div ref={root} className="pin-wrap">
+    {monitored.map((c,i)=><div className={'pin '+(hover===c.id?'hot':'')} data-pin={c.id} key={c.id} style={{'--tone':level(readings[c.id].score).color,'--delay':-i*1.336+'s'} as CSSProperties}>
+      <span className="leader"/>
+      <button className="pin-button" aria-label={'Open '+c.name} onMouseEnter={()=>store().set({hovered:c.id})} onMouseLeave={()=>store().set({hovered:null})}
+      onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}
+      onClick={()=>store().select(c)}><i/></button>
+      <span className="pin-label">{c.label}</span>
+    </div>)}
+    {c&&!selected&&!isSmall()&&<div className="map-tip glass" role="tooltip"><div className="tip-heading"><Flags c={c}/><strong>{c.name}</strong></div><p>{c.parties.join(' · ')}</p><div className="row-between"><Duration c={c} compact/><Score value={readings[c.id].score} words/></div></div>}
+  </div>
+}
+export function Globe(){
+  const target=useRef<HTMLDivElement>(null),background=useRef<HTMLCanvasElement>(null)
+  const [map,setMap]=useState<MapGL|null>(null),[error,setError]=useState('')
+  const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed),action=useStore(s=>s.mapAction)
+  const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
+  const previous=useRef<string|undefined>(undefined)
+  useEffect(()=>{
+    const el=target.current!,w=el.clientWidth,h=el.clientHeight
+    stars(background.current!)
+    let instance:MapGL
+    try{
+      instance=new MapGL({container:el,style:earthStyle(),center:HOME,zoom:earthZoom(w,h),minZoom:-3,maxZoom:12.5,maxPitch:68,attributionControl:false,keyboard:false,dragRotate:false,renderWorldCopies:false,zoomSnap:0,canvasContextAttributes:{antialias:true,alpha:true},pixelRatio:Math.min(devicePixelRatio,2)})
+    }catch{setError('The 3D globe needs WebGL 2. Enable hardware acceleration and reload.');return}
+    instance.setPadding(padding(w,h))
+    instance.getCanvas().setAttribute('aria-label','Earth. Hold and drag to orbit. Use arrow keys or plus and minus to navigate.')
+    const release=installOrbit(instance)
+    const update=()=>{
+      const c=instance.getCenter()
+      el.dataset.lon=c.lng.toFixed(5);el.dataset.lat=c.lat.toFixed(5);el.dataset.bearing=instance.getBearing().toFixed(3);el.dataset.pitch=instance.getPitch().toFixed(3);el.dataset.zoom=instance.getZoom().toFixed(3)
+      if(instance.getZoom()>=3.65&&instance.isStyleLoaded()&&!instance.getSource('places')){
+        localDetail(instance);styleOptions(instance,store().toggles,store().selected?.mode==='simulation')
+      }
+    }
+    instance.on('error',e=>{console.warn('Map layer:',e.error.message)})
+    instance.on('move',update)
+    instance.on('moveend',update)
+    instance.on('load',()=>{
+      setMap(instance);store().set({loaded:true});update()
+    })
+    instance.on('idle',()=>{update();el.dataset.idle='yes'})
+    const resize=()=>{
+      stars(background.current!)
+      instance.resize()
+      const now=store()
+      if(!now.selected&&instance.getZoom()<3.35)home(instance,null,0)
+      else instance.setPadding(padding(el.clientWidth,el.clientHeight))
+    }
+    window.addEventListener('resize',resize)
+    return ()=>{window.removeEventListener('resize',resize);release();instance.remove();store().set({loaded:false})}
+  },[])
+  useEffect(()=>{
+    if(!map)return
+    const id=selected?.id??'world'
+    if(previous.current!==id){
+      home(map,selected,previous.current===undefined?0:1450)
+      previous.current=id
+      if(selected&&!map.getSource('places'))localDetail(map)
+    }else{
+      const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
+      map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
+    }
+  },[map,selected,collapsed,replay])
+  useEffect(()=>{if(map)styleOptions(map,toggles,selected?.mode==='simulation',selected?.mode==='archive')},[map,toggles,selected])
+  useEffect(()=>{
+    if(!map||!action)return
+    const s=store()
+    if(action.kind==='home')home(map,s.selected,940)
+    if(action.kind==='reset')home(map,null,900)
+    if(action.kind==='zoomIn')map.zoomIn({duration:320})
+    if(action.kind==='zoomOut')map.zoomOut({duration:320})
+    if(action.kind==='north')map.easeTo({pitch:0,bearing:0,duration:450})
+    if(action.kind==='focus'&&s.focus?.coordinates)map.easeTo({center:s.focus.coordinates,zoom:Math.max(s.selected?.mode==='monitored'?6.4:8.2,map.getZoom()),duration:760})
+  },[map,action])
+  return <div className="world">
+    <canvas className="stars" ref={background}/>
+    <div className="map" ref={target}/>
+    <div className="limb"/>
+    {map&&<Pins map={map}/>}
+    {map&&selected&&<Suspense fallback={null}><TheaterLayers key={selected.id} map={map} c={selected}/></Suspense>}
+    {error&&<div role="alert" className="gpu-error glass">{error}</div>}
+    {!map&&!error&&<div className="start-loader"><span/></div>}
+  </div>
+}

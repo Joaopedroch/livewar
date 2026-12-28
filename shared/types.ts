@@ -1,0 +1,46 @@
+import type {FeatureCollection, LineString, MultiLineString, MultiPolygon, Polygon} from 'geojson'
+export type LonLat=[number,number]
+export type Mode='monitored'|'simulation'|'archive'
+export const units=['airforce','helicopter','drone','infantry','armor','artillery','naval','carrier','strike','base'] as const
+export type Unit=typeof units[number]
+export const eventTypes=['clash','airstrike','artillery','drone','naval_patrol','territorial_capture','troop_movement','diplomatic_shift','base','humanitarian','ceasefire','statement'] as const
+export type EventType=typeof eventTypes[number]
+export interface Conflict {
+  id:string; name:string; label:string; flags:string[]; region:string; center:LonLat; zoom:number
+  parties:string[]; ids:string[]; start:string; end?:string; basis:string; precision:'minute'|'day'|'approximate'
+  source:string; keywords:string[]; mode:Mode; last:string; firstRecord:string; count:number
+  asOf:string; emerging?:boolean; shortOperation?:boolean; trend:number[]; mentions:number[]; types:number[]; subtitle?:string
+}
+export interface WarEvent {
+  id:string; conflictId:string; timestamp:number; end?:number; published?:number; event_type:EventType
+  unit_type:Unit|null; actor:string; title:string; coordinates:LonLat|null; precisionKm:number|null
+  precision:'minute'|'day'|'range'; source_urls:string[]; source:string; confidence:number|null
+  status:'dataset'|'candidate'|'simulated'|'reconstruction'|'reported'|'corroborated'|'disputed'
+  timeBasis?:'publication'|'estimate'; summary?:string; path?:LonLat[]; side?:number; weight?:number; place?:string; articleIds?:string[]
+}
+export interface NewsArticle {
+  id:string; conflictId:string; title:string; url:string; source:string; perspective:string
+  language:string; published:number; fetched:number; rhetoric:number; simulated?:boolean; subjects?:string[]
+}
+export type Control=FeatureCollection<Polygon|MultiPolygon|LineString|MultiLineString,{side:number;label:string}>
+export interface Snapshot {id:string; conflictId:string; timestamp:number; label:string; data:Control; source:string; url:string; status:'reconstruction'|'simulated'|'reported'}
+export interface Prediction {
+  title:string; probability:number; reason:string; citations:string[]
+}
+export interface Outlook {
+  asOf:number; model:string; horizon:number; scenarios:Prediction[]; simulated:boolean
+}
+export interface Reading {
+  score:number; velocity:number|null; kinetic:number; rhetoric:number|null; asOf:number; coverage:number
+}
+export interface LiveState {
+  articles:NewsArticle[]; events:WarEvent[]; outlook?:Outlook; reading?:Reading; lastCheck?:number
+  sources?:SourceStatus[]; seq:number; updated?:number; configured?:boolean
+}
+export type SourceStatus={id:string;name:string;perspective:string;url:string;lastSuccess?:number;lastCheck?:number;status:string;note?:string;count?:number}
+export type HistoryPack={names:string[]; rows:[number,number,number,number,number,number,number,number,number,number,number][]}
+export const DAY=86400000
+export const PERIOD=300000
+export const descriptions:Record<Unit,string>={infantry:'Infantry',armor:'Armor',airforce:'Aircraft',drone:'Drone',naval:'Warship',base:'Base',strike:'Strike',artillery:'Artillery',carrier:'Carrier',helicopter:'Helicopter'}
+export const eventNames:Record<EventType,string>={clash:'Reported fighting',airstrike:'Airstrike',artillery:'Shelling',drone:'Drone activity',naval_patrol:'Naval activity',territorial_capture:'Change of control',troop_movement:'Troop movement',diplomatic_shift:'Diplomatic report',base:'Base',humanitarian:'Humanitarian update',ceasefire:'Ceasefire',statement:'Public statement'}
+export const unitFor:Record<EventType,Unit|null>={clash:null,airstrike:'strike',artillery:'artillery',drone:'drone',naval_patrol:'naval',territorial_capture:null,troop_movement:'infantry',diplomatic_shift:null,base:'base',humanitarian:null,ceasefire:null,statement:null}

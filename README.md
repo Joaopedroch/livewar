@@ -1,0 +1,46 @@
+# LiveWar
+
+[**Explore livewar.org**](https://livewar.org/) · [Cuba](https://livewar.org/#/cuba) · [Venezuela replay](https://livewar.org/#/venezuela) · [Simulation](https://livewar.org/#/strait)
+
+[![LiveWar showing the global conflict map, escalation readings, and the developing Cuba episode](docs/livewar.png)](https://livewar.org/)
+
+LiveWar is a public map for following conflict reporting and replaying historical events. Pick a marker to see a timeline, inspect where the reporting came from, or compare the accounts of different parties.
+
+**Topics** · open-source intelligence · conflict data · geospatial analysis · historical replay · RSS · WebGL · MapLibre · deck.gl · Cloudflare Workers
+
+## Explore
+
+- **Active conflicts** shows a globe with opening dates, elapsed time, and an escalation index. The index combines reporting volume, kinetic events and rhetoric. Missing data can depress a score.
+- **Reports** links to the original publishers. Source coverage shows feed health and which parties appear in the reporting. The Worker schedules priority RSS checks each minute and a wider refresh every five minutes. Publisher delays and network failures are visible limits on freshness.
+- **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1× the overview takes three minutes. Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
+- **Archive** includes the single-day US operation in Venezuela, the Gulf War and the Falklands / Malvinas War. Territory is shown only for campaigns with a dated series.
+- **Orion Strait** is a fictional simulation with ten original 3D assets, animated paths, changing boundaries and a five-minute bulletin cycle.
+- **Alert me** supports selected conflicts, a daily summary when material changes occur, and major-city reports. A single-use email code verifies mailbox ownership before preferences take effect. Delivery requires a configured Cloudflare sender.
+
+Read [data sources and attribution](docs/DATA.md) for coverage, licenses and precision. Positions are approximate. Reporting can be incomplete, disputed or delayed. Scenario weights describe speculation. For safety decisions, follow local authorities and official emergency channels.
+
+## Run locally
+
+Use Node.js 24 or later with npm. Local D1, R2, Queues, WebSockets and email capture are provided by Wrangler.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [127.0.0.1:5173](http://127.0.0.1:5173/). To run the bundled history and simulation without polling news publishers, use `npm run dev -- --seed`. Verification email is captured in Wrangler’s local development environment. The local alert secret is generated on first run. Keep both local mail and secrets out of Git.
+
+`npm run build` type-checks and bundles the app. `npm run cf:check` validates the Worker build without deploying it. The public configuration uses a placeholder D1 ID, and email delivery defaults to disabled. OpenAI and ACLED settings are optional. See [the configuration template](.dev.vars.example).
+
+## How it fits together
+
+| Path | Responsibility |
+| --- | --- |
+| `src/globe` | MapLibre globe, local Earth tiles, deck.gl regional layers and animated models |
+| `src/components`, `src/simulation` | React interface, replay engine, evidence, alert signup |
+| `worker/ingestion`, `worker/intelligence` | RSS, structured feeds, event extraction, source matching, scoring and scenarios |
+| `worker/api`, `worker/realtime`, `worker/alerts` | HTTP, Durable Object WebSockets and verified subscriptions |
+| `worker/migrations` | D1 schema for conflicts, events, territory snapshots, articles, predictions and delivery state |
+| `public`, `data`, `art`, `scripts` | Static packs, curated chronology, Blender sources and data preparation |
+
+Created by [Tokens4Humanity](https://github.com/Tokens4Humanity)

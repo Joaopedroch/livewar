@@ -1,0 +1,8 @@
+# npm run dev creates a fresh local secret automatically if .dev.vars is missing.
+# Never reuse the local secret for production. Generate a new 32-byte random value with openssl rand -hex 32.
+ALERT_SECRET=
+# Optional, leave blank for deterministic extraction and indicator forecasts.
+OPENAI_API_KEY=
+# Optional approved ACLED account
+ACLED_EMAIL=
+ACLED_PASSWORD=

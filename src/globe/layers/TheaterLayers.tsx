@@ -1,0 +1,217 @@
+import {useEffect,useRef,useState} from 'react'
+import type {Map as MapGL} from 'maplibre-gl'
+import {MapLibreOverlay} from '@deck.gl/maplibre'
+import {AmbientLight,DirectionalLight,LightingEffect,type Layer,type PickingInfo} from '@deck.gl/core'
+import {PathLayer,ScatterplotLayer,GeoJsonLayer} from '@deck.gl/layers'
+import {TripsLayer} from '@deck.gl/geo-layers'
+import {ScenegraphLayer} from '@deck.gl/mesh-layers'
+import {DAY,type Unit,type Conflict,type WarEvent,type Snapshot,type LonLat} from '../../../shared/types'
+import {dateOf,atUTC,clamp} from '../../../shared/time'
+import {simUnits} from '../../../data/simulated/strait'
+import {store,useStore,type Toggles,isSmall} from '../../app/store'
+import {mapEvents,samplePath,snapshotAt} from '../../simulation/engine'
+import {useEvents} from '../../simulation/hooks'
+import {reduced} from '../camera'
+import {attachRelief} from './relief'
+import {Mini} from '../../components/Shared'
+
+type P=[number,number,number]
+type Color=[number,number,number,number]
+type Glyph={e:WarEvent;pos:P;angle:number;progress:number;path:P[];timestamps:number[];size:number;air:boolean;chosen:boolean}
+const colors=[[74,161,255],[255,95,84],[255,202,99]] as const
+const color=(n:number|undefined,a=255):Color=>[...(colors[n??1]??colors[2]),a]
+const durationOf=(e:WarEvent)=>e.end?Math.max(1,e.end-e.timestamp):DAY
+function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
+  const path=e.path??[e.coordinates!]
+  const air=['airforce','drone','helicopter'].includes(e.unit_type??'')
+  const progress=clamp((t-e.timestamp)/durationOf(e))
+  const {position,yaw}=samplePath(path,progress)
+  const size=(chosen?1.27:1)*(isSmall()?.68:1)*(e.status==='simulated'?20.5:e.status==='reconstruction'?17:12.4)
+  const altitude=(r:number)=>meter*(air?size*(.6+1.15*Math.sin(r*Math.PI)):size*.26)
+  const loc:P=[...position,altitude(progress)]
+  const verts:P[]=[],timestamps:number[]=[]
+  if(path.length>1){
+    const steps=(path.length-1)*12
+    for(let i=0;i<=steps;i++){
+      const {position:p}=samplePath(path,i/steps)
+      verts.push([...p,air?altitude(i/steps):meter*.9])
+      timestamps.push((i/steps-progress)*100)
+    }
+  }
+  return {e,pos:loc,angle:path.length>1?yaw:chosen?28:-24,progress,path:verts,timestamps,size,air,chosen}
+}
+function selectDrawables(c:Conflict,events:WarEvent[],time:number,focus:WarEvent|null,map:MapGL,replay:boolean){
+  const list=mapEvents(c,events,time)
+  const actors=c.mode==='simulation'?simUnits(time,replay):[]
+  const all=focus?[focus,...actors,...list]:[...actors,...list]
+  const known=new Set<string>()
+  const used:{x:number;y:number}[]=[]
+  const pins:WarEvent[]=[],models:Glyph[]=[]
+  const meter=40075016.68*Math.cos(map.getCenter().lat*Math.PI/180)/(512*2**map.getZoom())
+  for(const item of all){
+    if(known.has(item.id)||!item.coordinates)continue
+    known.add(item.id)
+    const chosen=focus?.id===item.id
+    const g=glyph(item,time,meter,chosen)
+    const p=map.project(g.pos.slice(0,2) as LonLat)
+    const collides=used.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(isSmall()?29:42))
+    const local=p.x>0&&p.x<map.getContainer().clientWidth&&p.y>0&&p.y<map.getContainer().clientHeight
+    const show=item.unit_type&&(chosen||c.mode==='simulation'||(!collides&&local&&models.length<11))
+    if(show){models.push(g);used.push(p)}
+    else pins.push(item)
+  }
+  return {pins,models}
+}
+function controlLayer(frame:Snapshot){
+  return new GeoJsonLayer({id:'territory',data:frame.data,pickable:false,filled:true,stroked:true,
+    getFillColor:f=>color(f.properties?.side,f.properties?.side===0?45:72),
+    getLineColor:f=>f.properties?.side===-1?[255,224,175,238]:color(f.properties?.side,178),
+    getLineWidth:f=>f.properties?.side===-1?2.45:1.04,lineWidthUnits:'pixels',lineJointRounded:true,
+    parameters:{depthWriteEnabled:false,depthCompare:'always'}})
+}
+function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:MapGL,replay:boolean,options:Toggles,
+               frame:Snapshot|undefined,animated:boolean):Layer[]{
+  const {pins,models}=selectDrawables(c,items,time,focus,map,replay)
+  const layers:Layer[]=[]
+  const tick=animated?(performance.now()%2200)/2200:.4
+  if(frame&&options.control)layers.push(controlLayer(frame))
+  const spot=(p:WarEvent):Color=>p.status==='simulated'||p.status==='reconstruction'?color(p.side):p.status==='reported'?[255,196,84,219]:p.event_type==='clash'?[255,126,82,216]:[255,76,80,224]
+  const depth={depthWriteEnabled:false,depthCompare:'always' as const}
+  if(focus?.coordinates&&focus.precisionKm){
+    layers.push(new ScatterplotLayer<WarEvent>({id:'location-precision',data:[focus],getPosition:e=>e.coordinates!,radiusUnits:'meters',getRadius:e=>(e.precisionKm??10)*1000,lineWidthUnits:'pixels',getLineWidth:1.45,stroked:true,getLineColor:[255,230,178,180],getFillColor:[255,213,167,24],parameters:depth}))
+  }
+  if(options.rings&&pins.length){
+    layers.push(new ScatterplotLayer<WarEvent>({id:'area-glow',data:pins,getPosition:e=>e.coordinates!,radiusUnits:'meters',getRadius:e=>(e.precisionKm??10)*1000,radiusMinPixels:8,radiusMaxPixels:28,
+      getFillColor:e=>[...spot(e).slice(0,3),e.id===focus?.id?90:17] as Color,parameters:depth}))
+    layers.push(new ScatterplotLayer<WarEvent>({id:'events',data:pins,pickable:true,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:e=>e.id===focus?.id?8:3.3+Math.min(5,Math.log(e.weight??1)),stroked:true,lineWidthUnits:'pixels',getLineWidth:1.05,getLineColor:[255,230,221,202],getFillColor:spot,parameters:depth}))
+    const pulses=pins.slice(0,6)
+    layers.push(new ScatterplotLayer<WarEvent>({id:'event-ripples',data:pulses,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:7+22*tick,stroked:true,filled:false,lineWidthUnits:'pixels',getLineWidth:1.5,getLineColor:[255,132,79,Math.round(222*(1-tick))],parameters:depth}))
+  }
+  if(options.paths){
+    const paths=models.filter(g=>g.path.length)
+    const meters=40075016.68*Math.cos(map.getCenter().lat*Math.PI/180)/(512*2**map.getZoom())
+    const arrows=paths.filter(g=>!g.air&&g.progress<.9).map(g=>{
+      const idx=Math.min(g.path.length-1,Math.floor((g.path.length-1)*g.progress)+Math.max(3,Math.floor(g.path.length*.22)))
+      const [x,y,z]=g.path[idx],prev=g.path[idx-1]
+      const scale=meters*7.5/111320,co=Math.cos(y*Math.PI/180)
+      const theta=Math.atan2(y-prev[1],(x-prev[0])*co)
+      const wing=(angle:number):P=>[x-scale*Math.cos(angle)/co,y-scale*Math.sin(angle),z]
+      return {e:g.e,vertices:[wing(theta-.55),g.path[idx],wing(theta+.55)]}
+    })
+    if(arrows.length)layers.push(new PathLayer<(typeof arrows)[number]>({id:'arrow-heads',data:arrows,getPath:g=>g.vertices,widthUnits:'pixels',getWidth:2,getColor:g=>color(g.e.side,251),capRounded:true,jointRounded:true,parameters:depth}))
+    if(paths.length){
+      layers.push(new PathLayer<Glyph>({id:'vectors',data:paths,getPath:g=>g.path,widthUnits:'pixels',getWidth:g=>g.air?1.65:1.55,getColor:g=>color(g.e.side,119),capRounded:true,jointRounded:true,parameters:depth}))
+      layers.push(new TripsLayer<Glyph>({id:'moving-trails',data:paths,getPath:g=>g.path,getTimestamps:g=>g.timestamps,currentTime:0,trailLength:29,fadeTrail:true,widthUnits:'pixels',getWidth:3.3,getColor:g=>g.e.side===0?[143,218,255]:[255,191,116],capRounded:true,jointRounded:true,parameters:depth}))
+    }
+  }
+  if(options.rings){
+    const ground=models.filter(g=>g.e.unit_type!=='strike')
+    layers.push(new ScatterplotLayer<Glyph>({id:'unit-feet',data:ground,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:g=>g.size*1.1,radiusUnits:'pixels',stroked:true,getLineWidth:1.45,lineWidthUnits:'pixels',getFillColor:g=>color(g.e.side,55),getLineColor:g=>color(g.e.side,218),parameters:depth}))
+    const targets=models.filter(g=>g.e.unit_type==='strike')
+    if(targets.length)layers.push(new ScatterplotLayer<Glyph>({id:'impact',data:targets,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:12+tick*37,radiusUnits:'pixels',stroked:true,getLineWidth:2,lineWidthUnits:'pixels',getFillColor:[255,103,23,Math.round(59*(1-tick))],getLineColor:[255,146,82,Math.round(244*(1-tick))],parameters:depth}))
+  }
+  if(options.units){
+    const groups=new Map<Unit,Glyph[]>()
+    for(const g of models){
+      const k=g.e.unit_type!
+      if(!groups.has(k))groups.set(k,[])
+      groups.get(k)!.push(g)
+    }
+    for(const [key,data] of groups){
+      const size=data[0].size
+      layers.push(new ScenegraphLayer<Glyph>({id:'models-'+key,data,scenegraph:'/models/'+key+'.glb',getPosition:g=>g.pos,
+        sizeScale:1,sizeMinPixels:size,sizeMaxPixels:size,getScale:g=>[g.size/size,g.size/size,g.size/size],
+        getOrientation:g=>[0,g.angle,90],pickable:true,_lighting:'pbr',_animations:animated?{'*':{speed:1}}:null,
+        parameters:{depthCompare:'less-equal',depthWriteEnabled:true}}))
+    }
+  }else if(models.length){
+    layers.push(new ScatterplotLayer<Glyph>({id:'unit-dots',data:models,pickable:true,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:4,radiusUnits:'pixels',getFillColor:g=>color(g.e.side),parameters:depth}))
+  }
+  return layers
+}
+function picked(info:PickingInfo|null):WarEvent|null{
+  const obj=info?.object
+  return obj?.e??(obj?.event_type?obj:null)
+}
+export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
+  const events=useEvents(),ref=useRef(events)
+  ref.current=events
+  const [tip,setTip]=useState<{e:WarEvent;x:number;y:number}|null>(null)
+  const [issue,setIssue]=useState(false)
+  const toggles=useStore(s=>s.toggles)
+  useEffect(()=>{
+    const release=attachRelief(map,c)
+    const lighting=new LightingEffect({
+      ambient:new AmbientLight({color:[245,250,255],intensity:1.5}),
+      sun:new DirectionalLight({color:[255,246,236],intensity:2.65,direction:[-.6,.45,-1]}),
+      bounce:new DirectionalLight({color:[155,197,255],intensity:1.7,direction:[.55,-.8,-.4]})
+    })
+    let lastId=''
+    const overlay=new MapLibreOverlay({interleaved:false,layers:[],effects:[lighting],useDevicePixels:Math.min(2,devicePixelRatio),
+      onHover:(info)=>{
+        const e=info.picked&&!store().focus?picked(info):null
+        const id=e?.id??''
+        if(id===lastId)return
+        lastId=id;setTip(e?{e,x:info.x,y:info.y}:null)
+        map.getCanvas().style.cursor=e?'pointer':''
+      },
+      onError:err=>{console.warn('3D layer',err.message);setIssue(true)}
+    })
+    map.addControl(overlay)
+    const canvas=map.getCanvas()
+    let down:PointerEvent|null=null
+    const press=(e:PointerEvent)=>{down=e.isPrimary&&e.button===0?e:null}
+    const clear=()=>{down=null;lastId='';setTip(null)}
+    const releasePick=(e:PointerEvent)=>{
+      const start=down
+      clear()
+      if(!start||start.pointerId!==e.pointerId||Math.hypot(start.clientX-e.clientX,start.clientY-e.clientY)>5)return
+      const rect=canvas.getBoundingClientRect()
+      const info=overlay.pickObject({x:e.clientX-rect.left,y:e.clientY-rect.top,radius:e.pointerType==='touch'?12:5})
+      const item=picked(info)
+      if(item)store().showEvent(item)
+      else if(store().focus)store().set({focus:null})
+    }
+    canvas.addEventListener('pointerdown',press)
+    canvas.addEventListener('pointerup',releasePick)
+    canvas.addEventListener('pointercancel',clear)
+    canvas.addEventListener('pointerleave',clear)
+
+    let handle=0,last=0,dirty=true,wasVisible=false,stopped=false
+    const mark=()=>{dirty=true}
+    const un=useStore.subscribe(mark)
+    map.on('move',mark)
+    function draw(now:number){
+      if(stopped)return
+      handle=requestAnimationFrame(draw)
+      const s=store()
+      if(s.selected?.id!==c.id||document.hidden)return
+      const anim=!reduced()&&(!s.replay||s.playing)
+      if(!dirty&&!anim||now-last<(isSmall()?65:42))return
+      dirty=false;last=now
+      if(map.getZoom()<4.25){
+        if(wasVisible)overlay.setProps({layers:[]})
+        wasVisible=false;return
+      }
+      const time=s.replay?s.time:Date.now(),frame=snapshotAt(s.snapshots,time)
+      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frame,anim)
+      overlay.setProps({layers,_animate:anim})
+      wasVisible=true
+      const d=map.getContainer().dataset
+      d.models=String(layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frame?.id??''
+    }
+    handle=requestAnimationFrame(draw)
+    return ()=>{
+      canvas.removeEventListener('pointerdown',press)
+      canvas.removeEventListener('pointerup',releasePick)
+      canvas.removeEventListener('pointercancel',clear)
+      canvas.removeEventListener('pointerleave',clear)
+      stopped=true;un();cancelAnimationFrame(handle);map.off('move',mark);map.getCanvas().style.cursor='';overlay.finalize();release()}
+  },[map,c])
+  useEffect(()=>{if(map.getLayer('replay-names'))map.setLayoutProperty('replay-names','visibility',toggles.labels?'visible':'none')},[map,toggles.labels])
+  return <>
+    {tip&&!isSmall()&&<div className="unit-tip glass" style={{left:clamp(tip.x+12,12,innerWidth-246),top:clamp(tip.y-73,12,innerHeight-107)}}>{tip.e.unit_type&&<Mini kind={tip.e.unit_type} size={36}/>}<div><b>{tip.e.title}</b><small>{tip.e.actor} · {dateOf(tip.e.timestamp,true)} {tip.e.precision==='minute'&&atUTC(tip.e.timestamp)}</small></div></div>}
+    {issue&&<div className="map-warning">One or more 3D layers could not be drawn.</div>}
+  </>
+}
+

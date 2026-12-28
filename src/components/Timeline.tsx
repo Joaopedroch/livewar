@@ -1,0 +1,95 @@
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {Pause,Play,SkipBack,SkipForward,History,Radio,Copy,Check,RotateCcw} from 'lucide-react'
+import {DAY,type Conflict,type WarEvent} from '../../shared/types'
+import {atUTC,dateOf,clamp} from '../../shared/time'
+import {rangeOf,store,useStore,speeds} from '../app/store'
+import {useEvents} from '../simulation/hooks'
+import {eventCursor} from '../simulation/engine'
+import {useNow} from '../app/clock'
+function bins(events:WarEvent[],start:number,end:number){
+  const values=Array<number>(120).fill(0)
+  for(const e of events)values[Math.floor(clamp((e.timestamp-start)/(end-start),0,.999)*120)]++
+  const max=Math.log1p(Math.max(1,...values))
+  return values.map(v=>Math.log1p(v)/max)
+}
+function step(c:Conflict,events:WarEvent[],dir:number){
+  const s=store(),[first,last]=rangeOf(c),t=s.replay?s.time:last
+  const cursor=eventCursor(events,t+(dir===-1?-1:0))
+  const target=events[cursor+(dir===-1?-1:0)]?.timestamp??(dir<0?first:last)
+  s.seek(target)
+}
+function toggle(c:Conflict){
+  const s=store(),[start,end]=rangeOf(c)
+  if(s.playing)s.set({playing:false})
+  else s.seek(s.replay&&s.time<end-10?s.time:start,true)
+}
+function Chart({events,c}:{events:WarEvent[];c:Conflict}){
+  const time=useStore(s=>s.time)
+  const [start,end]=rangeOf(c),max=Math.max(1,end-start),ratio=clamp((time-start)/max)
+  const [tip,setTip]=useState<number|null>(null)
+  const data=useMemo(()=>bins(events,start,end),[events,start,Math.floor(end/DAY)])
+  const pos=(n:number)=>n*100+'%'
+  return <div className="track">
+    <div className="hist" aria-hidden>{data.map((n,i)=><i key={i} style={{height:Math.max(n*88,4)+'%',background:i/data.length<=ratio?'#95b8ef':'#53647d'}}/>)}</div>
+    <div className="time-line"><span style={{width:pos(ratio)}}/><b style={{left:pos(ratio)}}/></div>
+    <input type="range" min={0} max={max} value={clamp(Math.round(time-start),0,max)} step={1} aria-label="Replay date" aria-valuetext={dateOf(time)+' '+atUTC(time)+' UTC'}
+      onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();store().seek(time+(e.key==='ArrowRight'?1:-1)*(max<DAY*2?60000:DAY))}}}
+      onChange={e=>store().seek(start+Number(e.target.value))}
+      onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();setTip(clamp((e.clientX-r.left)/r.width))}}
+      onPointerLeave={()=>setTip(null)} onBlur={()=>setTip(null)}/>
+    {tip!==null&&<div className="track-tip" style={{left:'clamp(54px, '+pos(tip)+', 100% - 54px)'}}>{max<DAY?atUTC(start+tip*max,true)+' UTC':dateOf(start+tip*max)}</div>}
+  </div>
+}
+export function Timeline({c}:{c:Conflict}){
+  const replay=useStore(s=>s.replay),playing=useStore(s=>s.playing),time=useStore(s=>s.time),speed=useStore(s=>s.speed),realTime=useStore(s=>s.realTime),phase=useStore(s=>s.phase)
+  const events=useEvents(),now=useNow(),[first,last]=rangeOf(c)
+  const atEnd=time>=last-1
+  const [copied,setCopied]=useState(false)
+  const [editing,setEditing]=useState(false)
+  const edit=useRef<HTMLInputElement>(null)
+  useEffect(()=>{
+    function key(e:KeyboardEvent){
+      if(store().section||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLButtonElement||e.target instanceof HTMLTextAreaElement||e.metaKey||e.ctrlKey)return
+      if(e.code==='Space'){e.preventDefault();toggle(c)}
+      if(e.key==='[')step(c,events,-1)
+      if(e.key===']')step(c,events,1)
+    }
+    window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
+  },[events,c])
+  useEffect(()=>{if(editing)edit.current?.focus()},[editing])
+  const link=async()=>{
+    store().set({playing:false})
+    const hash='#/'+c.id+'?t='+Math.round(time)
+    history.replaceState(null,'',hash)
+    try{await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),1500)}catch{setCopied(false)}
+  }
+  if(!replay)return <div className="quick-replay glass">
+    <button onClick={()=>store().seek(first)} disabled={phase!=='ready'}><History size={17}/>Replay conflict</button>
+    <span/><button onClick={()=>store().seek(first,true)} aria-label="Play from day zero" disabled={phase!=='ready'}><Play size={15} fill="currentColor"/></button>
+  </div>
+  const dateInput=(num:number)=>new Date(num).toISOString().slice(0,16)
+  return <section className="timeline glass" aria-label="Replay timeline">
+    <div className="replay-top">
+      <div className="play-controls">
+        <button aria-label="Previous event" title="Previous event [" disabled={time<=first} onClick={()=>step(c,events,-1)}><SkipBack/></button>
+        <button className="play" aria-label={playing?'Pause replay':atEnd?'Restart replay':'Play replay'} title="Play or pause (space)" onClick={()=>toggle(c)} disabled={phase!=='ready'}>{playing?<Pause/>:atEnd?<RotateCcw/>:<Play/>}</button>
+        <button aria-label="Next event" title="Next event ]" disabled={atEnd} onClick={()=>step(c,events,1)}><SkipForward/></button>
+      </div>
+      <div className="timeline-date">
+        {editing?<input ref={edit} aria-label="Jump to UTC date" type="datetime-local" value={dateInput(time)} min={dateInput(first)} max={dateInput(last)} onKeyDown={e=>{if(e.key==='Enter'||e.key==='Escape')setEditing(false)}} onBlur={()=>setEditing(false)} onChange={e=>{if(e.target.value)store().seek(Date.parse(e.target.value+'Z'))}}/>:
+        <button onClick={()=>{store().set({playing:false});setEditing(true)}} title="Jump to date (UTC)"><b>{dateOf(time)}</b> <span>{atUTC(time)} UTC</span></button>}
+        <small>Day {Math.floor((time-first)/DAY).toLocaleString('en-US')}<span> · {realTime?'Wall time':'3 min overview at 1×'}</span></small>
+      </div>
+      <div className="replay-options">
+        <button className="time-mode" title={realTime?'Switch to a three-minute overview':'Switch to real-time playback'} aria-label="Change playback scale" onClick={()=>store().set({realTime:!realTime})}>{realTime?'Real time':'Overview'}</button>
+        <div className="speeds" aria-label="Playback speed">{speeds.map(n=><button key={n} aria-label={n+'x speed'} aria-pressed={speed===n} onClick={()=>store().set({speed:n})}>{n}×</button>)}</div>
+        <label className="mobile-select"><select aria-label="Replay speed" value={speed} onChange={e=>store().set({speed:Number(e.target.value)})}>{speeds.map(s=><option key={s} value={s}>{s}×</option>)}</select></label>
+        <button title="Copy this moment" className="copy-link" aria-label="Copy replay link" onClick={link}>{copied?<Check size={16}/>:<Copy size={16}/>}</button>
+        {!c.end&&<button className="to-live" onClick={()=>{store().goLive();history.replaceState(null,'','#/'+c.id)}}><Radio size={15}/>Live</button>}
+      </div>
+    </div>
+    <Chart c={c} events={events}/>
+    <div className="track-ends"><button onClick={()=>store().seek(first)}>{last-first<DAY?atUTC(first)+' UTC':dateOf(first)}</button>
+      <button onClick={()=>store().seek(last)}>{c.end?last-first<DAY?atUTC(last)+' UTC':dateOf(last):'Present'}</button></div>
+  </section>
+}

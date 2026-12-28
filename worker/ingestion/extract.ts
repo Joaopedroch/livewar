@@ -1,0 +1,139 @@
+import type {Source} from './sources'
+import type {Entry} from './feed'
+import {normalizeURL} from './feed'
+import type {Conflict,EventType,LonLat,NewsArticle,WarEvent} from '../../shared/types'
+import {unitFor} from '../../shared/types'
+import {clamp,dayFloor} from '../../shared/time'
+import {byId} from '../../shared/catalog'
+import gazetteer from '../../data/conflicts/places.json'
+import {fingerprint} from '../env'
+import {fold,has,mentioned,keyTerms,padded} from './actors'
+
+const categories:[EventType,RegExp][]=[
+ ['territorial_capture',/\b(captured? (?:the )?(?:town|city|district|territory|region|village|port)|seized? (?:the )?(?:town|city|district|territory|region|village|port)|retook|recaptured|taken control of|takes? control of|gains? control|prennent le controle|a pris le controle|tomaron el control|tomo el control|recupero el control)\b|захватил|взял под контроль|سيطر على/],
+ ['ceasefire',/\b(cease ?fire|truce|cessation of hostilities|peace deal|cessez le feu|tregua|alto el fuego)\b|перемир|وقف اطلاق النار|اتش بس/],
+ ['diplomatic_shift',/\b(negotiations?|mediators?|mediation|negotiators?|direct talks|diplomatic talks|peace talks|negociaciones|negociations|dialogue de paix|pourparlers|peace process)\b|переговор|مفاوضات/],
+ ['airstrike',/\b(air ?strikes?|air ?raids?|ataques? aereos?|bombardea\w*|bombardeo|bombardeiam|frappes?|luftangriff\w*|aerial bombardment|missile strikes?|missile attacks?|air attacks?|airstrikes?|bombardeos?|frappes? aeriennes?|attaques? aeriennes?|bombardements? aeriens?)\b|авиаудар|авіаудар|غارات|غارة|ضربة جوية/],
+ ['drone',/\b(drones?|uavs?|unmanned aircraft)\b|беспилотн|безпілотн|дрон|مسير[ةا]/],
+ ['artillery',/\b(shelling|shelled|mortars?|artillery|rocket fire|tirs d artillerie|artilleria|bombardements?)\b|обстр[іе]л|قصف مدفعي/],
+ ['naval_patrol',/\b(warships?|destroyer|naval patrol|naval blockade|navy patrol|navires? de guerre|buques? de guerra)\b/],
+ ['troop_movement',/\b(redeployed|troops? (?:advance|withdraw|move|retreat)|ground offensive|retreats?|retreated|troop movements?|ground incursion|forces (?:advance|move|withdraw)|troops? withdrew|forces withdrew|withdrawal of troops|avance militaire|retrait des troupes|avance militar|retirada militar)\b/],
+ ['clash',/\b(clashes?|clashed|firefight|gunfire|assault|ambush(?:ed)?|fighting|battle|combat|gunmen|armed attack|attacked|attack kills|attacks?|strikes? on|bombing|agresion militar|ataques?|atacan|ataca|angriff\w*|explosion\w*|ataque militar|military strikes?|air defense|affrontements?|combats?|ataques? armados?|enfrentamientos?|tiroteos?|emboscadas?|violencia armada|attentats?|attaque|attaques)\b|столкновен|наступлен|боевые действия|бойові дії|اشتباك|هجوم/],
+ ['humanitarian',/\b(evacuat\w+|humanitarian|displaced|refugees|refugies|humanitaire|desplazados|ayuda humanitaria|refugiados)\b|نازح/]
+]
+const conflictTerms=/\b(army|armed|arms|gobierno revolucionario|bombarde\w*|combate\w*|conflicto|agresion|ataques?|reacciona\w*|condena\w*|de guerra|misiles?|geopolitic\w*|intervencion|ataques?|ataque\w*|militar\w*|militarisch\w*|luftangriff\w*|angriff\w*|冲突|空袭|襲撃|爆撃|terrorist|terrorism|military|weapons?|insurgents?|troops|rebels|militants?|militias?|junta|soldiers?|war|missiles?|bombs?|explosions?|raid|attacks?|strikes?|cartels?|gangs?|security forces|hostages?|kidnapped|killed|hostilities|sanctions|invasion|peacekeeping|militaires?|armee|terroristes?|forces armees|conflit|guerre|djihadistes?|rebel\w*|tues?|crimen organizado|carteles?|ejercito|armados?|militar\w*|muertos?|asesinato|guerra|bandas|guerrilla|terrorismo)\b|войн|війна|військ|военн|армии|حرب|جيش|جنگ/
+const notConflict=/\b(football|soccer|world cup|cricket|rugby|premier league|baseball|trade war|bidding war|box office|league title|basketball)\b/
+export const typeOf=(s:string)=>categories.find(([,pattern])=>pattern.test(fold(s)))?.[0]
+export const tone=(s:string)=>{
+  const t=fold(s)
+  const heated=t.match(/\b(attack\w*|escalat\w*|retaliat\w*|ataqu\w*|bombarde\w*|muert\w*|herid\w*|agresion\w*|angriff\w*|kill\w*|dead|destroy\w*|warn\w*|threat\w*|fierce|severe|deadly|crisis|urgent|offensive|fatal\w*|massacre|muert\w*|asesina\w*|tues?|violenc\w*|frappes?)\b|قتل|تهديد|погиб|удар/gu)?.length??0
+  const soft=t.match(/\b(truce|agreement|peace|talks|diplom\w*|ceasefire|pause|aid|deal|de escalat\w*|tregua|acuerdo|paix|cessez le feu)\b|перемир|مفاوضات/gu)?.length??0
+  return Math.round(clamp(38+heated*17-soft*13,2,98))
+}
+export function relate(source:Source,entry:Entry){
+  const text=padded(entry.title+' '+entry.description.slice(0,320))
+  const title=padded(entry.title)
+  if(notConflict.test(title))return []
+  const incident=typeOf(text)
+  if(!incident&&!conflictTerms.test(text))return []
+  // Statements about another country belong to the episode being discussed.
+  // Regional source preferences should never hide reporting of a new campaign.
+  const episode=byId.get('cuba')!
+  const cuba=keyTerms.get('cuba')!.concat(['kuba','havanna','cubain','cubaine','cubains','kubanischen','cubanos','кубe','گوبا'])
+  if((cuba.some(k=>has(title,k))||cuba.some(k=>has(text,k))&&/\b(havana|habana|cuba|kuba|havanna)\b.{0,75}\b(strike|attack|bombing|ataque|agresion)|\b(strikes?|attacks?|bombing|ataques?|bombardeo|agresion)\b.{0,56}\b(havana|habana|cuba|kuba|havanna)\b/.test(text))&&entry.published>=Date.parse(episode.start))return [episode]
+  const matches:{c:Conflict;rank:number}[]=[]
+  for(const id of source.scope){
+    const c=byId.get(id)
+    if(!c||c.mode!=='monitored'||c.emerging)continue
+    let body=text,h=title
+    if(id==='sudan'){body=body.replaceAll('south sudan','');h=h.replaceAll('south sudan','')}
+    if(id==='niger'){body=body.replaceAll('niger state','');h=h.replaceAll('niger state','')}
+    const terms=keyTerms.get(id)!
+    const count=terms.filter(t=>has(body,t)).length,headline=terms.filter(t=>has(h,t)).length
+    const local=source.scope.length===1
+    const specific=mentioned(c,entry.title).filter(p=>!['United States','Iran','Israel','Russia','Pakistan','India','Government forces','Armed groups','Federal forces'].includes(p))
+    if(id==='iran-war'&&!(has(body,'israel')||/\b(irgc|tehran|pentagon|nuclear|us forces|iranian military|iranian authorities|american|united states|persian gulf)\b|إيران|ایران/.test(body)))continue
+    if(['afghanistan','pakistan','afghanistan-pakistan'].includes(id)){
+      const frontier=/\b(pakistan|pakistani|islamabad)\b/.test(body)&&/\b(afghanistan|afghan|kabul|taliban)\b/.test(body)&&/\b(airstrikes?|air strikes?|border|torkham|durand line|incursion|peace talks|cross border)\b/.test(body)
+      if(frontier&&id!=='afghanistan-pakistan')continue
+      if(frontier&&id==='afghanistan-pakistan'){matches.push({c,rank:12});continue}
+    }
+    if(id==='nigeria'&&/\b(chad|chadian|tchad|tchadiens?)\b/.test(title)&&!/\b(nigeria|nigerian|borno)\b/.test(title))continue
+    if(id==='afghanistan'&&/durand line|pakistan border|afghan border|torkham|chaman/.test(body))continue
+    if(!count&&(!local||!specific.length))continue
+    if(id==='india'&&!terms.some(t=>has(body,t)))continue
+    if(id==='pakistan'&&/baloch|quetta|gwadar/.test(body)&&!/\b(ttp|khyber|pakistani taliban)\b/.test(body))continue
+    if(id==='gaza'&&/\b(palestine texas|west bank)\b/.test(body)&&!/\b(gaza|hamas|rafah)\b/.test(body))continue
+    const rank=headline*3+count+Math.min(2,specific.length)+(local?1:0)
+    if(rank>=2||source.scope.length<8&&rank>=1)matches.push({c,rank})
+  }
+  return matches.sort((a,b)=>b.rank-a.rank).filter((m,i,a)=>i===0||m.rank>=a[0].rank*.7).slice(0,2).map(m=>m.c)
+}
+type Location={name:string;position:LonLat;country:string;terms:string[]}
+const alternative:Record<string,string[]>={
+ Havana:['la habana','habana','havanna','هافانا','гавана','гаване'], 'Kyiv':['kiev','киев','київ','києв'],Odesa:['odessa','одесса','одеса'],Lviv:['lvov','львов','львів'],Kharkiv:['kharkov','харьков','харків'],Dnipro:['dnepropetrovsk','днепр','дніпро'],Zaporizhzhia:['zaporozhye','запоріжжя','запорожье'],
+ Gaza:['gaza city','مدينة غزة'],Beirut:['بيروت'],Khartoum:['الخرطوم'],Tehran:['تهران','طهران'],Sanaa:["sana'a",'صنعاء'],Mogadishu:['muqdisho'],Yangon:['rangoon']
+}
+const extras:[string,string,number,number][]=[['CU','Havana',-82.38,23.12],['PS','Rafah',34.25,31.28],['PS','Khan Younis',34.3,31.35],['PS','Deir al-Balah',34.35,31.42],['PS','Jabalia',34.48,31.53],['UA','Pokrovsk',37.2,48.28],['UA','Kupiansk',37.61,49.71],['UA','Bakhmut',38,48.6],['SD','El Fasher',25.35,13.63],['SD','El Obeid',30.22,13.18],['LB','Nabatieh',35.48,33.38],['YE','Hodeidah',42.95,14.8]]
+const byCountry=new Map<string,Location[]>()
+for(const [country,name,x,y] of [...extras,...gazetteer as [string,string,number,number][]]){
+  const area=byCountry.get(country)??[]
+  const terms=[name,...alternative[name]??[]].map(fold).filter(t=>t.length>=3&&!['war','ale','the','air','army','union','peace','san jose','border','mali','sudan','tripoli','victoria','liberty','springfield','santa ana'].includes(t))
+  if(terms.length&&!(country==='PS'&&name==='Gaza'&&terms.length<2)){
+    area.push({name,position:[x,y],country,terms:name==='Gaza'?terms.filter(t=>t!=='gaza'):terms})
+    byCountry.set(country,area)
+  }
+}
+export function quantize([x,y]:LonLat):LonLat{
+  return [Math.round(x*4)/4,Math.round(y*4)/4]
+}
+export function geocode(c:Conflict,headline:string,description='',place?:string){
+  const title=padded(headline),body=padded(description),target=place?fold(place):''
+  const matches:Location[]=[]
+  for(const flag of c.emerging?c.flags.slice(0,1):c.flags){
+    for(const entry of byCountry.get(flag.toUpperCase())??[]){
+      if(target&&!entry.terms.includes(target)&&fold(entry.name)!==target)continue
+      if(entry.terms.some(t=>has(title,t)||!!target&&has(body,t)))matches.push(entry)
+    }
+  }
+  const known=new Map(matches.map(v=>[v.country+v.name,v]))
+  if(known.size!==1)return null
+  const result=[...known.values()][0]
+  return {place:result.name,coordinates:quantize(result.position),precisionKm:25,confidence:result.terms.some(t=>has(title,t))?.82:.68}
+}
+const reaction=/\b(condemn\w*|criticiz\w*|criticis\w*|condena\w*|reacts?|reactions?|reaccion\w*|deplora\w*|advierte\w*|tras (?:el |los )?ataques?|amid|following|why|after|response to|what we know|explainer|live updates|repercussions|aftermath|threatens?|retrospective|how did|against the backdrop|statement on)\b/
+export function openingCoverage(c:Conflict,entry:Entry){
+  if(c.id!=='cuba')return false
+  const h=fold(entry.title)
+  if(reaction.test(h))return true
+  return entry.published<Date.parse(c.start)+24*3600000&&!/\b(new|another|fresh|second|further|renewed|additional|nuev[oa]s?|segund[oa]s?|otr[oa]s?|ceasefire|negotiations?|alto el fuego|negociaciones)\b/.test(h)
+}
+export interface Candidate {c:Conflict;entry:Entry;article:NewsArticle;fingerprint:string;source:Source;event?:WarEvent;stance:'report'|'dispute'|'structured'|'context'}
+export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):Promise<Candidate>{
+  const {title,description,published,url}=entry
+  const id=await fingerprint(c.id+'|'+url)
+  const actors=mentioned(c,title+' '+description)
+  const article:NewsArticle={id,conflictId:c.id,title,url,source:s.name,perspective:s.perspective,language:s.language,published,fetched:now,rhetoric:tone(title),subjects:actors}
+  const hash=await fingerprint(fold(title).replace(/\s+/g,''))
+  const candidate:Candidate={c,entry,article,fingerprint:hash,source:s,stance:'context'}
+  const cleanTitle=fold(title)
+  if(c.emerging&&openingCoverage(c,entry))return candidate
+  const incidentText=cleanTitle.replace(/\b(christmas ceasefire|during (?:the )?ceasefire|ceasefire (?:ends|violations?|breaches?|talks))\b/g,' ')
+  const event_type=typeOf(incidentText)
+  if(/\b(world news in brief|press review|weekly roundup|opinion|editorial|in brief|quarter|annual report|health attack|heart attack|cyber attack|dog attack|market attack|shark attack|panic attack|labor strike|labour strike)\b/.test(cleanTitle))return candidate
+  if(event_type==='ceasefire'&&!/\b(begins?|in effect|comes into force|effective|agrees?|agreed|announces?|announced|declares?|declared|signs?|signed|takes effect|starts?|seals?|extend\w*|entre en vigueur|acordaron)\b/.test(cleanTitle))return candidate
+  if(event_type==='humanitarian'&&!conflictTerms.test(fold(title+' '+description)))return candidate
+  const remove=/\b(might|may|could|if|likely|interview|opinion|analysis|warn\w*|anniversary|years ago|alleged|reportedly|allegedly|accuses?|calls? for|urges?|plans? to|propos\w*|potential|fears?|would|expected)\b/i.test(title)||title.includes('?')
+  if(!event_type||remove||published<Date.parse(c.start)||reaction.test(cleanTitle))return candidate
+  const disputed=/\b(denies|denied|deny|rejects|rumou?r|not confirmed|false claims?|disputed|hoax)\b/i.test(title)
+  const loc=geocode(c,title)
+  if(loc&&['diplomatic_shift','ceasefire'].includes(event_type)&&!new RegExp('\\b(?:in|near|over|at) '+fold(loc.place)+'\\b').test(cleanTitle))return candidate
+  const actorList=mentioned(c,title)
+  const actor=actorList.length?actorList.join(' · '):'Attribution pending'
+  candidate.stance=disputed?'dispute':'report'
+  candidate.event={id:'article-'+id,conflictId:c.id,title,actor,event_type,unit_type:unitFor[event_type],published,timestamp:published,precision:'minute',timeBasis:'publication',
+    coordinates:null,precisionKm:null,confidence:null,...loc,source_urls:[url],source:s.name,status:disputed?'disputed':'reported',articleIds:[id],
+    summary:'Reported by '+s.name+'. Publication time shown. Event time is unconfirmed.'}
+  return candidate
+}
+

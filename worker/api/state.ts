@@ -1,0 +1,88 @@
+import {Hono} from 'hono'
+import {allConflicts,byId} from '../../shared/catalog'
+import {DAY,PERIOD,type LiveState,type NewsArticle,type Reading,type SourceStatus} from '../../shared/types'
+import {generateTraining} from '../../data/simulated/strait'
+import {json,stmt,type Context,type Env} from '../env'
+import {newsSelect,parseEvent,parseArticle,servePack} from '../storage'
+import {enabled,type FeedStatus} from '../scheduler'
+import {sources} from '../ingestion/sources'
+import {parseOutlook,type PredictionRow} from '../intelligence/rollup'
+import {measure} from '../intelligence/escalation'
+import {weightedOutlook} from '../intelligence/predictions'
+export const api=new Hono<Context>()
+async function getFeedStatuses(env:Env,id:string){
+  const read=await env.DB.prepare('SELECT id,last_check,last_success,status,note,counts FROM sources').all<FeedStatus>()
+  const latest=new Map(read.results.map(row=>[row.id,row]))
+  return sources.filter(s=>s.scope.includes(id)||!!JSON.parse(latest.get(s.id)?.counts??'{}')[id]).map((s):SourceStatus=>{
+    const current=latest.get(s.id)
+    const active=enabled(s,env)
+    const status=!active?s.kind==='acled'?'No credentials':'Disabled':current?.status??'Pending'
+    const count=current?JSON.parse(current.counts)[id]??0:0
+    return {id:s.id,name:s.name,url:s.url,perspective:s.perspective,lastCheck:current?.last_check,lastSuccess:current?.last_success,status,note:current?.note??undefined,count}
+  }).sort((a,b)=>(b.count??0)-(a.count??0)||a.name.localeCompare(b.name))
+}
+api.get('/state',async c=>{
+  const [scores,history,checks]=await c.env.DB.batch([
+    c.env.DB.prepare('SELECT conflict_id, signals FROM readings'),
+    c.env.DB.prepare('SELECT tick,scheduled,expected,enqueued,finished,errors FROM ingest_runs ORDER BY tick DESC LIMIT 1'),
+    c.env.DB.prepare("SELECT count(*) AS total,sum(CASE WHEN status='ok' THEN 1 ELSE 0 END) AS healthy,max(last_check) AS checked FROM sources")
+  ])
+  const readings:Record<string,Reading>={}
+  for(const entry of scores.results as {conflict_id:string;signals:string}[])readings[entry.conflict_id]=JSON.parse(entry.signals)
+  return json({readings,run:history.results[0]??null,coverage:checks.results[0],serverTime:Date.now(),enabled:c.env.LIVE_FEEDS==='true'})
+})
+api.get('/conflicts',c=>json(allConflicts))
+api.get('/conflicts/:id',async c=>{
+  const id=c.req.param('id'),conflict=byId.get(id)
+  if(!conflict)return json({error:'Unknown conflict'},404)
+  const now=Date.now(),env=c.env
+  const [events,articles,latest,score]=await env.DB.batch([
+    stmt(env,'SELECT details FROM events WHERE conflict_id=? AND occurred<=? ORDER BY occurred DESC,id DESC LIMIT 500',id,now),
+    stmt(env,newsSelect+' WHERE conflict_id=? AND published>? ORDER BY published DESC LIMIT 280',id,now-7*DAY),
+    stmt(env,'SELECT * FROM predictions WHERE conflict_id=? ORDER BY as_of DESC LIMIT 1',id),
+    stmt(env,'SELECT signals FROM readings WHERE conflict_id=?',id)
+  ])
+  const p=latest.results[0] as PredictionRow|undefined
+  const reading=(score.results[0] as {signals?:string}|undefined)?.signals
+  const state:LiveState={seq:now,events:(events.results as {details:string}[]).map(parseEvent).reverse(),
+    articles:(articles.results as Parameters<typeof parseArticle>[0][]).map(parseArticle),
+    reading:reading?JSON.parse(reading):undefined,configured:!!env.OPENAI_API_KEY}
+  if(p&&p.as_of+p.horizon*3600000>now)state.outlook=parseOutlook(p)
+  if(conflict.mode==='simulation'){
+    const tick=Math.floor(now/PERIOD)*PERIOD
+    const training=generateTraining(tick)
+    state.articles=training.articles.slice(0,144)
+    state.lastCheck=state.events.at(-1)?.timestamp??tick
+    state.reading=measure(conflict,training.records,training.articles,tick)
+    if(!state.outlook||state.outlook.asOf<tick)state.outlook=weightedOutlook(conflict,state.reading,training.records,training.articles,tick)??undefined
+  }else if(conflict.mode==='monitored'){
+    state.sources=await getFeedStatuses(env,id)
+    state.lastCheck=Math.max(0,...state.sources.map(s=>s.lastCheck??0))||undefined
+    if(state.outlook){
+      const ids=state.outlook.scenarios.flatMap(s=>s.citations).filter(key=>!state.articles.some(a=>a.id===key))
+      if(ids.length){
+        const extras=await stmt(env,newsSelect+' WHERE conflict_id=? AND id IN (SELECT value FROM json_each(?))',id,JSON.stringify(ids)).all<Parameters<typeof parseArticle>[0]>()
+        state.articles.push(...extras.results.map(parseArticle))
+      }
+    }
+  }
+  state.updated=state.events.at(-1)?.timestamp
+  return json(state)
+})
+api.get('/conflicts/:id/events',async c=>{
+  const id=c.req.param('id'),key=c.req.query('before')??''
+  if(!byId.has(id))return json({error:'Unknown conflict'},404)
+  const [date,marker]=key.split(':')
+  if(key&&(!Number.isSafeInteger(Number(date))||!/^[a-zA-Z0-9-]{1,100}$/.test(marker)))return json({error:'Invalid cursor'},400)
+  const before=key?Number(date):Date.now()+1
+  const query=await stmt(c.env,'SELECT details,occurred,id FROM events WHERE conflict_id=? AND (occurred,id)<(?,?) ORDER BY occurred DESC,id DESC LIMIT 501',id,before,marker??'').all<{details:string;occurred:number;id:string}>()
+  const records=query.results.slice(0,500),last=records.at(-1)
+  return json({events:records.map(parseEvent).reverse(),next:query.results.length>500&&last?last.occurred+':'+last.id:null})
+})
+api.get('/conflicts/:id/territory',async c=>{
+  const id=c.req.param('id')
+  if(!byId.has(id))return json({error:'Unknown conflict'},404)
+  const results=await stmt(c.env,'SELECT at_utc AS timestamp,frame_index AS frame,label,source,status FROM territory_snapshots WHERE conflict_id=? ORDER BY at_utc',id).all()
+  return json({snapshots:results.results,url:'/api/packs/territory/'+id})
+})
+api.get('/packs/:kind/:id',c=>servePack(c.env,c.req.param('kind'),c.req.param('id'),c.req.header('if-none-match')))

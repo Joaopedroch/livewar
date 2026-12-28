@@ -1,0 +1,12 @@
+[
+  {
+    "id":"cuba", "name":"US strikes on Cuba", "label":"Cuba", "flags":["cu","us"], "region":"Americas",
+    "center":[-80.26,21.85], "zoom":5.83, "parties":["Cuba","United States"], "ids":[],
+    "start":"2026-12-28T07:00:00Z", "precision":"minute", "basis":"Reported operation start, according to US officials quoted by CBS News",
+    "source":"https://www.cbsnews.com/news/cuba-us-military-strikes/",
+    "keywords":["cuba","cuban","cubans","havana","la habana","habana","cubano","cubana","cubanos","cubanas","cuba attack","ataque a cuba","díaz-canel","diaz canel","куба","кубе","кубу","кубы","гаван","كوبا","هافانا"],
+    "mode":"monitored", "emerging":true, "last":"2026-12-28", "firstRecord":"2026-12-28", "asOf":"2026-12-28",
+    "count":4, "trend":[], "mentions":[], "types":[],
+    "subtitle":"Developing coverage of the US strikes reported in Havana on 28 December."
+  }
+]

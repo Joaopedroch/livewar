@@ -1,0 +1,160 @@
+import {useEffect,useMemo,useRef,useState} from 'react'
+import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
+import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
+import {atUTC,dateOf} from '../../shared/time'
+import {level,measure} from '../../worker/intelligence/escalation'
+import {weightedOutlook} from '../../worker/intelligence/predictions'
+import {generateTraining} from '../../data/simulated/strait'
+import {store,useStore,type Panel} from '../app/store'
+import {Duration,Flags,Mini,External} from './Shared'
+import {eventCursor,snapshotAt} from '../simulation/engine'
+import {useEvents} from '../simulation/hooks'
+import {useNow} from '../app/clock'
+
+export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
+  const Icon=e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
+  return <span className={'event-icon side-'+(e.side??'neutral')}>{e.unit_type?<Mini kind={e.unit_type} size={size} animate={false}/>:<Icon size={18}/>}</span>
+}
+export function eventDate(e:WarEvent){
+  const prefix=e.timeBasis==='publication'?'Published ':e.timeBasis==='estimate'?'About ':''
+  const date=dateOf(e.timestamp)
+  const range=e.precision==='range'&&e.end
+  return prefix+date+(e.precision==='minute'?' · '+atUTC(e.timestamp)+' UTC':range?date===dateOf(range)?' · '+atUTC(e.timestamp)+'–'+atUTC(range)+' UTC':' – '+dateOf(range):'')
+}
+function Gauge({r,training}:{r:Reading;training:boolean}){
+  const [detail,setDetail]=useState(false)
+  const l=level(r.score)
+  return <section className="gauge">
+    <button aria-expanded={detail} className="gauge-header" onClick={()=>setDetail(!detail)}>
+      <h2>Escalation<ChevronDown size={14} className={detail?'rotated':''}/></h2>
+      <span style={{color:l.color}}>{l.name} <strong>{r.score}</strong><small>/ 100</small></span>
+    </button>
+    <div role="meter" aria-label="Escalation" aria-valuenow={r.score} aria-valuemin={0} aria-valuemax={100} className="gauge-line"><i style={{left:r.score+'%'}}/></div>
+    <div className="gauge-date">{training?'Simulation':r.coverage?'Updated':'UCDP baseline through'} {dateOf(r.asOf)}{(r.coverage>0||training)&&' · '+atUTC(r.asOf)+' UTC'}</div>
+    {detail&&<div className="signals">
+      {(['velocity','kinetic','rhetoric'] as const).map((key,i)=><div className="row-between" key={key}><span>{['News velocity','Kinetic activity','Rhetoric intensity'][i]}</span><b>{r[key]??'Unavailable'}</b></div>)}
+      <button className="link" onClick={()=>store().set({section:'sources'})}>How this works <ChevronRight size={13}/></button>
+    </div>}
+  </section>
+}
+function Chapter({c,time}:{c:Conflict;time:number}){
+  const frames=useStore(s=>s.snapshots)
+  const snap=snapshotAt(frames,time)
+  const first=frames[0]
+  if(c.shortOperation)return <div className="chapter"><h2>Operation Absolute Resolve</h2><p>The US briefing places authorization at 03:46 UTC and departure over water at 08:29 UTC. No change of territorial control is inferred.</p></div>
+  if(!snap&&!first)return <div className="chapter"><p>{Date.parse(c.firstRecord)>time?'The first available event is dated '+dateOf(c.firstRecord)+'. ':''}No territorial series is available for this conflict.</p></div>
+  const name=c.mode==='archive'?'Reconstructed control':c.mode==='simulation'?'Simulated control':'VIINA · Generalized control'
+  return <div className="chapter">
+    <div className="row-between"><h2>{snap?snap.label:'Before first snapshot'}</h2><button aria-label="Territory sources" title="Territory sources" onClick={()=>store().set({section:'sources'})}><Info size={15}/></button></div>
+    <p>{name}{snap&&snap.label!==dateOf(snap.timestamp)?' · '+dateOf(snap.timestamp):''}</p>
+  </div>
+}
+function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:number;replay:boolean}){
+  const phase=useStore(s=>s.phase)
+  const selected=useStore(s=>s.focus?.id)
+  const [limit,setLimit]=useState(24)
+  const n=eventCursor(events,time),archive=c.mode==='archive'
+  const display=archive?events:events.slice(Math.max(0,n-limit),n).reverse()
+  const current=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    if(archive&&current.current&&store().playing)current.current.scrollIntoView({block:'nearest',behavior:'instant'})
+  },[n,archive])
+  if(phase==='loading')return <p className="inner-note">Loading timeline…</p>
+  if(phase==='error')return <div className="inner-note"><p>The history file could not be loaded.</p><button className="link" onClick={()=>window.location.reload()}>Reload</button></div>
+  return <div className="activity">
+    <div className="row-between activity-head"><h2>{archive?'Campaign events':replay?'Events to this point':c.mode==='simulation'?'Simulation log':'Latest events'}</h2>
+      <button className="link" onClick={()=>store().set({section:'sources'})}>{archive?'Sources':replay?'Coverage':c.mode==='simulation'?'5 min cycle':'Data notes'}<Info size={13}/></button></div>
+    {!display.length&&<p className="inner-note">No events recorded by this date.{events[0]&&<><br/><button className="link" onClick={()=>store().seek(events[0].timestamp)}>Go to {dateOf(events[0].timestamp)} <ArrowRight size={14}/></button></>}</p>}
+    {display.map((e,i)=><button key={e.id} ref={archive&&i===n-1?current:null} className={'event-row '+(selected===e.id||archive&&i===n-1?'current ':'')+(archive&&i>=n?'future':'')}
+      onClick={()=>{if(archive)store().seek(e.timestamp);store().showEvent(e)}}>
+      <EventIcon e={e}/>
+      <span className="event-text"><small>{eventDate(e)}</small><b>{e.title}</b><span>{e.actor}</span></span>
+      <ChevronRight size={14}/>
+    </button>)}
+    {!archive&&n>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+30)}>Earlier events<ChevronDown size={14}/></button>}
+  </div>
+}
+export function ArticleLink({a}:{a:NewsArticle}){
+  return <External url={a.url} className="cite">{a.source} · {dateOf(a.published,true)}</External>
+}
+function Reports({live,c}:{live?:LiveState;c:Conflict}){
+  const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24)
+  const articles=live?.articles??[]
+  const filtered=filter==='All perspectives'?articles:articles.filter(x=>x.perspective===filter)
+  return <div className="reports">
+    <div className="row-between"><h2>News reports</h2><button className="link" onClick={()=>store().set({section:'coverage'})}>Source coverage <ChevronRight size={13}/></button></div>
+    <p>{c.mode==='simulation'?'Fictional bulletins from three outlets.':live?.lastCheck?'Last check '+dateOf(live.lastCheck,true)+' · '+atUTC(live.lastCheck)+' UTC':'Live feeds have not been checked yet.'}</p>
+    {articles.length>0&&<div className="select-field"><select aria-label="Report perspective" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(24)}}>
+      {['All perspectives',...new Set(articles.map(a=>a.perspective))].map(x=><option key={x}>{x}</option>)}
+    </select><ChevronDown size={14}/></div>}
+    {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3><p>Event history remains available in Overview. Check source coverage for gaps or feed errors.</p></div>}
+    {filtered.slice(0,limit).map(a=><article key={a.id} className="article">
+      <small>{a.perspective} · {dateOf(a.published,true)} {atUTC(a.published)} UTC</small>
+      <External url={a.url}>{a.title}</External><span>{a.source}</span>
+    </article>)}
+    {filtered.length>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+24)}>Earlier articles<ChevronDown size={14}/></button>}
+  </div>
+}
+function Scenarios({live}:{live?:LiveState}){
+  const outlook=live?.outlook
+  const articles=new Map((live?.articles??[]).map(a=>[a.id,a]))
+  if(!outlook||outlook.asOf+outlook.horizon*3600000<Date.now())return <div className="away"><Radio size={25}/><h3>Awaiting recent reporting</h3><p>Scenarios require current evidence. Older history alone cannot support a near-term outlook.</p><button className="link" onClick={()=>store().set({section:'coverage'})}>Check coverage <ChevronRight size={13}/></button></div>
+  const ai=!outlook.simulated&&outlook.model!=='Weighted indicators'
+  return <section className="scenarios">
+    <h2>Speculated next moves</h2>
+    <p>{outlook.simulated?'Fictional simulation':ai?'AI-generated speculation':'Indicator-based speculation'} · Next {outlook.horizon} hours</p>
+    <p>These relative weights total 100%. They are not calibrated forecasts.</p>
+    {outlook.scenarios.map((scenario,i)=>{
+      const citations=scenario.citations.map(id=>articles.get(id)).filter((a):a is NewsArticle=>!!a)
+      return <article className="prediction" key={i}>
+        <div className="row-between"><h3>{scenario.title}</h3><strong>{scenario.probability}%</strong></div>
+        <p>{scenario.reason}</p>
+        <div className="citations">{citations.map(a=><ArticleLink key={a.id} a={a}/>)}</div>
+      </article>
+    })}
+    <p className="model-note">{outlook.model} · {dateOf(outlook.asOf,true)} {atUTC(outlook.asOf)} UTC</p>
+  </section>
+}
+export function Details({c}:{c:Conflict}){
+  const now=useNow(),replay=useStore(s=>s.replay)
+  const cursor=useStore(s=>s.time)
+  const time=replay?cursor:now
+  const logged=useStore(s=>s.live[c.id])
+  const reading=useStore(s=>s.readings[c.id])
+  const sim=c.mode==='simulation',archive=c.mode==='archive'
+  const events=useEvents()
+  const currentTick=Math.floor(now/300000)*300000
+  const live=useMemo<LiveState|undefined>(()=>{
+    if(!sim||logged&&logged.seq>=currentTick&&logged.outlook)return logged
+    const {articles,records}=generateTraining(currentTick)
+    const reading=measure(c,records,articles,currentTick)
+    return {events:records.slice(-72),articles:articles.slice(0,144),reading,lastCheck:currentTick,seq:currentTick,outlook:weightedOutlook(c,reading,records,articles,currentTick)??undefined}
+  },[sim,c,currentTick,logged])
+  const panel=useStore(s=>s.panel)
+  const content=useRef<HTMLDivElement>(null)
+  useEffect(()=>{content.current?.scrollTo(0,0)},[panel,replay,c])
+  const header=c.shortOperation?dateOf(c.start)+' · 1 day':c.emerging?dateOf(c.start)+' · Reported start '+atUTC(Date.parse(c.start))+' UTC':archive?dateOf(c.start)+' – '+dateOf(c.end!):sim?'Fictional conflict · '+dateOf(c.start):'Since '+dateOf(c.start)+(c.precision==='approximate'?' · Approximate':'')
+  return <>
+    <div className="detail-top row-between">
+      <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{archive?'Archive':'All conflicts'}</button>
+      <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true})}><PanelLeftClose size={18}/></button>
+    </div>
+    <div className="identity"><Flags c={c}/><div><h1>{c.name}</h1><p>{c.parties.join(' · ')}</p></div></div>
+    <div className="clock-area">
+      <button className="anchor" onClick={()=>store().set({section:'sources'})} title={c.basis+' · See date precision'}>{replay&&!archive?<><History size={13}/>Replay · {dateOf(time)}</>:header}<Info size={13}/></button>
+      <Duration c={c} time={time}/>
+    </div>
+    {!replay&&<div className="detail-tabs">{(['overview','reports','outlook'] as Panel[]).map((key,i)=><button key={key} aria-pressed={key===panel} onClick={()=>store().set({panel:key,expanded:true})}>{['Overview','Reports','Outlook'][i]}</button>)}</div>}
+    <div className="detail-scroll" ref={content}>
+      {replay||panel==='overview'?<>
+        {!replay&&c.id==='cuba'&&<section className="briefing">
+          <h2>What we know</h2>
+          <p>Washington and Havana both acknowledge a US strike in Havana. The stated purpose and extent of damage remain separate claims.</p>
+          <button className="link" onClick={()=>{const e=events.find(o=>o.id==='cuba-onset');if(e)store().showEvent(e)}}>Compare sources <ChevronRight size={13}/></button>
+        </section>}
+        {replay?<Chapter c={c} time={time}/>:c.emerging&&!reading?.coverage?<p className="inner-note">Waiting for the first news assessment.</p>:live?.reading||reading?<Gauge r={live?.reading??reading} training={sim}/>:null}
+        <EventRows c={c} events={events} time={time} replay={replay}/>
+      </>:panel==='reports'?<Reports c={c} live={live}/>:<Scenarios live={live}/>}
+    </div>
+  </>
+}

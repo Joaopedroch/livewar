@@ -1,0 +1,43 @@
+import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent} from '../../shared/types'
+import {clamp} from '../../shared/time'
+
+const sum=(values:number[])=>values.reduce((s,n)=>s+n,0)
+const scaled=(n:number,cap:number)=>100*clamp(Math.log1p(n)/Math.log1p(cap))
+function signal(current:number,previous:number,peak:number){
+  const level=scaled(current,peak)
+  const change=clamp((current-previous)/Math.max(4,previous),-1,1)
+  return Math.round(clamp(level+change*9,0,100))
+}
+export function baseline(c:Conflict):Reading{
+  if(c.emerging)return {score:0,velocity:null,kinetic:0,rhetoric:null,asOf:Date.parse(c.start),coverage:0}
+  const cur=sum(c.trend.slice(-30)),before=sum(c.trend.slice(0,30))
+  const mentions=sum(c.mentions.slice(-30)),prev=sum(c.mentions.slice(0,30))
+  const velocity=signal(mentions,prev,320),kinetic=signal(cur,before,230)
+  return {score:Math.round(kinetic*.64+velocity*.36),kinetic,velocity,rhetoric:null,asOf:Date.parse(c.asOf+'T23:59:59Z'),coverage:0}
+}
+// Count a syndicated headline once. Average rhetoric by perspective, so prolific
+// publishers cannot increase their side's weight simply by publishing more often.
+export function measure(c:Conflict,events:WarEvent[],articles:NewsArticle[],now:number):Reading{
+  const window=3*DAY
+  const stories=new Map<string,NewsArticle>()
+  for(const a of articles)if(a.published<=now && a.published>now-2*window)stories.set(a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,''),a)
+  const news=[...stories.values()],recent=news.filter(a=>now-a.published<=window)
+  const groups=new Map<string,number[]>()
+  for(const a of recent){let g=groups.get(a.perspective)??[];g.push(a.rhetoric);groups.set(a.perspective,g)}
+  const feelings=[...groups.values()].map(s=>sum(s)/s.length)
+  const rhetoric=feelings.length?Math.round(sum(feelings)/feelings.length):null
+  const kineticEvents=events.filter(e=>e.timestamp<=now && e.timestamp>now-2*window && !['diplomatic_shift','humanitarian','ceasefire','base','statement'].includes(e.event_type))
+  const k=kineticEvents.filter(e=>now-e.timestamp<=window).length
+  const seed=baseline(c)
+  if(!news.length&&!kineticEvents.length)return seed
+  const velocity=signal(recent.length,news.length-recent.length,30)
+  const kinetic=signal(k,kineticEvents.length-k,24)
+  const support=clamp((recent.length+k)/12)
+  const historic=c.mode==='monitored'&&!c.emerging?clamp((1-support*.55)*Math.exp(-Math.max(0,now-seed.asOf)/(100*DAY)),.08,.88):0
+  const blend=(v:number,old:number)=>Math.round(v*(1-historic)+old*historic)
+  const v=blend(velocity,seed.velocity??0),f=blend(kinetic,seed.kinetic)
+  const score=Math.round((f*.5+v*.3+(rhetoric??0)*.2)/(rhetoric===null?.8:1))
+  return {score,velocity:v,kinetic:f,rhetoric,asOf:now,coverage:groups.size}
+}
+export const levels=[{name:'Critical',from:80,color:'#ff4f53'},{name:'High',from:55,color:'#ff9045'},{name:'Elevated',from:30,color:'#f7c759'},{name:'Low',from:0,color:'#6db9ed'}]
+export const level=(score:number)=>levels.find(l=>score>=l.from)??levels[3]

@@ -1,0 +1,30 @@
+[
+  {
+    "id":"cuba-onset","conflictId":"cuba","timestamp":1798441200000,"precision":"minute",
+    "event_type":"airstrike","actor":"United States","unit_type":"strike","coordinates":[-82.4,23.1],"precisionKm":25,"confidence":null,
+    "status":"corroborated","place":"Havana","title":"US airstrikes reported in Havana",
+    "summary":"Both governments acknowledged a strike. CBS News cited US officials placing the start at 02:00 in Havana. The marker covers the city, and the reported time is approximate.",
+    "source":"CBS News · Canal Caribe · Associated Press","source_urls":["https://www.cbsnews.com/news/cuba-us-military-strikes/","https://www.canalcaribe.icrt.cu/cuba-denuncia-ataque-de-aviones-militares-estadounidenses-contra-instalacion-de-las-far/","https://apnews.com/article/31f06da8fbbb543007301cf1b18bf8d1"]
+  },
+  {
+    "id":"cuba-us-statement","conflictId":"cuba","timestamp":1798442040000,"precision":"minute","timeBasis":"publication",
+    "event_type":"statement","actor":"United States","unit_type":null,"coordinates":null,"precisionKm":null,"confidence":null,
+    "status":"reported","title":"Washington gives its account of the operation",
+    "summary":"President Trump described the objective as disabling an offensive drone and missile program. The claim about the program was not independently established in the initial reports. Time shown is the publication time.",
+    "source":"Al Jazeera · Associated Press","source_urls":["https://www.aljazeera.com/news/2026/12/28/trump-says-us-launched-strike-against-cuba","https://apnews.com/article/31f06da8fbbb543007301cf1b18bf8d1"]
+  },
+  {
+    "id":"cuba-reaction","conflictId":"cuba","timestamp":1798456740000,"precision":"minute","timeBasis":"publication",
+    "event_type":"statement","actor":"Cuba","unit_type":null,"coordinates":null,"precisionKm":null,"confidence":null,
+    "status":"reported","title":"Cuba condemns the strikes and calls for vigilance",
+    "summary":"Cuban authorities denounced the use of force and urged residents to stay alert. The displayed time follows elToque’s account of the government’s public response.",
+    "source":"elToque · Agencia Cubana de Noticias","source_urls":["https://eltoque.com/estados-unidos-ataca-el-puerto-de-la-habana","https://www.acn.cu/cuba/llama-gobierno-revolucionario-al-pueblo-a-estar-movilizado-y-vigilante"]
+  },
+  {
+    "id":"cuba-impact","conflictId":"cuba","timestamp":1798459318000,"precision":"minute","timeBasis":"publication",
+    "event_type":"statement","actor":"Cuba","unit_type":null,"coordinates":null,"precisionKm":null,"confidence":null,
+    "status":"reported","title":"Cuba’s president reports one injury",
+    "summary":"Miguel Díaz-Canel reported one person wounded. This is an attributed initial account. The timestamp is the publication time, and the full extent of the damage remains uncertain.",
+    "source":"Diario de Cuba · Canal Caribe","source_urls":["https://diariodecuba.com/cuba/1798459318_70454.html","https://www.canalcaribe.icrt.cu/cuba-denuncia-ataque-de-aviones-militares-estadounidenses-contra-instalacion-de-las-far/"]
+  }
+]
