@@ -1,6 +1,7 @@
 import type {DeliveryMode} from '../shared/alerts'
 export type Job=
   | {kind:'poll';id:string;tick:number}
+  | {kind:'translate'}
   | {kind:'rollup';tick:number}
   | {kind:'bundle';id:string}
   | {kind:'review';id:string}
@@ -9,6 +10,7 @@ export type Job=
 export interface Env {
   ASSETS:Fetcher; DB:D1Database; SNAPSHOTS:R2Bucket; POLL:Queue<Job>
   STREAM:DurableObjectNamespace; EMAIL?:SendEmail
+  AI?:Ai; TRANSLATION_DAILY_LIMIT?:string
   LIVE_FEEDS:string; PUBLIC_ORIGIN:string; EMAIL_DELIVERY:DeliveryMode; EMAIL_FROM:string
   DAILY_EMAIL_LIMIT:string; ALERT_SECRET?:string; OPENAI_API_KEY?:string; OPENAI_MODEL:string; AI_DAILY_REQUEST_LIMIT?:string
   ACLED_EMAIL?:string; ACLED_PASSWORD?:string; LOCAL_DEV?:string

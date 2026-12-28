@@ -1,3 +1,4 @@
+import {presentEnglish} from './translation/display'
 import {formPaths,lookup,paths,route} from '../shared/routes'
 import {renderPage,sitemap,robots} from '../shared/pages'
 import {releaseAsset} from '../shared/release'
@@ -53,7 +54,9 @@ app.get('*',async c=>{
   if(conflict?.mode==='monitored'){
     try{
       const latest=await c.env.DB.prepare("SELECT details FROM (SELECT details,occurred,row_number() OVER (PARTITION BY occurred / 86400000 ORDER BY occurred DESC,published DESC,id DESC) AS position FROM events WHERE conflict_id=? AND occurred<=? AND status IN ('reported','corroborated','disputed') AND id NOT LIKE 'cuba-%') WHERE position=1 ORDER BY occurred DESC LIMIT 6").bind(conflict.id,Date.now()).all<{details:string}>()
-      for(const row of latest.results)updates.push(JSON.parse(row.details))
+      const events:WarEvent[]=latest.results.map(row=>JSON.parse(row.details))
+      await presentEnglish(c.env,{events})
+      updates.push(...events)
     }catch{console.warn('Recent headlines unavailable on page',conflict.id)}
   }
   const privatePage=formPaths.includes(path)

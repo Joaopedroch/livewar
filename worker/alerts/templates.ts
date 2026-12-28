@@ -1,3 +1,4 @@
+import {presentEnglish} from '../translation/display'
 import {route} from '../../shared/routes'
 import type {Env} from '../env'
 import {byId} from '../../shared/catalog'
@@ -25,7 +26,9 @@ export async function sendDigest(env:Env,email:string,token:string,category:stri
   const un=env.PUBLIC_ORIGIN+'/unsubscribe#token='+token
   const preferences=env.PUBLIC_ORIGIN+'/alerts'
   const note='These reports may be incomplete or delayed. Rely on official local authorities for emergency instructions.'
-  const blocks=events.map(e=>{
+  const entries=events.map(event=>({...event}))
+  await presentEnglish(env,{events:entries})
+  const blocks=entries.map(e=>{
     const title=(byId.get(e.conflictId)?.name??e.conflictId)+' · '+dateOf(e.timestamp)
     const link=env.PUBLIC_ORIGIN+route(e.conflictId)
     const sources=e.source_urls.filter(v=>/^https?:\/\//i.test(v)).slice(0,3)

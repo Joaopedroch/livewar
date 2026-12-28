@@ -30,7 +30,7 @@ Switch fronts without losing the date. Jump to the Somme, D-Day or the arrival o
 ## Explore
 
 - **Active conflicts** shows a globe with opening dates, elapsed time, and an escalation index. The index combines reporting volume, kinetic events and rhetoric. Missing data can depress a score.
-- **Reports** leads with explicit injury and death counts when the headline gives them. Expand a row for the publisher’s headline, attribution and timing. The Worker schedules 60 priority feeds every minute and a wider poll every five minutes. Coverage shows the last check separately from the publisher’s latest timestamp.
+- **Reports** leads with explicit injury and death counts when the headline gives them. Headlines appear in English, including reports from mixed-language feeds. Expand a row for the full headline, attribution and timing. The source link opens the original article. The Worker schedules 60 priority feeds every minute and a wider poll every five minutes. Coverage shows the last check separately from the publisher’s latest timestamp.
 - **Evidence** groups repeated headlines, common wire reports, publisher editions and shared official statements. Conflicting accounts stay visible. The overview keeps the newest development for each UTC day. Replay retains the full event record.
 - **Outlook** shows relative scenario weights for the next 72 hours. Expand a scenario for the figures behind it and the matching headlines.
 - **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1× the overview takes three minutes. Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
@@ -50,6 +50,8 @@ npm run dev
 
 Open [127.0.0.1:5173](http://127.0.0.1:5173/). To run the bundled history and simulation without polling news publishers, use `npm run dev -- --seed`. Verification email is captured in Wrangler’s local development environment. The local alert secret is generated on first run. Keep both local mail and secrets out of Git.
 
+To translate new local reports using the remote Cloudflare Workers AI binding, sign in with Wrangler and run `npm run dev -- --translate`. This uses the Cloudflare account’s inference allowance. The default local command uses cached translations and keeps new untranslated reports pending. No OpenAI key is required for translation.
+
 Run `npm run verify` for type checks, the production build, unit tests and a Worker dry run. Run `npx playwright install chromium` once and `npm run test:e2e` to exercise the interface. These tests block email submissions.
 
 See the [Cloudflare deployment guide](docs/DEPLOYMENT.md) for D1, R2, Queues, email and release checks. The checked-in configuration uses a placeholder D1 ID and disabled email delivery. OpenAI and ACLED credentials are [optional](.dev.vars.example).
@@ -61,6 +63,7 @@ See the [Cloudflare deployment guide](docs/DEPLOYMENT.md) for D1, R2, Queues, em
 | `src/globe` | MapLibre globe, local Earth tiles, deck.gl regional layers and animated models |
 | `src/components`, `src/simulation` | React interface, replay engine, evidence, alert signup |
 | `worker/ingestion`, `worker/intelligence` | RSS, structured feeds, event extraction, source matching, scoring and scenarios |
+| `worker/translation` | Language detection, English headline translation, validation and the D1 translation cache |
 | `worker/api`, `worker/realtime`, `worker/alerts` | HTTP, Durable Object WebSockets and verified subscriptions |
 | `worker/migrations` | D1 schema for conflicts, events, territory snapshots, articles, predictions and delivery state |
 | `public`, `data`, `art`, `scripts` | Static packs, curated chronology, Blender sources and data preparation |

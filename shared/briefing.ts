@@ -56,12 +56,15 @@ export function headlineFigures(title:string,language='en'):Fact[]{
   }
   return facts
 }
+export function sourceFigures(item:NewsArticle|WarEvent):Fact[]{
+  return item.translation?.figures??headlineFigures(item.title,item.language)
+}
 export function reportedFigures(e:WarEvent):Fact[]{
-  return e.status==='reported'&&(e.timeBasis==='publication'||e.timeBasis==='observation')?headlineFigures(e.title,e.language):[]
+  return e.status==='reported'&&(e.timeBasis==='publication'||e.timeBasis==='observation')?sourceFigures(e):[]
 }
 
 // Remove coverage labels, never an attribution, denial, question or estimate.
-// Retain the publisher's verbatim headline on expansion.
+// Keep the full English headline on expansion.
 export function conciseHeadline(s:string){
   const short=s.trim().replace(/^(?:🔴\uFE0F?\s*)/u,'')
     .replace(/^(?:(?:breaking news|breaking|(?:watch )?live(?: updates?)?|en vivo|en directo?|ao vivo|[úu]ltim[oa] hora|direct|updates?)\s*[:|—–-]\s*)+/i,'')
@@ -81,7 +84,7 @@ function specificClaim(a:NewsArticle){
 export function reportKey(a:NewsArticle){
   const claim=specificClaim(a)
   if(!claim)return a.id
-  const figures=headlineFigures(a.title,a.language).map(f=>f.name+f.value).join('|')
+  const figures=sourceFigures(a).map(f=>f.name+f.value).join('|')
   return [a.conflictId,dayFloor(editionAt(a)),a.origin,claim,figures].join('|')
 }
 export function commonHeadline(lead:NewsArticle,events:WarEvent[]){
@@ -103,14 +106,14 @@ export function reportLabel(lead:NewsArticle,otherCount:number){
 // A publisher may post the same story to its national and regional feeds.
 // Keep every link. A repeated title or URL must never unite independent desks.
 function editionKeys(a:NewsArticle){
-  if(!a.group||a.simulated)return [a.id]
+  if(!a.group||a.simulated||a.translation?.pending)return [a.id]
   const at=editionAt(a)
   const title=conciseHeadline(a.title).normalize('NFC').toLowerCase().replace(/\s+/g,' ')
-  const family=[a.conflictId,a.group,a.origin,a.role,a.language,[...(a.claimIds??[])].sort(),[...(a.subjects??[])].sort()]
+  const family=[a.conflictId,a.group,a.origin,a.role,a.translation?.from??a.language,[...(a.claimIds??[])].sort(),[...(a.subjects??[])].sort()]
   const keys=[JSON.stringify([...family,dayFloor(at),title])]
   // Permit modest edits to English regional headlines only at the exact same
   // revision, with the same substantive slug, lead words and no changed figures.
-  if(a.language!=='en'||ambiguous.test(title)||/\p{N}|\b(?:new|again|another|second|one|two|three|four|five|six|seven|eight|nine|ten|additional|extra|denies|didn.t|won.t|isn.t|aren.t|cannot|can.t|cancelled|reversed|resum\w*|lifted|reopened|retracted|updated)\b/u.test(title))return keys
+  if(a.translation||a.language!=='en'||ambiguous.test(title)||/\p{N}|\b(?:new|again|another|second|one|two|three|four|five|six|seven|eight|nine|ten|additional|extra|denies|didn.t|won.t|isn.t|aren.t|cannot|can.t|cancelled|reversed|resum\w*|lifted|reopened|retracted|updated)\b/u.test(title))return keys
   let path:URL
   try{path=new URL(a.url)}catch{return keys}
   const slug=path.pathname.split('/').filter(Boolean).at(-1)

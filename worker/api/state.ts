@@ -1,3 +1,5 @@
+import {presentEnglish} from '../translation/display'
+import {publisherName} from '../translation/language'
 import {editionAt} from '../../shared/time'
 import {feedSize,validChanges,type ChangeSet} from '../../shared/updates'
 import {Hono} from 'hono'
@@ -21,7 +23,7 @@ async function getFeedStatuses(env:Env,id:string){
     const active=enabled(s,env)
     const status=!active?s.kind==='acled'?'No credentials':'Disabled':current?.status??'Pending'
     const count=current?JSON.parse(current.counts)[id]??0:0
-    return {id:s.id,name:s.name,url:s.url,perspective:s.perspective,fast:!!s.fast,lastCheck:current?.checked_at??current?.last_check,
+    return {id:s.id,name:publisherName(s.name),url:s.url,perspective:s.perspective,fast:!!s.fast,lastCheck:current?.checked_at??current?.last_check,
       lastSuccess:current?.last_success,lastPublished:current?.last_published,fetchMs:current?.fetch_ms,status,note:current?.note??undefined,count}
   }).sort((a,b)=>(b.count??0)-(a.count??0)||a.name.localeCompare(b.name))
 }
@@ -79,6 +81,7 @@ api.get('/conflicts/:id',async c=>{
     }
   }
   state.updated=Math.max(0,state.events.at(-1)?.timestamp??0,...state.articles.map(editionAt))||undefined
+  await presentEnglish(env,state)
   return json(state)
 })
 // The returned rows replace precisely the requested IDs. A missing row is a
@@ -101,6 +104,7 @@ api.get('/conflicts/:id/updates',async c=>{
     seq:now,events:(events.results as {details:string}[]).map(parseEvent),
     articles:(articles.results as Parameters<typeof parseArticle>[0][]).map(parseArticle).filter(a=>!otherEpisode(id,a.title))
   }
+  await presentEnglish(c.env,patch)
   return json(patch)
 })
 api.get('/conflicts/:id/events',async c=>{
@@ -111,7 +115,9 @@ api.get('/conflicts/:id/events',async c=>{
   const before=key?Number(date):Date.now()+1
   const query=await stmt(c.env,'SELECT details,occurred,id FROM events WHERE conflict_id=? AND (occurred,id)<(?,?) ORDER BY occurred DESC,id DESC LIMIT 501',id,before,marker??'').all<{details:string;occurred:number;id:string}>()
   const records=query.results.slice(0,500),last=records.at(-1)
-  return json({events:records.map(parseEvent).reverse(),next:query.results.length>500&&last?last.occurred+':'+last.id:null})
+  const events=records.map(parseEvent).reverse()
+  await presentEnglish(c.env,{events})
+  return json({events,next:query.results.length>500&&last?last.occurred+':'+last.id:null})
 })
 // Page through all reports behind a single claim on demand. This only exposes
 // public citation fields. Article bodies, object keys and job metadata stay private.
@@ -121,16 +127,17 @@ api.get('/conflicts/:id/events/:event/sources',async c=>{
   if(cursor!==undefined&&!/^\d{1,15}:[a-f0-9]{40}$/.test(cursor))return json({error:'Invalid cursor'},400)
   const [stamp,marker]=cursor?.split(':')??[]
   const before=cursor?Number(stamp):Date.now()+1
-  const rows=await stmt(c.env,`SELECT a.id,a.publisher,a.url,a.title,coalesce(a.observed_update,a.revised,a.published) AS published,a.observed_update IS NOT NULL AS observed,
+  const rows=await stmt(c.env,`SELECT a.id,a.publisher,a.url,a.title,a.language,coalesce(a.observed_update,a.revised,a.published) AS published,a.observed_update IS NOT NULL AS observed,
     CASE WHEN e.independent_key LIKE 'statement:%' OR e.independent_key LIKE 'wire:%' THEN substr(e.independent_key,instr(e.independent_key,':')+1) END AS origin,
     CASE WHEN a.source_role='context' OR e.independent_key='context' OR e.stance NOT IN ('dispute','report') THEN 'context' ELSE e.stance END AS stance
     FROM event_evidence e JOIN news_articles a ON a.id=e.article_id JOIN events v ON v.id=e.event_id
     WHERE e.event_id=? AND v.conflict_id=? AND a.conflict_id=? AND a.simulated=0
     AND (coalesce(a.observed_update,a.revised,a.published),a.id)<(?,?)
     ORDER BY coalesce(a.observed_update,a.revised,a.published) DESC,a.id DESC LIMIT 21`,event,id,id,before,marker??'')
-    .all<LinkedArticle&{id:string}>()
+    .all<LinkedArticle&{id:string;language:string}>()
   const page=rows.results.slice(0,20),last=page.at(-1)
-  const result:EvidencePage={items:page.map(({id,observed,...item})=>({...item,observed:observed?true:undefined})),next:rows.results.length>20&&last?last.published+':'+last.id:null}
+  await presentEnglish(c.env,{items:page})
+  const result:EvidencePage={items:page.map(({id,observed,language,...item})=>({...item,observed:observed?true:undefined})),next:rows.results.length>20&&last?last.published+':'+last.id:null}
   return json(result)
 })
 api.get('/conflicts/:id/territory',async c=>{

@@ -7,6 +7,7 @@ import {byId as catalog} from '../../shared/catalog'
 import {DAY} from '../../shared/types'
 import {stmt,type Env,batch} from '../env'
 import {eventStatement} from '../storage'
+import {queueHeadlines} from '../translation/queue'
 import type {WarEvent,NewsArticle} from '../../shared/types'
 import {augment} from '../intelligence/provider'
 import {clusterId,consolidate,judgeVersion,needsReview,pendingReview,observedAnnouncement,openingClaims,originOf,publisherGroup,reviewed,type Claim,type Evidence} from './judging'
@@ -175,8 +176,18 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
     }
     // Preserve normalized editions and evidence, not article bodies or markup.
     await env.SNAPSHOTS.put(key,JSON.stringify(history),{httpMetadata:{contentType:'application/json'}})
-    for(let i=0;i<writes.length;i+=10)await env.DB.batch(writes.slice(i,i+10).flat())
+    let translations=false
+    for(let i=0;i<writes.length;i+=10){
+      const group=writes.slice(i,i+10).flat()
+      const cache=queueHeadlines(env,fresh.slice(i,i+10).map(r=>r.article),now)
+      const result=await env.DB.batch(cache?[...group,cache]:group)
+      if(cache&&result.at(-1)?.meta.changes)translations=true
+    }
     await reconcile(env,[...affected],now)
+    // Let the feed publish immediately. The next minute's scan also picks up
+    // pending titles if the queue is temporarily unavailable.
+    if(translations&&env.AI&&env.TRANSLATION_DAILY_LIMIT!=='0')
+      await env.POLL.send({kind:'translate'}).catch(()=>{})
     for(const id of affected)ids.add(id)
   }
   return {conflicts:[...conflicts],ids:[...ids],articleIds:[...articleIds],note,latestKey}

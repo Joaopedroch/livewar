@@ -1,3 +1,4 @@
+import {sourceLanguage} from '../translation/language'
 import type {Source} from './sources'
 import type {Entry} from './feed'
 import {normalizeURL} from './feed'
@@ -128,7 +129,8 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   const at=editionAt(entry)
   const id=await fingerprint(c.id+'|'+url)
   const actors=mentioned(c,title+' '+description)
-  const article:NewsArticle={id,conflictId:c.id,title,url,source:s.name,perspective:s.perspective,language:s.language,published,fetched:now,rhetoric:tone(title),subjects:actors}
+  const language=s.kind==='rss'?sourceLanguage(title,s.language):'en'
+  const article:NewsArticle={id,conflictId:c.id,title,url,source:s.name,perspective:s.perspective,language,published,fetched:now,rhetoric:tone(title),subjects:actors}
   const hash=await fingerprint(fold(title).replace(/\s+/g,''))
   const candidate:Candidate={c,entry,article,fingerprint:hash,source:s,stance:'context'}
   const cleanTitle=fold(title)
@@ -158,7 +160,7 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   const actorList=mentioned(c,title)
   const actor=actorList.length?actorList.join(' · '):'Attribution pending'
   candidate.stance=disputed?'dispute':'report'
-  candidate.event={id:'article-'+id,conflictId:c.id,title,language:s.language,actor,event_type,unit_type:unitFor[event_type],published:at,timestamp:at,precision:'minute',timeBasis:entry.observedUpdate?'observation':'publication',
+  candidate.event={id:'article-'+id,conflictId:c.id,title,language,actor,event_type,unit_type:unitFor[event_type],published:at,timestamp:at,precision:'minute',timeBasis:entry.observedUpdate?'observation':'publication',
     coordinates:null,precisionKm:null,confidence:null,...loc,source_urls:[url],source:s.name,status:disputed?'disputed':'reported',articleIds:[id],
   }
   return candidate

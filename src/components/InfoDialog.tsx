@@ -52,6 +52,7 @@ function Methods(){
         <button className="link" onClick={()=>store().set({section:'coverage'})}>View coverage and gaps <ChevronRight size={14}/></button>
       </section>
       <details className="method"><summary>How reports are checked</summary>
+        <p>Headlines are translated into English automatically. Source links open the original reports.</p>
         <p>Corroboration requires two independent accounts, including one press source, that agree on incident, actor, area and six-hour window. Wire copies, shared publishers and repeated official claims count once when identifiable.</p>
         <p>Contradictions flag a claim for review. Agreement on an incident does not verify its purpose or casualty totals.</p>
         <p>Locations are approximate. Only simulations and historical reconstructions show illustrative routes. Follow local emergency warnings.</p>

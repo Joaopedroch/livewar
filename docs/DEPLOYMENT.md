@@ -43,6 +43,19 @@ An open conflict loads a full snapshot from `/api/conflicts/:id`. The WebSocket 
 
 Poll completion refreshes the global scores. Each minute Cuba also refreshes its full snapshot. Other active views refresh the full snapshot at the five-minute rollup. Large imports, reconnects, returning to a hidden tab and failed incremental reads trigger a fresh snapshot. To check a live update, keep Reports open and inspect the WebSocket frames, the updates response and the rendered headline. Publication time and the time a browser receives an update are separate measurements.
 
+### English news
+
+The `AI` binding calls [Workers AI](https://developers.cloudflare.com/workers-ai/configuration/bindings/) from the queue. The production Worker uses `TRANSLATION_DAILY_LIMIT` to cap translation requests at 1,000 per UTC day. Each attempt counts, including retries. Set it to zero to pause inference. This limit is independent of email delivery and optional OpenAI extraction. Check [Cloudflare usage and pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) when changing the limit.
+
+Apply `0008_english.sql` before deploying. It queues existing non-English headlines. The scheduler checks stored articles in pages of 300 for mixed-language feeds. Fresh editions queue immediately. Repeated titles reuse the D1 result. Queue leases expire after two minutes and rejected results retry with backoff. An English-only status remains available while a job is pending. To inspect pending work without exposing source text, run this query against D1.
+
+```sql
+SELECT language, failure, COUNT(*) AS waiting, MIN(datetime(next_try/1000,'unixepoch')) AS next_utc
+FROM headline_translations WHERE english IS NULL GROUP BY language, failure;
+```
+
+Local `npm run dev` disables inference. `npm run dev -- --translate` connects just the AI binding remotely and keeps D1, R2, the queue and email local. The simulation-only mode never calls Workers AI.
+
 ### Historical packs
 
 The loader reads bundled history and writes versioned copies to R2. When changing a pack, increment `edition` in [storage.ts](../worker/storage.ts), rebuild and verify the corresponding `/api/packs/history/:id` or `/api/packs/territory/:id` response after the next cycle. Preserve previous packs for rollback.

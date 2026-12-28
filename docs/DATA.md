@@ -54,13 +54,17 @@ Modern street detail uses [OpenFreeMap](https://openfreemap.org/), [© OpenMapTi
 
 [The source registry](../worker/ingestion/sources.ts) identifies original feeds, languages and publisher perspectives. A perspective label describes the outlet. It does not imply the outlet speaks for every party. Feed headlines remain attributable to their publishers. R2 holds normalized records and source links. Full articles and private subscription addresses are excluded from those snapshots.
 
+News appears in English. A [per-headline check](../worker/translation/language.ts) catches mixed-language feeds. The Worker sends only the headline to [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/) for translation and validates the reply before saving it in D1. It checks numbers, questions, denials, script and formatting. Names and wording can still be mistranslated. Links open the original report.
+
+The [display layer](../worker/translation/display.ts) applies English text after matching and attribution. Live updates, replay, evidence pages, search-indexable HTML and alert messages use the same cached edition. A missing translation leaves the event type or a brief English status while the job retries. Translation never supplies new corroboration.
+
 The fast group runs once per minute. All RSS feeds are scheduled every five minutes. Publisher delays and errors appear under **Source coverage**. Revised editions keep the original publication time. A correction can retire a generated event and withdraw its eligibility for alerts.
 
 The event panel shows the most relevant references first. **More reports** loads the rest of the linked coverage in batches of 20. The [claim judge](../worker/ingestion/judging.ts) groups publishers and shared attributions. A speaker or news agency may be quoted by many outlets. The independent account count is a conservative estimate based on available headline, byline and feed excerpts. The word “corroborated” refers to the matched event, not to every detail in an article.
 
-The [briefing](../shared/briefing.ts) shows explicit counts and qualifiers such as “at least” when the [language rules](../shared/counts.ts) recognize them. Unclear figures stay in the original headline. LiveWar never sums headlines into a casualty total.
+The [briefing](../shared/briefing.ts) shows explicit counts and qualifiers such as “at least” when the [language rules](../shared/counts.ts) recognize them. Counts come from the original text. Unclear figures stay out of the totals. LiveWar never sums headlines into a casualty total.
 
-**Reports** groups coverage of one attributed claim on the same UTC day. Different counts and speakers stay separate. **Editions** groups matching copies from one publisher family. National and regional headlines with small edits can share a row when the story slug, revision time, attribution and subject match. Filtering by perspective takes place before grouping. Expand any group for the original headlines and links.
+**Reports** groups coverage of one attributed claim on the same UTC day. Different counts and speakers stay separate. **Editions** groups matching copies from one publisher family. National and regional headlines with small edits can share a row when the story slug, revision time, attribution and subject match. Filtering by perspective takes place before grouping. Expand any group for the full English headlines and original links.
 
 The [indicator model](../worker/intelligence/predictions.ts) samples up to 100 distinct recent headlines from the previous seven days. The numbers add to 100 and describe relative scenario weights. Headlines with broken ties and failed talks are excluded from positive negotiation signals. Citations link to matching reports when available. Model-generated scenarios are labeled separately.
 

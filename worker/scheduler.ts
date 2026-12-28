@@ -1,3 +1,4 @@
+import {scheduleTranslations,translateNext} from './translation/queue'
 import {validChanges} from '../shared/updates'
 import {DAY,PERIOD} from '../shared/types'
 import {byId} from '../shared/catalog'
@@ -33,6 +34,7 @@ export async function schedule(env:Env,at:number){
   // If a task fails repeatedly, publish a partial roll-up before the next cycle.
   await env.POLL.send({kind:'rollup',tick},{delaySeconds:due.length?(full?115:44):0})
   await stmt(env,'UPDATE ingest_runs SET enqueued=? WHERE tick=?',Date.now(),tick).run()
+  await scheduleTranslations(env,at).catch(()=>console.warn('Translation queue unavailable'))
   await purgeSignups(env,at)
   if(tick%3600000===0)await cleanExpired(env,at)
 }
@@ -124,6 +126,7 @@ async function finalize(env:Env,tick:number){
   await publish(env,{kind:'data',checked:tick,ids:full?[...byId.keys()]:['cuba']}).catch(()=>{})
 }
 async function handle(env:Env,job:Job){
+  if(job.kind==='translate')return translateNext(env)
   if(job.kind==='review'){
     const source=sourceIndex.get(job.id)
     if(source?.kind==='rss')await reviewExisting(env,source,Date.now())

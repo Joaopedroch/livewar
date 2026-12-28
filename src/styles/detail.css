@@ -134,9 +134,10 @@
 .briefing .link{font-size:12px;gap:3px}
 .event-text em,.evidence-corroborated{font-style:normal;color:#85d7b8}
 .event-text em.challenge,.evidence-disputed{color:#efb473}
-.event-focus{overscroll-behavior:contain;display:flex;flex-direction:column;overflow:hidden;padding:0;max-width:none;width:338px}
-.focus-row{padding:16px 38px 0 16px}
-.focus-row h2{margin:0 0 2px;letter-spacing:-.03em;line-height:1.32;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.event-focus{overscroll-behavior:contain;display:flex;flex-direction:column;overflow:auto;padding:0;max-width:none;width:338px}
+.focus-row{padding:16px 38px 0 16px;flex-shrink:0}
+.focus-row>div{min-width:0}
+.focus-row h2{margin:0 0 2px;letter-spacing:-.03em;line-height:1.32;overflow-wrap:anywhere}
 .event-focus .time-stamp{font-size:11.5px}
 .focus-row .plain-btn{top:12px;right:9px}
 .focus-row .event-icon{width:37px;height:37px;border-radius:10px}

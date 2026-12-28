@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
-import {claimTabs,conciseHeadline,headlineFigures,groupedReports,reportKey,commonHeadline,reportLabel} from '../../shared/briefing'
+import {claimTabs,conciseHeadline,sourceFigures,groupedReports,reportKey,commonHeadline,reportLabel} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
 import {latestByDay} from '../../shared/daily'
 import {atUTC,dateOf,editionAt} from '../../shared/time'
@@ -139,7 +139,7 @@ export function ArticleLink({a}:{a:NewsArticle}){
 }
 function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:WarEvent[]}){
   const title=conciseHeadline(a.title)
-  const facts=a.simulated||a.role==='context'?[]:headlineFigures(a.title,a.language)
+  const facts=a.simulated||a.role==='context'?[]:sourceFigures(a)
   const at=editionAt(a)
   const grouped=related.length>0
   const heading=grouped?commonHeadline(a,events):title

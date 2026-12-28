@@ -9,6 +9,7 @@ process.env.WRANGLER_SEND_METRICS='false'
 const bin=cmd=>path.resolve('node_modules/.bin/'+cmd)
 if(!existsSync('.dev.vars'))writeFileSync('.dev.vars','ALERT_SECRET='+randomBytes(32).toString('hex')+'\n',{mode:0o600,flag:'wx'})
 const feeds=process.env.LIVE_FEEDS!=='false'&&!process.argv.includes('--seed')
+const translate=feeds&&process.argv.includes('--translate')
 const children=[]
 let exiting=false,clock
 function close(code=0){
@@ -28,7 +29,7 @@ function serve(cmd,args){
 execFileSync(bin('vite'),['build'],{stdio:['ignore','ignore','inherit']})
 execFileSync(bin('wrangler'),['d1','migrations','apply','livewar','--local'],{stdio:'inherit'})
 const local='http://127.0.0.1:8787'
-serve('wrangler',['dev','--local','--port','8787','--ip','127.0.0.1','--var','LOCAL_DEV:true','--var','EMAIL_DELIVERY:local','--var','PUBLIC_ORIGIN:http://127.0.0.1:5173','--var','LIVE_FEEDS:'+String(feeds)])
+serve('wrangler',['dev',...(translate?[]:['--local','--var','TRANSLATION_DAILY_LIMIT:0']),'--port','8787','--ip','127.0.0.1','--var','LOCAL_DEV:true','--var','EMAIL_DELIVERY:local','--var','PUBLIC_ORIGIN:http://127.0.0.1:5173','--var','LIVE_FEEDS:'+String(feeds)])
 async function schedule(){
   if(exiting)return
   try{

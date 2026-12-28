@@ -161,14 +161,14 @@ test('credit and alert choices are accessible before email confirmation',async({
   await expect(page.locator('.consent input')).not.toBeChecked()
 })
 
-test('mobile RSS groups, source language, attribution and outlook evidence',async({page})=>{
+test('mobile RSS groups show English translations, attribution and outlook evidence',async({page})=>{
   await fixedStream(page)
   const events=JSON.parse((await import('node:fs')).readFileSync('public/history/cuba.json','utf8'))
   const time=Date.now()-60000
   const story={conflictId:'cuba',published:time,fetched:time,rhetoric:20,origin:'statement:Cuban foreign ministry',role:'press',claimIds:['cuba-relations']}
   const articles=[
-    {...story,id:'g',title:'Kuba bricht diplomatische Beziehungen zu USA ab',language:'de',source:'Desk A',url:'https://a.example/one',perspective:'German reports'},
-    {...story,id:'s',title:'Cuba rompe relaciones diplomáticas con Estados Unidos',language:'es',source:'Desk B',url:'https://b.example/two',perspective:'Spanish reports'},
+    {...story,id:'g',title:'Cuba cuts diplomatic ties with the US',language:'en',translation:{from:'de',figures:[]},source:'Desk A',url:'https://a.example/one',perspective:'German reports'},
+    {...story,id:'s',title:'Cuba breaks diplomatic relations with the United States',language:'en',translation:{from:'es',figures:[]},source:'Desk B',url:'https://b.example/two',perspective:'Spanish reports'},
     {...story,id:'n',title:'Live updates: President reports one person wounded',claimIds:['cuba-impact'],origin:'statement:Cuban presidency',language:'en',source:'Desk C',url:'https://c.example/three',perspective:'US reports'}
   ]
   const outlook={asOf:time,model:'Weighted indicators',horizon:72,scenarios:[

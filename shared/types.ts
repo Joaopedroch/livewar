@@ -21,6 +21,10 @@ export interface Assessment {
   independent:number; publishers?:number; total:number; disputed:number; opposing?:number; checked:number; reason:string
   sources:{publisher:string;url:string;published:number;observed?:boolean;weight:'counted'|'same origin'|'dispute'|'context';origin?:string}[]
 }
+// Figures are parsed from the original edition before the title is translated.
+export interface Translation {
+  from:string; pending?:boolean; figures:{name:string;value:string;kind?:'reported'|'disputed'|'corroborated'}[]
+}
 export interface LinkedArticle {
   url:string; publisher:string; title:string; published:number; observed?:boolean; origin?:string
   stance:'report'|'dispute'|'context'
@@ -28,7 +32,7 @@ export interface LinkedArticle {
 export type EvidencePage={items:LinkedArticle[];next:string|null}
 export type Relations={action:'sever'|'suspend'|'restore';partner:string}
 export interface WarEvent {
-  relations?:Relations; language?:string
+  relations?:Relations; language?:string; translation?:Translation
   assessment?:Assessment; model?:Model; theater?:string
   id:string; conflictId:string; timestamp:number; end?:number; published?:number; event_type:EventType
   unit_type:Unit|null; actor:string; title:string; coordinates:LonLat|null; precisionKm:number|null
@@ -37,6 +41,7 @@ export interface WarEvent {
   timeBasis?:'publication'|'estimate'|'observation'; summary?:string; path?:LonLat[]; side?:number; weight?:number; place?:string; articleIds?:string[]
 }
 export interface NewsArticle {
+  translation?:Translation
   id:string; conflictId:string; title:string; url:string; source:string; perspective:string
   language:string; published:number; fetched:number; rhetoric:number; simulated?:boolean; subjects?:string[]; claimIds?:string[]
   firstSeen?:number; revised?:number; observedUpdate?:number; origin?:string; revision?:number; role?:SourceRole; group?:string
