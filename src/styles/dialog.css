@@ -75,3 +75,18 @@
 .creator:hover img{opacity:1}
 @media(max-width:760px){.creator>span{width:clamp(92px,32vw,127px)}}
 @media(max-width:340px){.rail footer a.creator{font-size:10px;gap:4px}.creator>span{width:83px}}
+
+.dialog-content .method{border-top:1px solid var(--line);font-size:13px}
+.method summary{padding:14px 0;font-weight:555;color:#d9e8fe;cursor:pointer}
+.method summary:hover{color:white}
+.method summary::marker{font-size:.86em;color:#93a9c5}
+.method[open]{padding-bottom:14px}
+.dialog-content section:has(.method){padding-bottom:0}
+.dialog-content section>.method:first-of-type{margin-top:14px}
+.dialog-content .map-ref{font-size:13px;font-weight:520;display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding-block:12px}
+.map-ref+.map-ref{border-top:1px solid var(--line)}
+.map-ref small{display:block;color:var(--muted);font-size:11.5px;font-weight:400;margin-top:3px}
+.map-ref a{font-size:12px;max-width:42%;text-align:right}
+.map-ref button{text-align:left;justify-content:flex-start}
+.map-ref button:hover{color:var(--blue)}
+.map-ref button svg{flex:none}

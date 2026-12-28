@@ -1,5 +1,5 @@
 import type {Map as MapGL,LayerSpecification,ExpressionSpecification as Expr} from 'maplibre-gl'
-import type {Toggles} from '../app/store'
+import {store,type Toggles} from '../app/store'
 
 // Vector detail is requested only when the camera approaches a region. The
 // underlying Earth and relief layers stay available while tiles arrive.
@@ -53,7 +53,7 @@ export function streetVisibility(map:MapGL,t:Toggles,fictional:boolean,archive:b
   const on=t.streets&&!fictional
   for(const layer of details){
     const labels=layer.id.endsWith('-label')
-    const visible=on&&(!labels||t.labels&&!(archive&&layer.id==='street-town-label'))&&(layer.id!=='street-borders'||t.borders)
+    const visible=on&&(!labels||t.labels&&!(archive&&layer.id==='street-town-label'))&&(layer.id!=='street-borders'||t.borders&&!(archive&&store().selected?.views))
     if(map.getLayer(layer.id))map.setLayoutProperty(layer.id,'visibility',visible?'visible':'none')
   }
   for(const id of basic)if(map.getLayer(id))map.setLayerZoomRange(id,id==='coast'||id==='borders'?0:id==='city-names'||id==='lakes'?4.65:5,on?8.1:24)

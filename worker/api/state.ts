@@ -92,7 +92,7 @@ api.get('/conflicts/:id/events',async c=>{
 api.get('/conflicts/:id/territory',async c=>{
   const id=c.req.param('id')
   if(!byId.has(id))return json({error:'Unknown conflict'},404)
-  const results=await stmt(c.env,'SELECT at_utc AS timestamp,frame_index AS frame,label,source,status FROM territory_snapshots WHERE conflict_id=? ORDER BY at_utc',id).all()
+  const results=await stmt(c.env,'SELECT at_utc AS timestamp,frame_index AS frame,label,source,status,theater,valid_until AS until FROM territory_snapshots WHERE conflict_id=? ORDER BY at_utc,frame_index',id).all()
   return json({snapshots:results.results,url:'/api/packs/territory/'+id})
 })
 api.get('/packs/:kind/:id',c=>servePack(c.env,c.req.param('kind'),c.req.param('id'),c.req.header('if-none-match')))

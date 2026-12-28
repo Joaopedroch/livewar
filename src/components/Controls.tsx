@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {Layers,LocateFixed,Plus,Minus,Maximize2,Minimize2,Info,Compass,Hand,Orbit,Check,Radio,BookOpen} from 'lucide-react'
 import {useNow} from '../app/clock'
 import {atUTC,dateOf} from '../../shared/time'
+import {hasTerritory} from '../../shared/territory'
 import {levels} from '../../worker/intelligence/escalation'
 import {store,useStore,type Toggles} from '../app/store'
 import {Tick} from './Shared'
@@ -9,11 +10,11 @@ export function IconButton({title,click,children,on=false}:{title:string;click:(
   return <button aria-label={title} title={title} className={'tool '+(on?'chosen':'')} onClick={click}>{children}</button>
 }
 function Status(){
-  const now=useNow(),sel=useStore(s=>s.selected),stream=useStore(s=>s.stream),replay=useStore(s=>s.replay),checked=useStore(s=>s.checked)
+  const time=useStore(s=>s.replay?s.time:0),now=useNow(),sel=useStore(s=>s.selected),stream=useStore(s=>s.stream),replay=useStore(s=>s.replay),checked=useStore(s=>s.checked)
   return <button className="status glass" onClick={()=>store().set({section:'sources'})} title="Time and data sources">
     <i className={replay?'blue':sel?.mode==='simulation'?'purple':stream!=='connected'?'amber':''}/>
     <b>{replay?'Replay':sel?.mode==='simulation'?'Simulation':stream==='connected'?'Live':stream==='connecting'?'Connecting':'Snapshot'}</b>
-    <span>{atUTC(now,true)} UTC</span>
+    <span>{replay?dateOf(time):atUTC(now,true)+' UTC'}</span>
   </button>
 }
 const options:[keyof Toggles,string][]=[['lights','Earth imagery'],['borders','Borders'],['labels','Place names'],['markers','Conflict markers'],['control','Territory'],['units','3D units'],['paths','Movement paths'],['rings','Event rings'],['streets','Street detail']]
@@ -33,7 +34,7 @@ export function Controls(){
     <IconButton title="Map layers" click={()=>setOpen(!open)} on={open}><Layers/></IconButton>
     {document.fullscreenEnabled&&<IconButton title={full?'Exit full screen':'Full screen'} click={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.documentElement.requestFullscreen()}}>{full?<Minimize2/>:<Maximize2/>}</IconButton>}
     {open&&<div className="layers glass"><strong>Map layers</strong>
-    {options.filter(([key],i)=>i<3||key==='streets'&&chosen?.mode!=='simulation'||(!chosen?key==='markers':i>3)).filter(([key])=>chosen?.mode!=='simulation'||!['borders','streets'].includes(key)).filter(([key])=>key!=='control'||['ukraine','falklands','gulf','strait'].includes(chosen?.id??'')).map(([key,title])=><button key={key} role="switch" aria-checked={t[key]} onClick={()=>store().setToggle(key)}>{title}<Tick on={t[key]}/></button>)}
+    {options.filter(([key],i)=>i<3||key==='streets'&&chosen?.mode!=='simulation'||(!chosen?key==='markers':i>3)).filter(([key])=>chosen?.mode!=='simulation'||!['borders','streets'].includes(key)).filter(([key])=>key!=='control'||hasTerritory(chosen?.id??'')).map(([key,title])=><button key={key} role="switch" aria-checked={t[key]} onClick={()=>store().setToggle(key)}>{key==='borders'&&chosen?.views?chosen.id==='ww1'?'1914 borders':chosen.id==='ww2'?'1938 borders':'Country outline':title}<Tick on={t[key]}/></button>)}
     <button className="help-link" onClick={()=>{setOpen(false);store().set({section:'guide'})}}><BookOpen size={15}/>Map guide</button></div>}</div></div>
     <div className="nav-tools">
       <div className="tool-set glass">

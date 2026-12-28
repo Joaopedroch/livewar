@@ -5,11 +5,12 @@ import {AmbientLight,DirectionalLight,LightingEffect,type Layer,type PickingInfo
 import {PathLayer,ScatterplotLayer,GeoJsonLayer} from '@deck.gl/layers'
 import {TripsLayer} from '@deck.gl/geo-layers'
 import {ScenegraphLayer} from '@deck.gl/mesh-layers'
-import {DAY,type Unit,type Conflict,type WarEvent,type Snapshot,type LonLat} from '../../../shared/types'
+import {DAY,type Model,type Conflict,type WarEvent,type Snapshot,type LonLat} from '../../../shared/types'
 import {dateOf,atUTC,clamp} from '../../../shared/time'
 import {simUnits} from '../../../data/simulated/strait'
 import {store,useStore,type Toggles,isSmall} from '../../app/store'
-import {mapEvents,samplePath,snapshotAt} from '../../simulation/engine'
+import {mapsAt} from '../../../shared/territory'
+import {mapEvents,samplePath} from '../../simulation/engine'
 import {useEvents} from '../../simulation/hooks'
 import {reduced} from '../camera'
 import {attachRelief} from './relief'
@@ -63,18 +64,18 @@ function selectDrawables(c:Conflict,events:WarEvent[],time:number,focus:WarEvent
   return {pins,models}
 }
 function controlLayer(frame:Snapshot){
-  return new GeoJsonLayer({id:'territory',data:frame.data,pickable:false,filled:true,stroked:true,
-    getFillColor:f=>color(f.properties?.side,f.properties?.side===0?45:72),
-    getLineColor:f=>f.properties?.side===-1?[255,224,175,238]:color(f.properties?.side,178),
+  return new GeoJsonLayer({id:'territory-'+(frame.theater??'all'),data:frame.display??frame.data,pickable:false,filled:true,stroked:true,
+    getFillColor:f=>color(f.properties?.side,f.properties?.contextKm?(f.properties.side===0?10:12):f.properties?.side===0?45:72),
+    getLineColor:f=>f.properties?.contextKm?[0,0,0,0]:f.properties?.side===-1?[255,224,175,238]:color(f.properties?.side,178),
     getLineWidth:f=>f.properties?.side===-1?2.45:1.04,lineWidthUnits:'pixels',lineJointRounded:true,
     parameters:{depthWriteEnabled:false,depthCompare:'always'}})
 }
 function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:MapGL,replay:boolean,options:Toggles,
-               frame:Snapshot|undefined,animated:boolean):Layer[]{
+               frames:Snapshot[],animated:boolean):Layer[]{
   const {pins,models}=selectDrawables(c,items,time,focus,map,replay)
   const layers:Layer[]=[]
   const tick=animated?(performance.now()%2200)/2200:.4
-  if(frame&&options.control)layers.push(controlLayer(frame))
+  if(options.control)for(const frame of frames)layers.push(controlLayer(frame))
   const spot=(p:WarEvent):Color=>p.status==='simulated'||p.status==='reconstruction'?color(p.side):p.status==='reported'?[255,196,84,219]:p.event_type==='clash'?[255,126,82,216]:[255,76,80,224]
   const depth={depthWriteEnabled:false,depthCompare:'always' as const}
   if(focus?.coordinates&&focus.precisionKm){
@@ -111,9 +112,9 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     if(targets.length)layers.push(new ScatterplotLayer<Glyph>({id:'impact',data:targets,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:12+tick*37,radiusUnits:'pixels',stroked:true,getLineWidth:2,lineWidthUnits:'pixels',getFillColor:[255,103,23,Math.round(59*(1-tick))],getLineColor:[255,146,82,Math.round(244*(1-tick))],parameters:depth}))
   }
   if(options.units){
-    const groups=new Map<Unit,Glyph[]>()
+    const groups=new Map<Model,Glyph[]>()
     for(const g of models){
-      const k=g.e.unit_type!
+      const k=g.e.model??g.e.unit_type!
       if(!groups.has(k))groups.set(k,[])
       groups.get(k)!.push(g)
     }
@@ -190,12 +191,12 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       const anim=!reduced()&&(!s.replay||s.playing)
       if(!dirty&&!anim||now-last<(isSmall()?65:42))return
       dirty=false;last=now
-      const time=s.replay?s.time:Date.now(),frame=snapshotAt(s.snapshots,time)
-      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frame,anim)
+      const time=s.replay?s.time:Date.now(),frames=mapsAt(s.snapshots,time,s.view)
+      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim)
       overlay.setProps({layers,_animate:anim})
       const d=map.getContainer().dataset
       d.deep=String(map.getZoom()>=9.6&&c.mode==='monitored')
-      d.models=String(layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frame?.id??''
+      d.models=String(layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frames.map(f=>f.id).join(',');d.view=s.view
     }
     handle=requestAnimationFrame(draw)
     return ()=>{
@@ -206,9 +207,12 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       delete map.getContainer().dataset.deep
       stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor='';overlay.finalize();release()}
   },[map,c])
-  useEffect(()=>{if(map.getLayer('replay-names'))map.setLayoutProperty('replay-names','visibility',toggles.labels?'visible':'none')},[map,toggles.labels])
+  useEffect(()=>{
+    if(map.getLayer('replay-names'))map.setLayoutProperty('replay-names','visibility',toggles.labels?'visible':'none')
+    if(map.getLayer('period-borders'))map.setLayoutProperty('period-borders','visibility',toggles.borders?'visible':'none')
+  },[map,toggles.labels,toggles.borders])
   return <>
-    {tip&&!isSmall()&&<div className="unit-tip glass" style={{left:clamp(tip.x+12,12,innerWidth-246),top:clamp(tip.y-73,12,innerHeight-107)}}>{tip.e.unit_type&&<Mini kind={tip.e.unit_type} size={36}/>}<div><b>{tip.e.title}</b><small>{tip.e.actor} · {dateOf(tip.e.timestamp,true)} {tip.e.precision==='minute'&&atUTC(tip.e.timestamp)}</small></div></div>}
+    {tip&&!isSmall()&&<div className="unit-tip glass" style={{left:clamp(tip.x+12,12,innerWidth-246),top:clamp(tip.y-73,12,innerHeight-107)}}>{tip.e.unit_type&&<Mini kind={tip.e.model??tip.e.unit_type} size={36}/>}<div><b>{tip.e.title}</b><small>{tip.e.actor} · {dateOf(tip.e.timestamp,c.mode!=='archive')} {tip.e.precision==='minute'&&atUTC(tip.e.timestamp)}</small></div></div>}
     {issue&&<div className="map-warning">One or more 3D layers could not be drawn.</div>}
   </>
 }

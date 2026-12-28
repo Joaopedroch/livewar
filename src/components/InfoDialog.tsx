@@ -1,3 +1,5 @@
+import {mapsAt} from '../../shared/territory'
+import type {Conflict,Snapshot} from '../../shared/types'
 import {useEffect,useRef,useState} from 'react'
 import {X,ArrowLeft,ChevronRight,Download} from 'lucide-react'
 import {store,useStore,type Section} from '../app/store'
@@ -7,42 +9,70 @@ import {External} from './Shared'
 import {AlertForm} from './Alerts'
 const names={sources:'Sources and methods',coverage:'Source coverage',guide:'Map guide',alerts:'Alert me',unsubscribe:'Email alerts'}
 const tabs:[Section,string][]=[['sources','Methods'],['coverage','Coverage'],['guide','Controls']]
+function ArchiveMaps({c,frames}:{c:Conflict;frames:Snapshot[]}){
+  const time=useStore(s=>s.time),view=useStore(s=>s.view)
+  const showing=mapsAt(frames,time,view)
+  const year=c.id==='ww1'?1914:c.id==='ww2'?1938:null
+  const list=(items:Snapshot[],selectable=false)=>items.map(f=><div key={f.id} className="map-ref">
+    <div>{selectable?<button onClick={()=>store().switchView(f.theater??'all',f.timestamp)}>{f.label} <ChevronRight size={13}/></button>:f.label}
+      <small>{dateOf(f.timestamp)}{f.theater!=='all'&&' · '+c.views?.find(v=>v.id===f.theater)?.name}</small>
+    </div>
+    <External url={f.url}>{f.source}</External>
+  </div>)
+  return <>
+    {showing.length?list(showing):<p>No dated map for this selection.</p>}
+    <details className="method"><summary>All dated maps ({frames.length})</summary>
+      <p>Choose a map to jump to its date.</p>
+      {list(frames,true)}
+    </details>
+    <details className="method"><summary>How to read the map</summary>
+      <p>{c.id==='vietnam'?'The first map shows military zones. Later maps cover specific fronts and documented areas of control.':'The line marks an approximate front. Shading identifies the sides close to it. Its outer edge only limits the display.'} Unshaded areas have no control estimate.</p>
+      <p>Each front changes on its own dates. Positions stay fixed until a new map or a gap. Select any event for its sources. Street detail and satellite imagery show modern geography.</p>
+      {!!year&&<p>{year} reference borders by <External url="https://github.com/aourednik/historical-basemaps">Historical Basemaps</External>. <a href={'/maps/historical/world_'+year+'.geojson'} download>GeoJSON</a> · <a href="/maps/historical/LICENSE.txt" target="_blank" rel="noreferrer">GPL 3.0</a></p>}
+      <p><a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>
+    </details>
+  </>
+}
 function Methods(){
   const c=useStore(s=>s.selected),frames=useStore(s=>s.snapshots),stream=useStore(s=>s.stream)
   const checked=useStore(s=>s.checked)
+  const archive=c?.mode==='archive'
   return <>
     {c&&<section>
       <h3>{c.name}</h3>
-      <p>{c.basis} · <External url={c.source}>{dateOf(c.start)}</External> · {atUTC(Date.parse(c.start))} UTC. {c.precision==='minute'?'The start time has minute precision.':(c.precision==='approximate'?'This is an approximate date. ':'')+'Only the date is known. The clock uses midnight UTC.'}</p>
-      <p>{c.mode==='simulation'?'Orion Strait is a fictional exercise with invented reports, units and borders. The terrain is real.':c.mode==='archive'?'The timeline covers selected historical milestones. Routes, timings and control boundaries are illustrative reconstructions. Each event links to its references.':c.emerging?'The opening timeline draws on US, Cuban and international accounts. Markers cover a broad area. News times refer to publication unless the event time is documented.':c.count.toLocaleString('en-US')+' UCDP records from '+dateOf(c.firstRecord)+' through '+dateOf(c.last)+'. Reporting may cover only part of the clock period.'}</p>
-      {frames.length>0?<p>{frames.length} dated territory snapshots, most recently {dateOf(frames.at(-1)!.timestamp)}. The map holds the last observation until the next snapshot. <a href={'/territory/'+c.id+'.json'} download>Download GeoJSON series <Download size={12}/></a></p>:c.mode==='monitored'&&<p>No verified control series is loaded for this theater.</p>}
+      <p>{c.basis} · <External url={c.source}>{dateOf(c.start)}{c.precision==='minute'?' · '+atUTC(Date.parse(c.start))+' UTC':''}</External>{c.precision!=='minute'&&(c.precision==='approximate'?' · Approximate date, clock starts at 00:00 UTC.':' · Date only, clock starts at 00:00 UTC.')}</p>
+      <p>{c.mode==='simulation'?'Orion Strait uses fictional reports, units and borders on real terrain.':archive?c.views?c.subtitle:'Reconstructed milestones. Open each event for its sources.':c.emerging?'The opening timeline draws on US, Cuban and international accounts. News times refer to publication unless the event time is documented.':c.count.toLocaleString('en-US')+' UCDP records from '+dateOf(c.firstRecord)+' through '+dateOf(c.last)+'.'}</p>
+      {c.views?<ArchiveMaps c={c} frames={frames}/>:frames.length>0?<p>{frames.length} dated maps through {dateOf(frames.at(-1)!.timestamp)}. <a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>:c.mode==='monitored'&&<p>No verified control series for this region.</p>}
     </section>}
-    <section>
-      <h3>Time and reporting</h3>
-      <p>{stream==='connected'?'The update stream is connected.':'The live update stream is unavailable. Showing stored data.'}{checked?' Last check '+dateOf(checked)+' at '+atUTC(checked)+' UTC.':''} Priority feeds are checked every minute. The wider feed network and the escalation index refresh every five minutes. Publisher delays vary. A connected stream does not mean every source is current.</p>
-      <p>For automatic corroboration, at least two distinct accounts must match on the reported incident, actor, area and six-hour window. At least one must come from the press. Matching headlines, shared publishers, wire copies and repeated official claims count once when identifiable. Explicit contradictions flag the claim for review. Corroboration covers the broad incident only.</p>
-      <p>Reports may be incomplete or disputed. Symbols indicate reported event types and generalized locations. Only simulations and historical reconstructions show illustrative routes. Email alerts are informational. Follow official local warnings for emergencies.</p>
-      <button className="link" onClick={()=>store().set({section:'coverage'})}>View coverage and gaps <ChevronRight size={14}/></button>
-    </section>
-    <section>
-      <h3>Conflict coverage</h3>
-      <p>{monitored.length} monitored conflicts and organized violence series. The catalog groups related UCDP campaigns, including state-based conflicts with recent records and selected non-state violence. It is not a definitive list of wars.</p>
-      <p>Compiled from the <External url="https://ucdp.uu.se/downloads/">Uppsala Conflict Data Program</External> GED and UCDP/PRIO Armed Conflict Dataset 26.1, with provisional Candidate events through {dateOf(datasetDate)}. Locations are rounded and event labels inferred from headlines. Sparklines show the final 30 days of the dataset.</p>
-      <p>Adapted under <External url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</External>. Gleditsch et al. (2002), Sundberg &amp; Melander (2013), Hegre et al. (2020), and <External url="https://doi.org/10.1093/jopres/xjag046">Davies, Pettersson &amp; Öberg (2026)</External>.</p>
-      <p>Ukraine control data from <External url="https://github.com/zhukovyuri/VIINA">VIINA 2.0</External>, Yuri Zhukov and Natalie Ayers (2023). Tessellations were merged and generalized. <a href="/territory/ukraine.json" download>Download the derived database</a> under <External url="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</External>. Boundaries do not imply recognition of sovereignty.</p>
-    </section>
-    <section>
-      <h3>Escalation and outlook</h3>
-      <p>The 0–100 indicator combines kinetic reports (50%), news velocity (30%) and the intensity of rhetoric (20%). The most recent 72 hours are compared with the previous 72. Repeated headlines are grouped and each reporting perspective gets equal weight for tone. Sparse samples retain some historical weight.</p>
-      <p>Without recent coverage, the dated baseline combines 30-day UCDP event counts (64%) and source mentions (36%). Critical begins at 80, high at 55, elevated at 30. Missing reports can lower the score.</p>
-      <p>The outlook shows relative weights for possible developments over 72 hours, with links to the evidence used. AI and indicator-based estimates are labeled separately. The percentages describe speculation, not validated probabilities.</p>
-    </section>
-    <section>
-      <h3>Map and artwork</h3>
-      <p>Imagery adapted from NASA Earth Observatory <External url="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">Blue Marble</External> and <External url="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</External>. These are reference images, not current satellite observations.</p>
+    {!archive&&<>
+      <section>
+        <h3>Reporting</h3>
+        <p>{stream==='connected'?'Connected':'Stored data'}{checked?' · Last check '+dateOf(checked)+' at '+atUTC(checked)+' UTC':''}</p>
+        <p>Priority feeds every minute. Other feeds and escalation every five minutes. Publication delays vary.</p>
+        <button className="link" onClick={()=>store().set({section:'coverage'})}>View coverage and gaps <ChevronRight size={14}/></button>
+      </section>
+      <details className="method"><summary>How reports are checked</summary>
+        <p>Corroboration requires two independent accounts, including one press source, that agree on incident, actor, area and six-hour window. Wire copies, shared publishers and repeated official claims count once when identifiable.</p>
+        <p>Contradictions flag a claim for review. Agreement on an incident does not verify its purpose or casualty totals.</p>
+        <p>Locations are approximate. Only simulations and historical reconstructions show illustrative routes. Follow local emergency warnings.</p>
+      </details>
+      <details className="method"><summary>Escalation and outlook</summary>
+        <p>The 0–100 score combines kinetic reports (50%), news velocity (30%) and rhetoric (20%). It compares the last 72 hours with the previous 72. Repeated headlines are grouped. Each reporting perspective has equal weight for tone.</p>
+        <p>Sparse coverage gives more weight to the historical baseline of 30-day UCDP event counts (64%) and source mentions (36%). Thresholds are 30 for elevated, 55 for high and 80 for critical.</p>
+        <p>Outlook percentages are speculative weights for the next 72 hours. Each estimate lists its sources and method.</p>
+      </details>
+      <details className="method"><summary>Conflict data and licenses</summary>
+        <p>{monitored.length} monitored conflicts and organized violence series. The catalog groups related UCDP campaigns and selected non-state violence. Coverage is incomplete.</p>
+        <p>Compiled from the <External url="https://ucdp.uu.se/downloads/">Uppsala Conflict Data Program</External> GED and UCDP/PRIO Armed Conflict Dataset 26.1, with provisional Candidate events through {dateOf(datasetDate)}. Locations are rounded and event labels inferred from headlines. Sparklines show the final 30 days of the dataset.</p>
+        <p>Adapted under <External url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</External>. Gleditsch et al. (2002), Sundberg &amp; Melander (2013), Hegre et al. (2020), and <External url="https://doi.org/10.1093/jopres/xjag046">Davies, Pettersson &amp; Öberg (2026)</External>.</p>
+        <p>Ukraine control data from <External url="https://github.com/zhukovyuri/VIINA">VIINA 2.0</External>, Yuri Zhukov and Natalie Ayers (2023). Tessellations were merged and generalized. <a href="/territory/ukraine.json" download>Download the derived database</a> under <External url="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</External>. Boundaries do not imply recognition of sovereignty.</p>
+      </details>
+    </>}
+    <details className="method"><summary>Map and artwork</summary>
+      <p>Imagery adapted from NASA Earth Observatory <External url="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">Blue Marble</External> and <External url="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</External>.</p>
       <p>Vectors and place names from <External url="https://www.naturalearthdata.com/">Natural Earth</External>. Relief from <External url="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</External>. <a href="/licenses/terrain.md" target="_blank" rel="noreferrer">Terrain provider credits</a>.</p>
       <p>Original LiveWar models using the <External url="https://geowatch.cc/">GeoWatch</External> sprite format. <a href="/licenses/Geowatch-NOTICE.txt" target="_blank" rel="noreferrer">Notices</a> · <a href="/licenses/flag-icons.txt" target="_blank" rel="noreferrer">Flag icons</a> · Inter by Rasmus Andersson.</p>
-    </section>
+    </details>
   </>
 }
 type Gaps={through:string;unresolved:{id:string;label:string;count:number;last:string;reason:string}[]}

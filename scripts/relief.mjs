@@ -10,11 +10,20 @@ const path='work/geo/dem/'
 await mkdir(path,{recursive:true})
 await mkdir('public/maps/relief',{recursive:true})
 const catalog=JSON.parse(await readFile('data/conflicts/catalog.json'))
-const story=[...JSON.parse(await readFile('data/conflicts/emerging.json')),{id:'venezuela',center:[-66.99,10.48],zoom:8.06},{id:'strait',center:[9.19,41.32],zoom:8.42},{id:'falklands',center:[-58.81,-51.74],zoom:7.84},{id:'gulf',center:[47.55,29.3],zoom:7.15}]
+const closeups=[
+  {id:'ww2-oahu',center:[-157.93,21.41],zoom:8.1},
+  {id:'ww2-tokyo',center:[139.8,35.42],zoom:7.25},
+  {id:'ww2-normandy',center:[-.774,49.34],zoom:8.42},
+  {id:'ww1-somme',center:[2.78,50.02],zoom:8.16},
+  {id:'ww1-gallipoli',center:[26.26,40.22],zoom:7.69},
+  {id:'ww1-caporetto',center:[13.22,46.13],zoom:7.06}
+]
+const story=[...closeups,{id:'ww1',center:[14,47.5],zoom:3.85},{id:'ww2',center:[17,48],zoom:3.72},{id:'vietnam',center:[106.8,16.3],zoom:4.65},...JSON.parse(await readFile('data/conflicts/emerging.json')),{id:'venezuela',center:[-66.99,10.48],zoom:8.06},{id:'strait',center:[9.19,41.32],zoom:8.42},{id:'falklands',center:[-58.81,-51.74],zoom:7.84},{id:'gulf',center:[47.55,29.3],zoom:7.15}]
 const cos=Math.cos,rad=Math.PI/180
 const clamp=(x,high=1)=>Math.max(0,Math.min(x,high))
 const arch=process.argv.includes('--story')
-const meta={}
+const index='public/maps/relief/index.json'
+const meta=arch&&existsSync(index)?JSON.parse(await readFile(index)):{}
 for(let c of [...story,...(arch?[]:catalog)]){
   const [lon,lat]=c.center
   const z=Math.ceil(c.zoom+1.05),n=2**z
@@ -65,7 +74,6 @@ for(let c of [...story,...(arch?[]:catalog)]){
     pixels[j+3]=Math.round(255*alpha*alpha*(3-2*alpha))
   }
   await sharp(pixels,{raw:{width,height,channels:4}}).webp({quality:89,alphaQuality:80}).toFile(output)
-  await writeFile('public/maps/relief/index.json',JSON.stringify(meta))
   console.log(c.id,z,width,height,Math.round(meters)+' m/pixel')
 }
 await writeFile('public/maps/relief/index.json',JSON.stringify(meta))

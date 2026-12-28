@@ -5,8 +5,9 @@ import cuba from '../public/history/cuba.json'
 import {campaign} from '../data/historical/campaigns'
 import {simTick} from '../data/simulated/strait'
 import {batch,stmt,type Env} from './env'
-export const hasTerritory=(id:string)=>['falklands','gulf','strait','ukraine'].includes(id)
-export const edition='2026-12-28.7'
+import {hasTerritory,type ControlPack} from '../shared/territory'
+export {hasTerritory}
+export const edition='2026-12-28.9'
 const baseKey=(kind:string,id:string)=>'datasets/'+edition+'/'+kind+'/'+id+'.json'
 export function articleStatement(env:Env,a:NewsArticle,source:string,fingerprint:string,rawKey?:string){
   return stmt(env,`INSERT OR IGNORE INTO news_articles
@@ -17,7 +18,11 @@ export function articleStatement(env:Env,a:NewsArticle,source:string,fingerprint
 export function eventStatement(env:Env,e:WarEvent,now:number){
   return stmt(env,`INSERT OR IGNORE INTO events
     (id,conflict_id,occurred,published,updated,kind,actor,unit_type,latitude,longitude,precision_km,confidence,status,source_urls,details)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET occurred=excluded.occurred,updated=excluded.updated,kind=excluded.kind,
+      actor=excluded.actor,unit_type=excluded.unit_type,latitude=excluded.latitude,longitude=excluded.longitude,
+      precision_km=excluded.precision_km,source_urls=excluded.source_urls,details=excluded.details
+    WHERE events.status='reconstruction' AND excluded.status='reconstruction' AND events.details<>excluded.details`,
     e.id,e.conflictId,e.timestamp,e.published??null,now,e.event_type,e.actor,e.unit_type,e.coordinates?.[1]??null,e.coordinates?.[0]??null,e.precisionKm,e.confidence,e.status,JSON.stringify(e.source_urls),JSON.stringify(e))
 }
 export const newsSelect=`SELECT id,conflict_id AS conflictId,title,url,publisher AS source,perspective,language,published,fetched,rhetoric,simulated,subjects,first_seen AS firstSeen,revised,origin,revision,publisher_group AS "group",source_role AS role FROM news_articles`
@@ -62,13 +67,13 @@ async function bundle(env:Env,c:Conflict,kind:'history'|'territory'){
   const statements:D1PreparedStatement[]=[]
   let count=c.count,through=Date.parse(c.asOf)
   if(kind==='territory'){
-    const raw=JSON.parse(new TextDecoder().decode(bytes)) as {source:string;snapshots:{date:string|number;label?:string}[]}
+    const raw=JSON.parse(new TextDecoder().decode(bytes)) as ControlPack
     const status=c.mode==='archive'?'reconstruction':c.mode==='simulation'?'simulated':'reported'
     count=raw.snapshots.length
     statements.push(stmt(env,'DELETE FROM territory_snapshots WHERE conflict_id=?',c.id))
     for(const [index,f] of raw.snapshots.entries()){
       through=typeof f.date==='number'?Date.parse(c.start)+f.date*DAY:Date.parse(f.date)
-      statements.push(stmt(env,'INSERT OR REPLACE INTO territory_snapshots VALUES(?,?,?,?,?,?,?)',c.id,through,key,index,f.label??dateOf(through),raw.source,status))
+      statements.push(stmt(env,'INSERT OR REPLACE INTO territory_snapshots(conflict_id,at_utc,object_key,frame_index,label,source,status,theater,valid_until) VALUES(?,?,?,?,?,?,?,?,?)',c.id,through,key,index,f.label??dateOf(through),f.url??raw.source,status,f.theater??'all',f.until?Date.parse(f.until):null))
     }
   }
   await env.SNAPSHOTS.put(key,bytes,{httpMetadata:{contentType:'application/json'}})

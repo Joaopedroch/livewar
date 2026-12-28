@@ -5,7 +5,7 @@ import {claimTabs,conciseHeadline,havanaClaims,reportedFigures,type Fact} from '
 import {dateOf,atUTC} from '../../shared/time'
 import {useNow} from '../app/clock'
 import {store,useStore} from '../app/store'
-import {snapshotAt} from '../simulation/engine'
+import {mapsAt} from '../../shared/territory'
 import {External} from './Shared'
 import {EventIcon,eventDate} from './Details'
 
@@ -18,6 +18,11 @@ function Compare({e}:{e:WarEvent}){
       return claim?<button key={id} aria-pressed={e.id===id} onClick={()=>store().showEvent(claim)}>{label}</button>:null
     })}
   </div>
+}
+function sourceName(u:string){
+  const name=new URL(u).hostname.replace(/^www\./,'')
+  const sources:Record<string,string>={'dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department'}
+  return sources[name]??name
 }
 function Evidence({e}:{e:WarEvent}){
   const a=e.assessment
@@ -36,7 +41,7 @@ function Evidence({e}:{e:WarEvent}){
       <External url={s.url} className="cite">{s.publisher}</External>
       <small>{s.weight==='dispute'?'Disputes claim · ':s.weight==='same origin'?'Shared source · ':''}{s.origin?s.origin+' · ':''}{dateOf(s.published,true)} {atUTC(s.published)} UTC</small>
     </div>)}
-      {extra.map(u=><External key={u} url={u} className="cite">{data?'UCDP record '+e.id.split('-')[1]:new URL(u).hostname.replace(/^www\./,'')}</External>)}
+      {extra.map(u=><External key={u} url={u} className="cite">{data?'UCDP record '+e.id.split('-')[1]:sourceName(u)}</External>)}
     </div>
   </div>
 }
@@ -96,12 +101,14 @@ function Focus({e}:{e:WarEvent}){
 export function MapContext({c}:{c:Conflict}){
   const focus=useStore(s=>s.focus),replay=useStore(s=>s.replay),time=useStore(s=>s.time)
   const control=useStore(s=>s.toggles.control),frames=useStore(s=>s.snapshots)
-  const now=useNow(),frame=snapshotAt(frames,replay?time:now)
-  const groups=new Map(frame?.data.features.map(f=>[f.properties.side,f.properties.label]))
+  const now=useNow(),view=useStore(s=>s.view)
+  const current=mapsAt(frames,replay?time:now,view)
+  const frame=current[0]
+  const groups=new Map(current.flatMap(f=>f.data.features.map(g=>[g.properties.side,g.properties.label] as const)))
   return <>
     {frame&&control&&<button className="territory-key glass" title={frame.source+' · '+dateOf(frame.timestamp)+' · View sources'} onClick={()=>store().set({section:'sources'})}>
-      {[...groups].sort(([a],[b])=>(a===-1?3:a)-(b===-1?3:b)).map(([side,label])=><span key={side} className={side===-1?'front-key':''}><i className={'group-'+side}/>{side===-1?'Frontline':c.id==='ukraine'&&side===0?'Ukraine':label}</span>)}
-      <small>{c.id==='ukraine'?'VIINA · ':c.mode==='archive'?'Reconstruction · ':''}{dateOf(frame.timestamp)}</small>
+      {[...groups].sort(([a],[b])=>(a===-1?3:a)-(b===-1?3:b)).map(([side,label])=><span key={side} className={side===-1?'front-key':''}><i className={'group-'+side}/>{side===-1&&!c.views?'Frontline':c.id==='ukraine'&&side===0?'Ukraine':label}</span>)}
+      <small>{c.id==='ukraine'?'VIINA · ':c.mode==='archive'?'Reconstruction · ':''}{current.length>1&&current.at(-1)!.timestamp!==frame.timestamp?dateOf(current.at(-1)!.timestamp)+' – ':''}{dateOf(frame.timestamp)}</small>
     </button>}
     {focus&&<Focus key={focus.id} e={focus}/>}
   </>

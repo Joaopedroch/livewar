@@ -60,7 +60,8 @@ export function Timeline({c}:{c:Conflict}){
   useEffect(()=>{if(editing)edit.current?.focus()},[editing])
   const link=async()=>{
     store().set({playing:false})
-    history.replaceState(null,'',route(c)+'?t='+Math.round(time))
+    const view=store().view
+    history.replaceState(null,'',route(c)+'?t='+Math.round(time)+(view==='all'?'':'&view='+encodeURIComponent(view)))
     try{await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),1500)}catch{setCopied(false)}
   }
   if(!replay)return <div className="quick-replay glass">

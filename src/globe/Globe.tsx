@@ -42,6 +42,7 @@ export function Globe(){
   const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed),action=useStore(s=>s.mapAction)
   const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
   const focusHeight=useStore(s=>s.focus?s.focusHeight:0)
+  const focusPadding=action?.kind==='focus'?focusHeight:0
   const previous=useRef<string|undefined>(undefined)
   useEffect(()=>{
     const el=target.current!,w=el.clientWidth,h=el.clientHeight
@@ -59,7 +60,7 @@ export function Globe(){
       el.dataset.detail=instance.getZoom()>=detailZoom?'yes':'no'
       el.dataset.lon=c.lng.toFixed(5);el.dataset.lat=c.lat.toFixed(5);el.dataset.bearing=instance.getBearing().toFixed(3);el.dataset.pitch=instance.getPitch().toFixed(3);el.dataset.zoom=instance.getZoom().toFixed(3)
       if(instance.getZoom()>=3.65&&instance.isStyleLoaded()&&!instance.getSource('places')){
-        localDetail(instance);styleOptions(instance,store().toggles,store().selected?.mode==='simulation')
+        localDetail(instance);styleOptions(instance,store().toggles,store().selected?.mode==='simulation',store().selected?.mode==='archive',!!store().selected?.views)
       }
     }
     instance.on('error',e=>{console.warn('Map layer:',e.error.message)})
@@ -83,7 +84,7 @@ export function Globe(){
     if(!map)return
     const id=selected?.id??'world'
     if(previous.current!==id){
-      home(map,selected,previous.current===undefined?0:1450)
+      home(map,selected,previous.current===undefined?0:1450,'initial')
       previous.current=id
       if(selected&&!map.getSource('places'))localDetail(map)
     }else{
@@ -94,7 +95,7 @@ export function Globe(){
   useEffect(()=>{
     if(!map)return
     const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'
-    styleOptions(map,toggles,sim,archive)
+    styleOptions(map,toggles,sim,archive,!!selected?.views)
     if(map.getZoom()>=detailZoom-.55)attachStreets(map,toggles,sim,archive)
     streetVisibility(map,toggles,sim,archive)
   },[map,toggles,selected])
@@ -102,12 +103,13 @@ export function Globe(){
     if(!map||!action)return
     const s=store()
     if(action.kind==='home')home(map,s.selected,940)
+    if(action.kind==='campaign')home(map,s.selected,940,'campaign')
     if(action.kind==='reset')home(map,null,900)
     if(action.kind==='zoomIn')map.zoomIn({duration:320})
     if(action.kind==='zoomOut')map.zoomOut({duration:320})
     if(action.kind==='north')map.easeTo({pitch:0,bearing:0,duration:450})
-    if(action.kind==='focus'&&s.focus?.coordinates)map.easeTo({center:s.focus.coordinates,padding:padding(map.getContainer().clientWidth,map.getContainer().clientHeight),zoom:Math.max(s.selected?.mode==='monitored'?6.4:8.2,map.getZoom()),duration:760})
-  },[map,action])
+    if(action.kind==='focus'&&s.focus?.coordinates)map.easeTo({center:s.focus.coordinates,padding:padding(map.getContainer().clientWidth,map.getContainer().clientHeight),zoom:s.selected?.views?Math.min(8.7,Math.max(map.getZoom(),s.selected.id==='vietnam'?6.52:5.86)):Math.max(s.selected?.mode==='monitored'?6.4:8.2,map.getZoom()),duration:reduced()?0:760})
+  },[map,action,focusPadding])
   return <div className="world">
     <canvas className="stars" ref={background}/>
     <div className="map" ref={target}/>

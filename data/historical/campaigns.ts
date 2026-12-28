@@ -1,3 +1,7 @@
+import {assemble,type Entry} from './pack'
+import {firstWar} from './ww1'
+import {secondWar} from './ww2'
+import {vietnam} from './vietnam'
 import {venezuela} from './venezuela'
 import type {Conflict,WarEvent,EventType,Unit,LonLat} from '../../shared/types'
 const uk='https://www.nam.ac.uk/explore/british-army-and-falklands-war'
@@ -53,11 +57,13 @@ const campaigns:Record<string,Stage[]>={
     ['1991-02-28T05:00','Coalition suspends offensive operations','Kuwait','ceasefire',null,2,[[47.99,29.38]],[us,kuwait]]
   ]
 }
+const longWars:Record<string,Entry[]>={ww1:firstWar,ww2:secondWar,vietnam}
 export function campaign(c:Conflict):WarEvent[]{
+  if(longWars[c.id])return assemble(c,longWars[c.id])
   if(c.id==='venezuela')return venezuela
   const teams=c.id==='falklands'?['United Kingdom','Argentina','International']:['Kuwait and coalition','Iraq','United Nations']
   return campaigns[c.id].map(([d,title,place,event_type,unit_type,side,path,source_urls,span=1],n)=>{
     const timestamp=Date.parse(d+(d.length===10?'T00:00:00Z':':00Z'))
-    return {id:c.id+'-'+n,conflictId:c.id,timestamp,end:path.length>1?timestamp+span*86400000:undefined,title,place,event_type,unit_type,actor:teams[side],coordinates:path.at(-1)??null,path:path.length>1?path:undefined,side,precisionKm:path.length?20:null,confidence:null,precision:d.length===10?'day':'minute',source_urls,source:'Campaign history',status:'reconstruction',summary:'Historical reconstruction. Positions, routes and movement durations are approximate.'}
+    return {id:c.id+'-'+n,conflictId:c.id,timestamp,end:path.length>1?timestamp+span*86400000:undefined,title,place,event_type,unit_type,actor:teams[side],coordinates:path.at(-1)??null,path:path.length>1?path:undefined,side,precisionKm:path.length?20:null,confidence:null,precision:d.length===10?'day':'minute',source_urls,source:'Campaign history',status:'reconstruction'}
   })
 }

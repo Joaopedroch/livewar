@@ -1,5 +1,6 @@
-import {DAY,eventNames,eventTypes,unitFor,type Conflict,type Control,type HistoryPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
-import {clamp,dateOf,through} from '../../shared/time'
+import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
+import {clamp,through} from '../../shared/time'
+import {mapsAt,decodeMaps,hasTerritory,type ControlPack} from '../../shared/territory'
 import {store,rangeOf} from '../app/store'
 import {campaign} from '../../data/historical/campaigns'
 import {generateTraining} from '../../data/simulated/strait'
@@ -14,7 +15,6 @@ export function decode(c:Conflict,d:HistoryPack):WarEvent[]{
     return {id:'ucdp-'+id,conflictId:c.id,timestamp,end:duration?timestamp+duration*DAY:undefined,event_type,unit_type:unitFor[event_type],actor:d.names[actors],title:eventNames[event_type]+' · '+d.names[region],place:d.names[region],coordinates:[x,y],precisionKm,precision:prec===1?'day':'range',source_urls:[source],source:d.names[sources]||'UCDP',confidence:null,status:candidate?'candidate':'dataset'}
   })
 }
-type ControlPack={base?:Control['features'][0];source:string;snapshots:{date:string|number;label?:string;features:Control['features']}[]}
 async function loadJSON<T>(path:string,signal:AbortSignal):Promise<T>{
   const alternate='/api/packs'+path.slice(0,-5)
   let r=await fetch(alternate,{signal:AbortSignal.any([signal,AbortSignal.timeout(6000)])}).catch(()=>null)
@@ -23,13 +23,9 @@ async function loadJSON<T>(path:string,signal:AbortSignal):Promise<T>{
   return r.json()
 }
 export async function snapshots(c:Conflict,signal:AbortSignal):Promise<Snapshot[]>{
-  if(!['ukraine','falklands','gulf','strait'].includes(c.id))return []
+  if(!hasTerritory(c.id))return []
   const raw=await loadJSON<ControlPack>('/territory/'+c.id+'.json',signal)
-  const sim=c.mode==='simulation',ua=c.id==='ukraine'
-  return raw.snapshots.map((f,i)=>{
-    const timestamp=typeof f.date==='number'?Date.parse(c.start)+f.date*DAY:Date.parse(f.date)
-    return {id:c.id+'-control-'+i,conflictId:c.id,timestamp,label:f.label??dateOf(timestamp),source:ua?'VIINA 2.0':sim?'Orion Strait':'Campaign reconstruction',url:raw.source,status:ua?'reported':sim?'simulated':'reconstruction',data:{type:'FeatureCollection',features:raw.base?[raw.base,...f.features]:f.features}}
-  })
+  return decodeMaps(c,raw)
 }
 export async function loadTheater(c:Conflict,signal:AbortSignal){
   try{
@@ -41,7 +37,7 @@ export async function loadTheater(c:Conflict,signal:AbortSignal){
   }catch(e){if(!signal.aborted){console.error(e);store().set({phase:'error'})}}
 }
 export function eventCursor(events:WarEvent[],time:number){return through(events,time,e=>e.timestamp)}
-export function snapshotAt(snapshots:Snapshot[],time:number){return snapshots[through(snapshots,time,s=>s.timestamp)-1] as Snapshot|undefined}
+export function snapshotAt(snapshots:Snapshot[],time:number,view='all'){return mapsAt(snapshots,time,view)[0] as Snapshot|undefined}
 export function merged(events:WarEvent[],extra:WarEvent[]|undefined){
   if(!extra?.length)return events
   const toAdd=new Map(extra.map(e=>[e.id,e]))
@@ -64,17 +60,17 @@ export function mapEvents(c:Conflict,events:WarEvent[],time:number){
   const end=eventCursor(events,time)
   const count=c.mode==='monitored'?850:45
   const points=new Map<string,WarEvent>()
-  const lookback=c.mode==='archive'?13*DAY:c.mode==='simulation'?100*60000:30*DAY
+  const lookback=c.views?120*DAY:c.mode==='archive'?13*DAY:c.mode==='simulation'?100*60000:30*DAY
   // In an active view the latest available observations stay visible, with their dates.
   const reference=store().replay?time:events[end-1]?.timestamp??time
   for(let i=end-1;i>=Math.max(0,end-count);i--){
     const e=events[i]
-    if(e.timestamp<reference-lookback&&(store().replay||points.size))break
+    if(e.timestamp<reference-lookback&&(points.size||!c.views&&store().replay))break
     if(!e.coordinates)continue
     if(c.mode==='simulation'&&e.unit_type!=='strike')continue
-    const key=e.coordinates.join('/')+(c.mode==='archive'?e.id:'')
+    const key=e.coordinates.join('/')+(c.mode==='archive'&&!c.views?e.id:'')
     const match=points.get(key)
-    if(match){match.weight=(match.weight||1)+1;continue}
+    if(match){if(c.views)continue;match.weight=(match.weight||1)+1;continue}
     points.set(key,{...e,weight:1})
     if(c.mode==='archive'&&points.size>=7)break
     if(c.mode==='simulation'&&points.size>=1)break

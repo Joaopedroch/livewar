@@ -1,6 +1,6 @@
 # LiveWar
 
-[**Explore livewar.org**](https://livewar.org/) · [Cuba](https://livewar.org/usa-cuba-101) · [Ukraine](https://livewar.org/russia-ukraine-102) · [Venezuela replay](https://livewar.org/usa-venezuela-201) · [Simulation](https://livewar.org/orion-strait-simulation)
+[**Explore livewar.org**](https://livewar.org/) · [Cuba](https://livewar.org/usa-cuba-101) · [Ukraine](https://livewar.org/russia-ukraine-102) · [Venezuela replay](https://livewar.org/usa-venezuela-201) · [Archive](https://livewar.org/archive) · [Simulation](https://livewar.org/orion-strait-simulation)
 
 [![LiveWar showing the global conflict map, escalation readings, and the developing Cuba episode](docs/livewar.png)](https://livewar.org/)
 
@@ -14,13 +14,25 @@ Follow the ongoing Russia–Ukraine war. The replay starts with the full-scale i
 
 [![Ukraine in LiveWar with dated control zones, a generalized frontline and links to current reports](docs/ukraine.png)](https://livewar.org/russia-ukraine-102)
 
+## [Historical archive](https://livewar.org/archive)
+
+Switch fronts without losing the date. Jump to the Somme, D-Day or the arrival of US combat troops in Vietnam. Select a dated map for the original source. See [coverage and reconstruction notes](docs/DATA.md#historical-maps).
+
+| Campaign | Events | Dated maps |
+| --- | ---: | ---: |
+| [World War I](https://livewar.org/world-war-i-204) | 64 | 33 |
+| [World War II](https://livewar.org/world-war-ii-205) | 76 | 46 |
+| [Vietnam War](https://livewar.org/vietnam-war-206) | 54 | 13 |
+| [Falklands / Malvinas War](https://livewar.org/falklands-malvinas-203) | 21 | 8 |
+| [Gulf War](https://livewar.org/gulf-war-202) | 18 | 6 |
+| [US operation in Venezuela](https://livewar.org/usa-venezuela-201) | 6 | One-day event replay |
+
 ## Explore
 
 - **Active conflicts** shows a globe with opening dates, elapsed time, and an escalation index. The index combines reporting volume, kinetic events and rhetoric. Missing data can depress a score.
 - **Reports** shows a headline, publisher and time. Expand a row for attribution and feed timing. The Worker schedules 44 priority feeds every minute and a wider poll every five minutes. Coverage shows the last check separately from the publisher’s latest timestamp.
 - **Evidence** groups repeated headlines, common wire reports, publisher editions and shared official statements. Conflicting accounts stay visible. The overview keeps the newest development for each UTC day. Replay retains the full event record.
 - **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1× the overview takes three minutes. Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
-- **Archive** includes the single-day US operation in Venezuela, the Gulf War and the Falklands / Malvinas War. Territory is shown only for campaigns with a dated series.
 - **Orion Strait** is a fictional simulation with ten original 3D assets, animated paths, changing boundaries and a five-minute bulletin cycle.
 - **[Alert me](https://livewar.org/alerts)** supports selected conflicts, a daily summary when material changes occur, and major-city reports. A single-use email code verifies mailbox ownership before preferences take effect. No alerts go to an unconfirmed address. See [delivery and privacy](docs/ALERTS.md).
 

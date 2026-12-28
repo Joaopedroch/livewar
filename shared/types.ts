@@ -3,12 +3,17 @@ export type LonLat=[number,number]
 export type Mode='monitored'|'simulation'|'archive'
 export const units=['airforce','helicopter','drone','infantry','armor','artillery','naval','carrier','strike','base'] as const
 export type Unit=typeof units[number]
+export const archivalModels=['biplane','propeller','landship','medium','battleship','rifleman'] as const
+export type Model=Unit|typeof archivalModels[number]
+export type ArchiveView={id:string;name:string;center:LonLat;zoom:number}
+export type ArchiveJump={name:string;date:string;view?:string;center?:LonLat;zoom?:number}
 export const eventTypes=['clash','airstrike','artillery','drone','naval_patrol','territorial_capture','troop_movement','diplomatic_shift','base','humanitarian','ceasefire','statement'] as const
 export type EventType=typeof eventTypes[number]
 export interface Conflict {
   id:string; name:string; label:string; flags:string[]; region:string; center:LonLat; zoom:number
   parties:string[]; ids:string[]; start:string; end?:string; basis:string; precision:'minute'|'day'|'approximate'
   source:string; keywords:string[]; mode:Mode; last:string; firstRecord:string; count:number
+  views?:ArchiveView[]; jumps?:ArchiveJump[]; emblem?:Model
   asOf:string; emerging?:boolean; shortOperation?:boolean; trend:number[]; mentions:number[]; types:number[]; subtitle?:string
 }
 export type SourceRole='official'|'context'|'press'
@@ -17,7 +22,7 @@ export interface Assessment {
   sources:{publisher:string;url:string;published:number;weight:'counted'|'same origin'|'dispute'|'context';origin?:string}[]
 }
 export interface WarEvent {
-  assessment?:Assessment
+  assessment?:Assessment; model?:Model; theater?:string
   id:string; conflictId:string; timestamp:number; end?:number; published?:number; event_type:EventType
   unit_type:Unit|null; actor:string; title:string; coordinates:LonLat|null; precisionKm:number|null
   precision:'minute'|'day'|'range'; source_urls:string[]; source:string; confidence:number|null
@@ -29,8 +34,8 @@ export interface NewsArticle {
   language:string; published:number; fetched:number; rhetoric:number; simulated?:boolean; subjects?:string[]
   firstSeen?:number; revised?:number; origin?:string; revision?:number; role?:SourceRole; group?:string
 }
-export type Control=FeatureCollection<Polygon|MultiPolygon|LineString|MultiLineString,{side:number;label:string}>
-export interface Snapshot {id:string; conflictId:string; timestamp:number; label:string; data:Control; source:string; url:string; status:'reconstruction'|'simulated'|'reported'}
+export type Control=FeatureCollection<Polygon|MultiPolygon|LineString|MultiLineString,{side:number;label:string;contextKm?:number}>
+export interface Snapshot {display?:Control; theater?:string; until?:number; id:string; conflictId:string; timestamp:number; label:string; data:Control; source:string; url:string; status:'reconstruction'|'simulated'|'reported'}
 export interface Prediction {
   title:string; probability:number; reason:string; citations:string[]
 }

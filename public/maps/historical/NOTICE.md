@@ -1,0 +1,9 @@
+# Reference boundaries
+
+[Historical Basemaps](https://github.com/aourednik/historical-basemaps) by André Ourednik and contributors. The two world layers are independent geographic datasets distributed under the [GNU General Public License, version 3](LICENSE.txt).
+
+- [world_1914.geojson](https://github.com/aourednik/historical-basemaps/blob/2bc211ee968eef5706857a171e68c199ae47c80f/geojson/world_1914.geojson) is an unmodified source file.
+- [world_1938.geojson](https://github.com/aourednik/historical-basemaps/blob/2bc211ee968eef5706857a171e68c199ae47c80f/geojson/world_1938.geojson) is an unmodified source file.
+- LiveWar extracted the shared land borders in borders_1914.geojson and borders_1938.geojson on 28 December 2026. Those files retain the same license. The original source files are provided alongside them. The [build procedure](https://github.com/Tokens4Humanity/livewar/blob/main/scripts/period_borders.py) filters coastlines and rounds coordinates. Historical boundaries are approximate and fixed at the indicated year.
+
+The mainland outline in vietnam.geojson comes from [Natural Earth](https://www.naturalearthdata.com/), public domain. The military demarcation line, wartime fronts and event markers are in separate files. See [data sources](https://github.com/Tokens4Humanity/livewar/blob/main/docs/DATA.md).

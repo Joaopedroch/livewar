@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
 import {claimTabs,conciseHeadline} from '../../shared/briefing'
+import {mapsAt,nextMap} from '../../shared/territory'
 import {latestByDay} from '../../shared/daily'
 import {atUTC,dateOf} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
@@ -15,7 +16,7 @@ import {useNow} from '../app/clock'
 
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
   const Icon=e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
-  return <span className={'event-icon side-'+(e.side??'neutral')}>{e.unit_type?<Mini kind={e.unit_type} size={size} animate={false}/>:<Icon size={18}/>}</span>
+  return <span className={'event-icon side-'+(e.side??'neutral')}>{e.unit_type?<Mini kind={e.model??e.unit_type} size={size} animate={false}/>:<Icon size={18}/>}</span>
 }
 export function eventDate(e:WarEvent){
   const prefix=e.timeBasis==='publication'?'Published ':e.timeBasis==='estimate'?'About ':''
@@ -39,10 +40,54 @@ function Gauge({r,training}:{r:Reading;training:boolean}){
     </div>}
   </section>
 }
+function ArchiveControls({c}:{c:Conflict}){
+  const view=useStore(s=>s.view),frames=useStore(s=>s.snapshots)
+  function jump(id:string){
+    const [kind,n]=id.split(':')
+    if(kind==='map'){
+      const frame=frames[Number(n)]
+      if(frame)store().switchView(frame.theater??'all',frame.timestamp)
+    }else{
+      const jump=c.jumps?.[Number(n)]
+      if(jump)store().switchView(jump.view??'all',Date.parse(jump.date))
+      else if(kind==='begin')store().switchView('all',Date.parse(c.start))
+    }
+  }
+  return <div className="archive-controls">
+    <label>
+      <select aria-label="Theater" value={view} onChange={e=>store().switchView(e.target.value)}>
+        <option value="all">{c.id==='vietnam'?'All regions':'All fronts'}</option>
+        {c.views?.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
+      </select>
+      <ChevronDown size={14}/>
+    </label>
+    <label>
+      <select aria-label="Jump to campaign" value="" onChange={e=>jump(e.target.value)}>
+        <option value="" disabled>Jump to…</option>
+        <optgroup label="Key moments">
+          <option value="begin">Day 0 · {dateOf(c.start)}</option>
+          {c.jumps?.map((j,i)=><option key={j.date} value={'jump:'+i}>{j.name}</option>)}
+        </optgroup>
+        {frames.length>0&&<optgroup label="Dated maps">{frames.map((s,i)=><option key={s.id} value={'map:'+i}>{dateOf(s.timestamp)} · {s.label}</option>)}</optgroup>}
+      </select>
+      <ChevronDown size={14}/>
+    </label>
+  </div>
+}
 function Chapter({c,time}:{c:Conflict;time:number}){
   const frames=useStore(s=>s.snapshots)
-  const snap=snapshotAt(frames,time)
+  const view=useStore(s=>s.view)
+  const snap=snapshotAt(frames,time,view)
   const first=frames[0]
+  if(c.views){
+    const next=nextMap(frames,time,view)
+    const showing=mapsAt(frames,time,view)
+    return <div className="chapter archive-stage">
+      {snap?<>{showing.map(f=><div key={f.id}>
+        <button onClick={()=>store().set({section:'sources'})}><span>{f.label}</span><small>{dateOf(f.timestamp)}</small><Info size={13}/></button>
+      </div>)}</>:<p>No map for this date.{next&&<> <button onClick={()=>store().switchView(next.theater??view,next.timestamp)}>Go to {dateOf(next.timestamp)} <ArrowRight size={13}/></button></>}</p>}
+    </div>
+  }
   if(c.shortOperation)return <div className="chapter"><h2>Operation Absolute Resolve</h2><p>03:46–08:29 UTC · US briefing</p></div>
   if(!snap&&!first)return <div className="chapter"><p>{Date.parse(c.firstRecord)>time?'The first available event is dated '+dateOf(c.firstRecord)+'. ':''}No control map for this period.</p></div>
   const name=c.mode==='archive'?'Reconstructed control':c.mode==='simulation'?'Simulated control':'VIINA · Generalized control'
@@ -62,8 +107,18 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
   const more=days?.more??(n>limit)
   const current=useRef<HTMLButtonElement>(null)
   useEffect(()=>{
-    if(archive&&current.current&&store().playing)current.current.scrollIntoView({block:'nearest',behavior:'instant'})
-  },[n,archive])
+    if(!archive||phase!=='ready')return
+    const node=current.current
+    const host=node?.closest('.detail-scroll')
+    if(!node||!host)return
+    if(store().time===Date.parse(c.start))host.scrollTop=0
+    else{
+      // Move only the campaign list. scrollIntoView also moves the mobile sheet.
+      const bounds=host.getBoundingClientRect(),row=node.getBoundingClientRect()
+      if(row.top<bounds.top||row.bottom>bounds.bottom)
+        host.scrollTop+=row.top-bounds.top-Math.max(0,(bounds.height-row.height)*.32)
+    }
+  },[n,archive,c,phase,events])
   if(phase==='loading')return <p className="inner-note">Loading timeline…</p>
   if(phase==='error')return <div className="inner-note"><p>The history file could not be loaded.</p><button className="link" onClick={()=>window.location.reload()}>Reload</button></div>
   return <div className="activity" data-group={daily?'utc-day':'event'}>
@@ -164,6 +219,7 @@ export function Details({c}:{c:Conflict}){
       <button className="anchor" onClick={()=>store().set({section:'sources'})} title={c.basis+' · See date precision'}>{replay&&!archive?<><History size={13}/>Replay · {dateOf(time)}</>:header}<Info size={13}/></button>
       <Duration c={c} time={time}/>
     </div>
+    {c.views&&<ArchiveControls c={c}/>}
     {!replay&&<div className="detail-tabs">{(['overview','reports','outlook'] as Panel[]).map((key,i)=><button key={key} aria-pressed={key===panel} onClick={()=>store().set({panel:key,expanded:true})}>{['Overview','Reports','Outlook'][i]}</button>)}</div>}
     <div className="detail-scroll" ref={content}>
       {replay||panel==='overview'?<>

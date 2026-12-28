@@ -34,13 +34,14 @@ export function localDetail(map:Map){
   ]
   for(const layer of overlays)map.addLayer(layer,'countries')
 }
-export function styleOptions(map:Map,toggles:Toggles,fictional:boolean,archive=false){
+export function styleOptions(map:Map,toggles:Toggles,fictional:boolean,archive=false,historical=false){
   if(!map.getLayer('earth'))return
   for(const id of ['borders','regions','countries','cities','city-names']){
-    const on=(id==='borders'||id==='regions'?toggles.borders:toggles.labels)&&!fictional&&!(archive&&['cities','city-names'].includes(id))
+    const on=(id==='borders'||id==='regions'?toggles.borders:toggles.labels)&&!fictional&&!historical&&!(archive&&['cities','city-names'].includes(id))
     if(map.getLayer(id))map.setLayoutProperty(id,'visibility',on?'visible':'none')
   }
-  if(map.getLayer('terrain-detail'))map.setPaintProperty('terrain-detail','raster-opacity',toggles.lights?.88:0)
+  for(const {id} of map.getStyle().layers)if(id.startsWith('terrain-'))
+    map.setPaintProperty(id,'raster-opacity',toggles.lights?(id==='terrain-detail'?.88:.95):0)
   if(map.getLayer('replay-names'))map.setLayoutProperty('replay-names','visibility',toggles.labels?'visible':'none')
   map.setPaintProperty('earth','raster-opacity',toggles.lights?1:.33)
   map.setPaintProperty('earth','raster-saturation',toggles.lights?0:-.99)

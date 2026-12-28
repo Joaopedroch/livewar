@@ -10,6 +10,27 @@ The clock uses a sourced UTC anchor. Day-only anchors begin at 00:00 UTC. An app
 - [Venezuela](../data/historical/venezuela.ts) covers one UTC calendar day, 3 January 2026. The US operational window runs from authorization to departure over water, 03:46–08:29 UTC. It is not a measure of continuous combat or of the broader political crisis. See the [US briefing](https://www.govinfo.gov/content/pkg/DCPD-202600003/html/DCPD-202600003.htm), [RTVE](https://www.rtve.es/noticias/20260103/mapas-imagenes-asi-fue-operacion-captura-maduro-ataque-venezuela/16881734.shtml) and [United Nations](https://venezuela.un.org/es/307995-declaraciones-del-secretario-general-ante-el-consejo-de-seguridad-sobre-venezuela).
 - [Gulf War and Falklands / Malvinas War](../data/historical/campaigns.ts) use selected milestones with sources attached to each event. Campaign paths and control polygons are generalized reconstructions. Orion Strait is fictional.
 
+## Historical maps
+
+Each event includes its references. The date for a battle or political decision follows its source's calendar. Local dates can differ across the international date line. The archive highlights milestones. Event counts measure selected records.
+
+| Replay | Clock and coverage | References |
+| --- | --- | --- |
+| [World War I](../data/historical/ww1.ts) | 28 July 1914 to 11 November 1918. The clock stops at the Western Front armistice. Fighting in East Africa continued after that date. | [National WWI Museum](https://www.theworldwar.org/learn/about-wwi/key-dates) and [West Point atlases](https://dhc.westpoint.edu/atlases/) |
+| [World War II](../data/historical/ww2.ts) | 1 September 1939 to 2 September 1945. The clock follows the invasion of Poland in Europe. The war between Japan and China had already begun. | [Holocaust Encyclopedia](https://encyclopedia.ushmm.org/content/en/article/world-war-ii-key-dates) and [West Point atlases](https://dhc.westpoint.edu/atlases/) |
+| [Vietnam War](../data/historical/vietnam.ts) | 1 November 1955 to 30 April 1975. The advisory mission provides a reproducible US anchor. The US ground combat shortcut opens 8 March 1965. | [US commemoration program](https://www.vietnamwar50th.com/assets/1/7/When_Did_the_Vietnam_War_Start_for_the_United_States.pdf), [National Archives](https://www.archives.gov/exhibits/remembering-vietnam-online-exhibit-episodes-1-4), [Last Battles](https://www.govinfo.gov/content/pkg/GOVPUB-D114-PURL-gpo247397/pdf/GOVPUB-D114-PURL-gpo247397.pdf#page=60) and [The Final Collapse](https://www.govinfo.gov/content/pkg/GOVPUB-D114-PURL-gpo82049/pdf/GOVPUB-D114-PURL-gpo82049.pdf) |
+
+The two world wars use one shared clock, with a separate series of map observations on each front. Select **Sources** to open the corresponding atlas sheet, map or text. The 1914 and 1938 reference borders come from [André Ourednik and contributors](../public/maps/historical/NOTICE.md) under [GPL 3.0](../public/maps/historical/LICENSE.txt). They remain fixed as the front moves. Vietnam uses a Natural Earth mainland outline and an opening [military demarcation line](https://library.law.fsu.edu/Digital-Collections/LimitsinSeas/pdf/ibs019.pdf#page=7). At street scale, roads and terrain give present-day geographic context.
+
+[Legacy map preparation](../scripts/legacy.py) generalizes documented positions by hand. Colored bands only identify which side of a front an area lies on. Their outer edges do not indicate a second front. Where the source maps areas of control, only the documented areas are filled. Blank space has no estimate. An observation can have an exclusive end date. No shapes are interpolated across gaps. The optional `tint` array shades a sector for display. Analysis should use `features` alone.
+
+### Adding an archive pack
+
+1. Give the campaign a permanent slug in [routes](../shared/routes.ts) and an entry in the [archive register](../data/historical/pack.ts). List its source, date convention, parties, theater bounds and shortcuts.
+2. Add dated events to a separate file in [data/historical](../data/historical). Include the original source URLs and precision. Leave unresolved positions empty. Register the pack in [campaigns](../data/historical/campaigns.ts).
+3. For mapped campaigns, add a dated series in [public/territory](../public/territory) and register the ID in [shared/territory](../shared/territory.ts). Keep a unique date and theater pair. Set an end date where a later map would otherwise imply continuous coverage. New period maps need a corresponding reference outline in the map layer.
+4. Bump the dataset edition in [storage](../worker/storage.ts), run `npm run verify`, check the replay visually and inspect the sources for each newly mapped stage. The Worker writes the new pack to R2 and its frame index to D1 on the next scheduled run.
+
 ## Event records
 
 [Uppsala Conflict Data Program](https://ucdp.uu.se/downloads/) GED and UCDP/PRIO Armed Conflict Dataset 26.1, with provisional UCDP Candidate records for January–November 2026. Data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [builder](../scripts/catalog.py) groups conflicts, codes event labels, rounds locations to a quarter degree and compresses records. No endorsement is implied. Cite the applicable release and publications when reusing the files under public/history.

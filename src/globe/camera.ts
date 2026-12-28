@@ -1,5 +1,6 @@
 import type {Map as MapGL} from 'maplibre-gl'
 import type {Conflict,LonLat} from '../../shared/types'
+import bbox from '@turf/bbox'
 import {clamp} from '../../shared/time'
 import {store,isSmall} from '../app/store'
 export const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -8,8 +9,9 @@ export function padding(w:number,h:number,selected=store().selected){
   const small=isSmall()
   const left=small||store().collapsed?0:Math.round(clamp(w*.256,318,370))+36
   const focused=store().focus
-  const bottom=small?(focused?Math.min(h*.67,store().focusHeight||255)+9:store().collapsed?44:selected?Math.min(h*.44,351):Math.min(h*.45,376)):selected?(store().replay?117:40):0
-  return {left,right:small?0:17,top:small?45:0,bottom:Math.round(bottom)}
+  const timeline=selected&&store().replay?108:0
+  const bottom=small?(focused?Math.min(h*.67,store().focusHeight||255)+9:store().collapsed?44+timeline:selected?Math.min(h*.44,351)+timeline:Math.min(h*.45,376)):selected?(store().replay?117:40):0
+  return {left,right:small?0:17,top:small?(timeline&&!focused?75:45):0,bottom:Math.round(Math.min(h-100,bottom))}
 }
 export function earthZoom(w:number,h:number,lat=HOME[1]){
   const p=padding(w,h,null)
@@ -17,13 +19,30 @@ export function earthZoom(w:number,h:number,lat=HOME[1]){
   const v=r/(1.5*h)
   return Math.log2(Math.max(100,r*(v+Math.sqrt(1+v*v)))*Math.cos(lat*Math.PI/180)*2*Math.PI/512)
 }
-export function theaterZoom(w:number,h:number,c:Conflict){
+export function theaterZoom(w:number,h:number,c:Conflict,zoom?:number){
   const pad=padding(w,h)
-  return Math.max(4.62,c.zoom+Math.log2(Math.min((w-pad.left-pad.right)/915,(h-pad.bottom-pad.top)/704)))
+  const view=c.views?.find(v=>v.id===store().view)
+  return Math.max(c.views?1.52:4.62,(zoom??view?.zoom??c.zoom)+Math.log2(Math.min((w-pad.left-pad.right)/915,(h-pad.bottom-pad.top)/704)))
 }
-export function home(map:MapGL,c:Conflict|null,ms=1550){
+function campaignTarget(c:Conflict,fitMap:boolean){
+  const {time,view,snapshots}=store()
+  if(time===Date.parse(c.start))return
+  const jump=c.jumps?.find(j=>Date.parse(j.date)===time&&(j.view??'all')===view)
+  if(jump)return jump
+  if(!fitMap)return
+  const frame=snapshots.find(f=>f.timestamp===time&&f.theater===view)
+  if(!frame)return
+  const [west,south,east,north]=bbox(frame.data)
+  const center:LonLat=[(west+east)/2,(south+north)/2]
+  const width=Math.max(.2,east-west),height=Math.max(.2,(north-south)/Math.cos(center[1]*Math.PI/180))
+  const zoom=clamp(Math.log2(360/512*Math.min(713/width,477/height)),2,8.48)
+  return {center,zoom}
+}
+export function home(map:MapGL,c:Conflict|null,ms=1550,jump:'campaign'|'initial'|null=null){
   const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
-  const target={center:c?.center??HOME,zoom:c?theaterZoom(w,h,c):earthZoom(w,h),pitch:c?(isSmall()?26:35):0,bearing:0,padding:padding(w,h,c)}
+  const view=c?.views?.find(v=>v.id===store().view)
+  const area=jump&&c?.views?campaignTarget(c,jump==='campaign'):undefined
+  const target={center:area?.center??view?.center??c?.center??HOME,zoom:c?theaterZoom(w,h,c,area?.zoom):earthZoom(w,h),pitch:c?.views?12:c?(isSmall()?26:35):0,bearing:0,padding:padding(w,h,c)}
   if(!ms||reduced())map.jumpTo(target)
   else map.flyTo({...target,duration:ms,curve:1.04,essential:false})
 }

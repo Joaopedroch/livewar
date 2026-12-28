@@ -43,7 +43,7 @@ def armor():
     animate(turn,lambda o,t:setattr(o,'rotation_euler',(0,0,.197*sin(t))))
     animate(whole,lambda o,t:setattr(o,'location',(-.134,.015,-.082+.009*cos(t*4))))
 
-def infantry():
+def infantry(vintage=False):
     # A marching scout. Articulated thighs, knees, lower legs, boots and shoulders.
     skin=satin('b67b50',.03,.47)
     body=group('Torso',(0,0,.038),whole)
@@ -61,10 +61,21 @@ def infantry():
     ball((.022,-.011,0),(.254,.242,.294),skin,head,n=20)
     ball((0,0,.144),(.318,.31,.267),olive,head,n=22)
     tube((.019,-.017,.064),(.019,-.017,.126),.347,sage,head,top=.322,n=24)
-    box((.05,-.221,.011),(.455,.137,.151),iron,.054,parent=head)
-    box((.06,-.278,.009),(.376,.059,.09),sky,.029,parent=head)
-    for s in (-1,1): ball((.265*s,0,-.011),(.054,.114,.137),moss,head)
-    box((.047,-.169,-.141),(.35,.176,.172),moss,.08,parent=head)
+    if vintage:
+        tube((0,0,.052),(0,0,.086),.405,olive,head,top=.383,n=28)
+        for s in (-1,1):
+            ball((s*.106,-.227,-.022),(.028,.021,.039),black,head)
+            ball((s*.255,0,-.034),(.047,.06,.073),skin,head)
+            tube((s*.261,-.053,.046),(s*.163,-.103,-.211),.019,xtra,head)
+        ball((0,-.223,-.083),(.038,.041,.039),skin,head)
+        tube((-.047,-.203,-.147),(.046,-.203,-.147),.011,xtra,head)
+        tube((-.27,.27,.39),(.27,.27,.39),.112,sand,body)
+        for s in (-1,1):tube((s*.195,.27,.39),(s*.227,.27,.39),.118,xtra,body)
+    else:
+        box((.05,-.221,.011),(.455,.137,.151),iron,.054,parent=head)
+        box((.06,-.278,.009),(.376,.059,.09),sky,.029,parent=head)
+        for s in (-1,1): ball((.265*s,0,-.011),(.054,.114,.137),moss,head)
+        box((.047,-.169,-.141),(.35,.176,.172),moss,.08,parent=head)
     animate(head,lambda o,t:setattr(o,'rotation_euler',(.044*sin(2*t),.03,.32+.1*sin(t))))
     for s in (-1,1):
         leg=group('Hip',(.151*s,0,-.188),body)
@@ -82,7 +93,7 @@ def infantry():
         ball((x,0,.272),(.141,.155,.142),sage,body)
         tube((x*1.163,-.071,.017),(.016+s*.20,-.35,.107+s*.066),.111,olive,body,top=.083)
         ball((.016+s*.203,-.357,.095+s*.066),(.097,.108,.103),coal,body)
-    box((0,-.306,.118),(.689,.091,.119),black,.024,(0,-.291,.021),body)
+    box((0,-.306,.118),(.689,.091,.119),xtra if vintage else black,.024,(0,-.291,.021),body)
     tube((.265,-.308,.197),(.642,-.31,.326),.032,iron,body)
     animate(body,lambda o,t:(setattr(o,'location',(0,0,.052+.041*cos(2*t))),setattr(o,'rotation_euler',(.052,.018,.02+.08*sin(t)))))
 

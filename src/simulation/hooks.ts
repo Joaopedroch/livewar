@@ -12,7 +12,10 @@ export function useTheater(){
   useEffect(()=>advanceRealOrReplay(),[])
 }
 export function useEvents(){
-  const events=useStore(s=>s.events)
+  const events=useStore(s=>s.events),view=useStore(s=>s.view)
   const updates=useStore(s=>s.selected?s.live[s.selected.id]?.events:undefined)
-  return useMemo(()=>merged(events,updates),[events,updates])
+  return useMemo(()=>{
+    const list=merged(events,updates)
+    return view==='all'?list:list.filter(e=>!e.theater||e.theater===view)
+  },[events,updates,view])
 }

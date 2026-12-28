@@ -2,13 +2,14 @@ import type {CSSProperties,ReactNode} from 'react'
 import {ArrowUpRight,Check,ChevronRight,Clock3} from 'lucide-react'
 import {level} from '../../worker/intelligence/escalation'
 import {elapsed,dateOf,atUTC} from '../../shared/time'
-import type {Conflict,Unit} from '../../shared/types'
+import type {Conflict,Model} from '../../shared/types'
 import {useNow} from '../app/clock'
 export function Flags({c}:{c:Conflict}){
+  if(c.emblem)return <span className="flags archival"><Mini kind={c.emblem} size={46} animate={false}/></span>
   if(c.mode==='simulation')return <span className="flags fictional"><i/><i/></span>
   return <span className="flags" aria-hidden>{c.flags.slice(0,2).map((f,i)=><img key={i} alt="" src={'/flags/'+f+'.svg'}/>)}</span>
 }
-export function Mini({kind,size=36,animate=true}:{kind:Unit;size?:number;animate?:boolean}){
+export function Mini({kind,size=36,animate=true}:{kind:Model;size?:number;animate?:boolean}){
   return <span className={'model-sprite '+(animate?'animated':'')} style={{width:size,height:size,backgroundImage:'url(/sprites/'+kind+'.webp)'}} aria-hidden/>
 }
 export function External({url,children,className=''}:{url:string;children:ReactNode;className?:string}){
