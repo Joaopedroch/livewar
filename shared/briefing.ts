@@ -117,6 +117,13 @@ function editionKeys(a:NewsArticle){
   const words=title.match(/[\p{L}]+/gu)
   if(slug&&slug.length>=18&&/^(?:[a-z0-9]+-){3,}[a-z0-9]+(?:\.html?)?$/i.test(slug)&&words&&words.length>=8){
     keys.push(JSON.stringify([...family,at,path.host,slug,words.slice(0,5),words.slice(-3)]))
+    // CBS declares the national /news/ URL canonical for regional copies.
+    // These can have different endings despite identical issue and edit times.
+    if(a.group==='cbs'&&path.hostname==='www.cbsnews.com'&&!path.search&&
+      /^\/(?:[a-z-]+\/)?news\/[^/]+\/?$/.test(path.pathname)&&a.origin?.startsWith('statement:')&&a.claimIds?.length===1){
+      const lead=title.replace(/\bu\.s\./g,'us').replace(/\bus military\b/g,'us').match(/\p{L}+/gu)
+      if(lead&&lead.length>=5)keys.push(JSON.stringify([...family,at,path.host,slug,a.published,lead.slice(0,5)]))
+    }
   }
   return keys
 }

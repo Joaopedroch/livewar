@@ -145,3 +145,17 @@ it('keeps national and regional editions together, with all links and filters in
   expect(groupedReports([national,{...sameTitle,title:'Different'}],all)).toHaveLength(2)
   expect(groupedReports([national,{...sameTitle,group:'other'}],all)).toHaveLength(2)
 })
+
+it('groups CBS regional headlines with the same canonical story, publication and statement',()=>{
+  const stub='news/cuba-us-military-strikes/'
+  const national={id:'a',conflictId:'cuba',title:'U.S. launches strikes against Cuba, Trump announces',claimIds:['cuba-onset'],subjects:['Cuba','United States'],published:now-60000,revised:now,language:'en',perspective:'US press',source:'CBS News World',url:'https://www.cbsnews.com/'+stub,origin:'statement:US administration',group:'cbs',rhetoric:20,fetched:now}
+  const regional={...national,id:'b',url:'https://www.cbsnews.com/miami/'+stub,source:'CBS Miami',perspective:'South Florida reporting',title:'U.S. military launches strikes against Cuba following weeks of anticipated action'}
+  const all='All perspectives'
+  expect(groupedReports([regional,national],all)).toEqual([{lead:national,related:[regional]}])
+  for(const change of [{origin:'publisher:cbs'},{published:now-90000},{revised:now+1000},{subjects:['Cuba']},
+    {url:'https://www.cbsnews.com/miami/video/cuba-us-military-strikes/'},{url:regional.url+'?story=3'},
+    {claimIds:['cuba-warning']},{title:national.title+'?'},{title:regional.title+' with 15 wounded'},
+    {title:'U.S. military considers strikes against Cuba following weeks of anticipated action'}]){
+    expect(groupedReports([national,{...regional,...change}],all),JSON.stringify(change)).toHaveLength(2)
+  }
+})

@@ -146,6 +146,12 @@ function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:W
   const showHeading=!(grouped&&a.claimIds?.includes('cuba-impact')&&facts.some(f=>f.name==='Injuries'))
   const headingVisible=showHeading&&grouped
   const repeatsHeading=(item:NewsArticle)=>headingVisible&&heading===item.title
+  const titles=new Set([a.title])
+  const links=related.map(item=>{
+    const repeated=repeatsHeading(item)||titles.has(item.title)
+    titles.add(item.title)
+    return {item,repeated}
+  })
   return <article className={'article'+(grouped?' shared-report':'')}>
     {facts.length>0&&<dl className="report-figures">
       {facts.map(f=><div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}
@@ -169,9 +175,9 @@ function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:W
         {a.observedUpdate&&<div><dt>New headline seen</dt><dd>{dateOf(a.observedUpdate,true)} · {atUTC(a.observedUpdate)} UTC</dd></div>}
         {a.firstSeen&&<div><dt>First seen</dt><dd>{dateOf(a.firstSeen,true)} · {atUTC(a.firstSeen)} UTC</dd></div>}
       </dl>
-      {related.map(item=><div key={item.id} className="related-report">
-        <External url={item.url}><span dir="auto">{repeatsHeading(item)?'Read on '+item.source:item.title}</span></External>
-        <small>{!repeatsHeading(item)&&item.source+' · '}{item.observedUpdate?'Seen ':''}{atUTC(editionAt(item))} UTC</small>
+      {links.map(({item,repeated})=><div key={item.id} className="related-report">
+        <External url={item.url}><span dir="auto">{repeated?'Read on '+item.source:item.title}</span></External>
+        <small>{!repeated&&item.source+' · '}{item.observedUpdate?'Seen ':''}{atUTC(editionAt(item))} UTC</small>
       </div>)}
     </details>
   </article>
