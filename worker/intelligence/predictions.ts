@@ -1,5 +1,5 @@
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type Outlook} from '../../shared/types'
-import {clamp} from '../../shared/time'
+import {clamp,editionAt} from '../../shared/time'
 export function normalize(weights:number[]){
   const pos=weights.map(v=>Number.isFinite(v)?Math.max(0,v):0)
   const total=pos.reduce((a,b)=>a+b,0)
@@ -12,7 +12,7 @@ export function normalize(weights:number[]){
 // An explicit, inspectable baseline while no inference provider is configured.
 // Scores are conditional scenarios, not calibrated forecasts.
 export function weightedOutlook(c:Conflict,reading:Reading,events:WarEvent[],articles:NewsArticle[],now:number):Outlook|null{
-  const fresh=articles.filter(a=>a.published<=now&&a.published>now-7*DAY).sort((a,b)=>b.published-a.published)
+  const fresh=articles.filter(a=>editionAt(a)<=now&&editionAt(a)>now-7*DAY).sort((a,b)=>editionAt(b)-editionAt(a))
   const sim=c.mode==='simulation'
   const latest=fresh.slice(0,100)
   const data=events.filter(e=>e.status!=='disputed'&&e.timestamp<=now&&e.timestamp>=now-7*DAY)

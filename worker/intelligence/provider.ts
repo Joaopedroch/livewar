@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {DAY,eventTypes,units,type Conflict,type NewsArticle,type Reading,type WarEvent,type Outlook} from '../../shared/types'
-import {clamp,dayFloor} from '../../shared/time'
+import {clamp,dayFloor,editionAt} from '../../shared/time'
 import {normalize} from './predictions'
 import {geocode,openingCoverage,type Candidate} from '../ingestion/extract'
 import {clean} from '../ingestion/feed'
@@ -44,12 +44,12 @@ export function applyExtraction(rows:Candidate[],raw:unknown){
     if(!report)throw new Error('Unrecognized article')
     const data=report.event
     const rhetoric=Math.round(clamp(report.rhetoric,0,100))
-    if(!data||openingCoverage(c,entry)||entry.published<Date.parse(c.start))return {rhetoric}
+    if(!data||openingCoverage(c,entry)||editionAt(entry)<Date.parse(c.start))return {rhetoric}
     if(data.source_urls.length!==1||data.source_urls[0]!==entry.url)throw new Error('Unverified article source')
     const first=Date.parse(c.start)
     const rawTime=data.timestamp&&/(Z|[-+]\d\d:\d\d)$/.test(data.timestamp)?Date.parse(data.timestamp):NaN
-    const dateKnown=Number.isFinite(rawTime)&&rawTime<=entry.published&&rawTime>=first&&rawTime>=entry.published-7*DAY
-    const timestamp=dateKnown?rawTime:Math.max(first,dayFloor(entry.published))
+    const dateKnown=Number.isFinite(rawTime)&&rawTime<=editionAt(entry)&&rawTime>=first&&rawTime>=editionAt(entry)-7*DAY
+    const timestamp=dateKnown?rawTime:editionAt(entry)
     const loc=data.place?geocode(c,entry.title,entry.description,data.place):null
     const ll=data.coordinates
     const verified=loc&&(!ll||Math.abs(loc.coordinates[0]-ll.lng)<.6&&Math.abs(loc.coordinates[1]-ll.lat)<.45&&ll.confidence>=0&&ll.confidence<=1)?loc:null
@@ -57,8 +57,8 @@ export function applyExtraction(rows:Candidate[],raw:unknown){
     const event:WarEvent={id:'article-'+article.id,conflictId:c.id,title:entry.title,actor,event_type:data.event_type,unit_type:data.unit_type,source:article.source,
       coordinates:verified?.coordinates??null,precisionKm:verified?clamp(Math.round(ll?.precision_km??25),25,300):null,
       confidence:verified?Math.min(ll?.confidence??.65,verified.confidence):null,place:verified?.place,
-      precision:dateKnown?'minute':'day',timestamp,published:entry.published,source_urls:[entry.url],articleIds:[article.id],status:report.disputed?'disputed':'reported',
-      summary:'AI extraction · '+clean(data.summary,210)+(dateKnown?'':' Publication date used.')}
+      precision:'minute',timeBasis:dateKnown?undefined:'publication',timestamp,published:editionAt(entry),source_urls:[entry.url],articleIds:[article.id],status:report.disputed?'disputed':'reported',
+      summary:clean(data.summary,180)}
     return {rhetoric,event}
   })
   mapped.forEach(({event,rhetoric},i)=>{
@@ -79,7 +79,7 @@ export async function augment(env:Env,rows:Candidate[]){
 }
 export function validateOutlook(raw:unknown,articles:NewsArticle[],model:string,now:number):Outlook{
   const {scenarios}=speculation.parse(raw)
-  const allowed=new Set(articles.filter(a=>a.published<=now&&a.published>=now-7*DAY).map(a=>a.id))
+  const allowed=new Set(articles.filter(a=>editionAt(a)<=now&&editionAt(a)>=now-7*DAY).map(a=>a.id))
   const unique=new Set(scenarios.map(s=>fold(s.title)))
   if(scenarios.length<3||scenarios.length>5||scenarios.length!==unique.size)throw new Error('Scenario count mismatch')
   for(const s of scenarios){
@@ -90,10 +90,10 @@ export function validateOutlook(raw:unknown,articles:NewsArticle[],model:string,
   return {asOf:now,model,horizon:72,simulated:false,scenarios:scenarios.map((s,i)=>({...s,citations:[...new Set(s.citations)].slice(0,3),probability:weights[i]}))}
 }
 export async function aiOutlook(env:Env,c:Conflict,reading:Reading,events:WarEvent[],articles:NewsArticle[],now:number){
-  const evidence=articles.filter(a=>!a.simulated&&a.published<=now&&a.published>=now-7*DAY).slice(0,24)
+  const evidence=articles.filter(a=>!a.simulated&&editionAt(a)<=now&&editionAt(a)>=now-7*DAY).slice(0,24)
   if(!env.OPENAI_API_KEY||evidence.length<3||new Set(evidence.map(a=>a.source)).size<2||c.mode!=='monitored')return null
   const patterns=events.filter(e=>e.timestamp>now-3*DAY&&e.status!=='disputed').slice(0,60).map(e=>[e.event_type,e.unit_type,e.actor,e.status])
   const prompt='Estimate 3–5 mutually distinct broad geopolitical developments for the next 72 hours. Consider escalation, aggregate air and ground activity, aid access, displacement, diplomacy and de-escalation. Provide relative probability weights totaling 100. No recommendations, tactical detail, geographic predictions of attacks, or precise timings. Give each a title below 70 characters and concise reasoning under 240 characters explaining uncertainty. Cite 1–3 exact provided article ids for every scenario. No URLs.'
-  const input={conflict:c.name,reading,patterns,evidence:evidence.map(({id,title,source,published,perspective})=>({id,title,source,published,perspective}))}
+  const input={conflict:c.name,reading,patterns,evidence:evidence.map(({id,title,source,published,revised,perspective})=>({id,title,source,published,revised,perspective}))}
   return validateOutlook(await ask(env,'geopolitical_scenarios',speculation,prompt,input),evidence,env.OPENAI_MODEL,now)
 }

@@ -155,8 +155,8 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
 // to recover missing information from old headlines.
 export async function reviewExisting(env:Env,source:Source,now:number){
   const legacy=await stmt(env,`SELECT conflict_id,title,published,url,revised FROM news_articles
-    WHERE source_id=? AND simulated=0 AND ${pendingReview} AND published>=?
-    ORDER BY published DESC LIMIT 40`,source.id,judgeVersion,now-7*DAY)
+    WHERE source_id=? AND simulated=0 AND ${pendingReview} AND coalesce(revised,published)>=?
+    ORDER BY coalesce(revised,published) DESC LIMIT 40`,source.id,judgeVersion,now-7*DAY)
     .all<{conflict_id:string;title:string;published:number;url:string;revised?:number}>()
   const records:Candidate[]=[]
   for(const a of legacy.results){

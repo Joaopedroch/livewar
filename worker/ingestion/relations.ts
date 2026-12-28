@@ -16,9 +16,13 @@ const states:Record<string,[string,RegExp]>={
   pk:['Pakistan',/\b(pakistan|paquistan|paquistao|islamabad)\b/g],
   in:['India',/\b(india|inde|indien|new delhi)\b/g]
 }
-const object=/\b(diplomatic (?:ties|relations)|(?:relaciones|relacoes|relations|relazioni) (?:diplomaticas|diplomatiques|diplomatiche)|diplomatische[nr]? beziehungen)\b/
+const explicitObject=/\b(diplomatic (?:ties|relations)|(?:relaciones|relacoes|relations|relazioni) (?:diplomaticas|diplomatiques|diplomatiche)|diplomatische[nr]? beziehungen)\b/
+// An unqualified "relaciones" is only useful with a direct counterpart.
+// Do not classify commercial, consular or military ties as diplomatic.
+const shortObject=/\b(relaciones|relacoes)(?= (?:con|com) )|\bties(?= with )/
+const findObject=(t:string)=>explicitObject.exec(t)??shortObject.exec(t)
 const changes:[Relations['action'],RegExp][]=[
-  ['sever',/\b(cuts?(?: off)?|severs?|severed|severing|breaks?(?: off)?|broke(?: off)?|rupture|romp(?:e|eu|io|re|en|ido)|rompimento|ruptura|rompt|bricht|abbruch|interrompe|rottura|ends?)\b/g],
+  ['sever',/\b(cuts?(?: off)?|severs?|severed|severing|breaks?(?: off)?|broke(?: off)?|rupture|romp(?:e|eu|io|re|en|ido)|rompimento|ruptura|corta|corto|rompt|bricht|abbruch|interrompe|rottura|ends?)\b/g],
   ['suspend',/\b(suspends?|suspended|suspending|suspension|suspensao|suspend(?:e|io|u|en)|suspendue|sospende|unterbricht)\b/g],
   ['restore',/\b(restores?|restored|resumes?|resumed|restoration|resumption|reestablishes?|re establishes?|restablec(?:e|io|en)|retoma|restabelece|retablissement|retablit|ripristina|wiederaufnahme)\b/g]
 ]
@@ -27,16 +31,20 @@ const denial=/\b(denies|denied|deny|rejects reports|did not|has not|never|false|
 // Admit only a direct subject or a short official attribution. A country
 // mentioned earlier in the headline is not necessarily the actor.
 const bridge=/^(?:s|que|qui|the|its|it|la|el|a|o|ha|has|is|se|minister|foreign|ministry|president|government|announc(?:es|ed)|declares?|reports?|reported|says?|said|confirms?|anuncia|anuncio|anuncian|anunciou|confirma|annonce|annuncia|denies|denied|deny|did|not|never|niega|desmiente|no|nega|nao|dement|dementi|reciprocal|formal|officially|formally)$/
-export const mentionsTies=(s:string)=>object.test(s)
+export const mentionsTies=(s:string)=>!!findObject(s)
 export function relationship(c:Conflict,title:string){
   const t=fold(title)
-  const ties=object.exec(t)
+  const ties=findObject(t)
   if(!ties||!c.flags||c.flags.length<2||/[?¿]/.test(title))return
   const prefix=t.slice(0,ties.index)
   const ops=changes.flatMap(([action,rx])=>[...prefix.matchAll(rx)].map(m=>({action,offset:m.index!})))
     .filter(x=>ties.index-x.offset<47)
   if(ops.length!==1||uncertain.test(t))return
   const op=ops[0]
+  // "Cuba ends negotiations over diplomatic relations" and "Cuba cuts
+  // military ties" are different claims. Require a direct verb/object pair.
+  const before=prefix.slice(op.offset).replace(changes.find(([name])=>name===op.action)![1],'').trim()
+  if(before&&!/^(?:(?:all|its|formal|the|of|in|de|das|las|les|le|as|de las|delle|die|der|alle|seine) ?){1,4}$/.test(before))return
   const affected=[...new Set(c.flags)].flatMap(key=>{
     const named=states[key]
     return named?[...t.matchAll(named[1])].map(m=>({name:named[0],at:m.index!,end:m.index!+m[0].length})):[]
@@ -52,11 +60,14 @@ export function relationship(c:Conflict,title:string){
   if(other){
     const connector=t.slice(ties.index+ties[0].length,possible[0].at).trim()
     if(!/^(?:with|to|con|com|avec|zu|mit|entre)(?: the| los| os| den| les| gli)?$/.test(connector))return
-    if(/^ (?:and|y|e|et|und|or|ou|oder)\b/.test(t.slice(possible[0].end)))return
+    const rest=t.slice(possible[0].end)
+    // Reject a list of countries, allow a second predicate from the same
+    // actor ("...con EEUU y suspendió los vuelos").
+    if(/^ (?:and|y|e|et|und|or|ou|oder)\b/.test(rest)&&!/^ (?:and|y|e|et|und) (?:rechazo|niega|nego|denies|denied|expels|expulsa|expulso|orders|ordena|suspends|suspende|suspendio|cancels|cancela|pide|calls for)\b/.test(rest))return
   }else{
     // E.g. “After the US attack, Cuba's foreign minister announces a
     // break in diplomatic relations.” A named third country takes precedence.
-    if(/^\s*(with|to|con|com|avec|zu|mit)\b/.test(tail)||!/\b(attack|ataque|angriff|frappe)\b/.test(prefix))return
+    if(!explicitObject.test(t)||/^\s*(with|to|con|com|avec|zu|mit)\b/.test(tail)||!/\b(attack|ataque|angriff|frappe)\b/.test(prefix))return
     const others=new Set(affected.filter(a=>a.name!==subject.name&&a.at<subject.at).map(a=>a.name))
     if(others.size!==1)return
     other=[...others][0]

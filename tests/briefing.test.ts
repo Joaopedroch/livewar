@@ -28,6 +28,10 @@ it('keeps a second reported strike separate from an attributed warning about one
   const b=await makeCandidate(c,s,entry('US launches a second airstrike in Havana'),now)
   expect(b.event?.event_type).toBe('airstrike')
   expect(openingClaims(b)).toEqual([])
+  const live=await makeCandidate(c,s,entry('Live updates: US launches a second airstrike in Havana'),now)
+  expect(live.event?.event_type).toBe('airstrike')
+  const reaction=await makeCandidate(c,s,entry('Cuba warns of a second US airstrike in Havana'),now)
+  expect(reaction.event).toBeUndefined()
   expect(relate(s,entry('Iran dismisses US proposal of direct talks','Related stories. US strikes Cuba.')).map(c=>c.id)).not.toContain('cuba')
 })
 it('parses local Kyiv publication times on both sides of daylight saving',()=>{
@@ -39,6 +43,7 @@ it('parses local Kyiv publication times on both sides of daylight saving',()=>{
   }
 })
 it('registers each catalog feed once and covers every monitored conflict',()=>{
+  expect(sources.filter(s=>s.fast)).toHaveLength(60)
   expect(new Set(sources.map(s=>s.id)).size).toBe(sources.length)
   expect(new Set(sources.map(s=>s.url)).size).toBe(sources.length)
   for(const c of byId.values())if(c.mode==='monitored'){

@@ -9,11 +9,21 @@ import cuba from '../../public/history/cuba.json'
 
 export const publisherGroup=(s:Source)=>s.group??s.id
 export const reviewed=new Map((cuba as WarEvent[]).map(e=>[e.id,e]))
-export const judgeVersion=3
+export const judgeVersion=4
 // The new rule only applies to diplomatic language. Recheck matching
 // headlines on rolling URLs, preserving existing attributions on other news.
-export const pendingReview="(assessed<2 OR (assessed<? AND title LIKE '%diplom%'))"
-export const needsReview=(version:number,title:string)=>version<2||version<judgeVersion&&/diplom/i.test(title)
+const updatedTerms=['diplom','relaciones','relações','relacoes','ties with']
+export const pendingReview="(assessed<2 OR (assessed<? AND ("+updatedTerms.map(t=>"title LIKE '%"+t+"%'").join(' OR ')+")))"
+export const needsReview=(version:number,title:string)=>version<2||version<judgeVersion&&updatedTerms.some(t=>title.toLowerCase().includes(t))
+function firstAnnouncement({c,event,stance}:Candidate){
+  if(c.id!=='cuba'||event?.actor!=='Cuba'||event.relations?.partner!=='United States')return
+  const reviewedBreak=reviewed.get('cuba-relations')!
+  if(event.timestamp<reviewedBreak.timestamp-300000||event.timestamp>=Date.parse(c.start)+86400000)return
+  if(event.relations.action==='sever')return {event:reviewedBreak,stance}
+  // A different description of the same day's announcement is useful context.
+  // Never treat a suspension as confirmation or denial of a complete break.
+  if(event.relations.action==='suspend'&&stance==='report')return {event:reviewedBreak,stance:'context' as const}
+}
 const wireNames:[string,RegExp][]=[
   ['Associated Press',/\b(associated press|ap news|agencia ap)\b/],
   ['Reuters',/\breuters\b/],['AFP',/\b(afp|agence france presse)\b/],
@@ -27,8 +37,8 @@ export function originOf(row:Candidate){
   const title=fold(entry.title),intro=fold(entry.description.slice(0,320))
   const attribution=title+' '+intro
   if(row.event?.relations&&row.stance==='report'){
-    if(row.c.id==='cuba'&&row.event.actor==='Cuba'&&row.event.relations.action==='sever'&&
-       row.event.timestamp<Date.parse(row.c.start)+86400000)return 'statement:Cuban foreign ministry'
+    const announcement=firstAnnouncement(row)
+    if(announcement)return announcement.stance==='context'?'context':'statement:Cuban foreign ministry'
     if(/\b(announc\w*|anunci\w*|minister|foreign ministry|chanceler|canciller|says?|officials?|government|gobierno|government)\b/.test(attribution))
       return 'statement:'+row.event.actor+' government'
   }
@@ -71,10 +81,8 @@ export function openingClaims(row:Candidate):Claim[]{
   const t=fold(row.entry.title),at=row.entry.updated??row.entry.published
   if(at<Date.parse(row.c.start)||at>=Date.parse(row.c.start)+86400000)return []
   if(mentionsTies(t)){
-    const e=row.event
-    const reviewedBreak=reviewed.get('cuba-relations')!
-    return e?.relations?.action==='sever'&&e.actor==='Cuba'&&e.relations.partner==='United States'&&at>=reviewedBreak.timestamp-300000?
-      [{event:reviewedBreak,stance:row.stance}]:[]
+    const announcement=firstAnnouncement(row)
+    return announcement?[announcement]:[]
   }
   if(row.event&&['airstrike','clash','naval_patrol','diplomatic_shift','humanitarian','ceasefire','troop_movement'].includes(row.event.event_type))return []
   const claims:Claim[]=[]

@@ -1,5 +1,5 @@
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent} from '../../shared/types'
-import {clamp} from '../../shared/time'
+import {clamp,editionAt} from '../../shared/time'
 
 const sum=(values:number[])=>values.reduce((s,n)=>s+n,0)
 const scaled=(n:number,cap:number)=>100*clamp(Math.log1p(n)/Math.log1p(cap))
@@ -20,12 +20,12 @@ export function baseline(c:Conflict):Reading{
 export function measure(c:Conflict,events:WarEvent[],articles:NewsArticle[],now:number):Reading{
   const window=3*DAY
   const stories=new Map<string,NewsArticle>()
-  for(const a of articles)if(a.published<=now&&a.published>now-2*window){
+  for(const a of articles)if(editionAt(a)<=now&&editionAt(a)>now-2*window){
     const key=a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
     const prior=stories.get(key)
-    if(!prior||prior.published<a.published||prior.published===a.published&&prior.id<a.id)stories.set(key,a)
+    if(!prior||editionAt(prior)<editionAt(a)||editionAt(prior)===editionAt(a)&&prior.id<a.id)stories.set(key,a)
   }
-  const news=[...stories.values()],recent=news.filter(a=>now-a.published<=window)
+  const news=[...stories.values()],recent=news.filter(a=>now-editionAt(a)<=window)
   const groups=new Map<string,number[]>()
   for(const a of recent){let g=groups.get(a.perspective)??[];g.push(a.rhetoric);groups.set(a.perspective,g)}
   const feelings=[...groups.values()].map(s=>sum(s)/s.length)

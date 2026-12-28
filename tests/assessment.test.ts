@@ -12,3 +12,10 @@ it('retains the newest instance of a repeating bulletin even in reverse chronolo
   expect(result.velocity).toBeGreaterThan(0)
   expect(result.rhetoric).not.toBeNull()
 })
+
+it('uses the latest publication revision for the escalation window',()=>{
+  const now=Date.parse('2026-12-28T13:00:00Z')
+  const {records,articles}=generateTraining(now)
+  const rolling=articles.slice(0,20).map(a=>({...a,published:now-864000000,revised:a.published}))
+  expect(measure(simulation,records,rolling,now)).toEqual(measure(simulation,records,articles.slice(0,20),now))
+})

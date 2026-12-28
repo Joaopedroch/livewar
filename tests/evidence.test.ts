@@ -73,3 +73,29 @@ it('distinguishes the Havana strike, its stated rationale and a single official 
   expect(event(f,'cuba-impact').status).toBe('reported')
   expect(f.row("SELECT count(*) n FROM events WHERE conflict_id='cuba'").n).toBe(8)
 })
+
+it('selects the most recent eligible edition even on an older URL and orders the feed by update time',async()=>{
+  const desk=source('rolling')
+  const item=(url:string,title:string,published:string,updated:string)=>'<entry><link href="https://a.example/'+url+'"/><title>'+title+'</title><published>'+published+'</published><updated>2026-12-28T'+updated+'Z</updated></entry>'
+  const old='2026-12-12T10:00:00Z',today='2026-12-28T12:15:00Z'
+  const first=item('one','Ukraine reports an airstrike in Kyiv',old,'12:25:00')
+  const recent=item('one','Russian airstrike reported in Kyiv',old,'12:58:02')
+  const another=item('two','Statement about Kyiv',today,'12:34:18')
+  const early=item('next','Ukraine updates',today,'13:01:00')
+  for(const order of [[first,recent,another,early],[another,early,recent,first]]){
+    const xml='<feed>'+order.join('')+'</feed>'
+    const feed=parseFeed(xml,desk,now)
+    expect(feed.rows.map(r=>r.title)).toEqual(['Russian airstrike reported in Kyiv','Statement about Kyiv'])
+    expect(feed.latest).toBe(now-118000)
+    expect(feed.queued).toBe(true)
+    const next=parseFeed(xml,desk,now+60000)
+    expect(next.queued).toBe(false)
+    expect(next.rows[0].title).toBe('Ukraine updates')
+    const row=await makeCandidate(byId.get('ukraine')!,desk,feed.rows[0],now)
+    expect(row.event?.timestamp).toBe(feed.latest)
+    expect(row.article.published).toBe(Date.parse(old))
+    const f=await fixture()
+    await add(f,row)
+    expect(f.row('SELECT published,revised FROM news_articles WHERE simulated=0')).toMatchObject({published:Date.parse(old),revised:feed.latest})
+  }
+})

@@ -192,10 +192,18 @@ export const sources:Source[]=[
   {id:'gdelt',name:'GDELT 2.0',url:'https://data.gdeltproject.org/gdeltv2/lastupdate.txt',perspective:'Structured event data',kind:'gdelt',language:'en',scope:all},
   {id:'acled',name:'ACLED',url:'https://acleddata.com/api-documentation/acled-endpoint',perspective:'Structured event data',kind:'acled',language:'en',scope:all}
 ]
+// Include early local coverage and foreign-language desks alongside the
+// national wires. Keep a single scheduled job per feed even when its scope
+// includes several conflict pages.
+const priority=new Set([
+  'npr','aj','un','bbc','tass','wh','dod','abc-us','bbc-am','pravda','ukrinform','meduza',
+  'g1','elcomercio','universo','vennews','tn-mundo','prensa-en','cbs-miami','nbc-m',
+  'politico','thehill','spiegel','franceinfo','ansa','ndtv','straits','aj-ar'
+])
 for(const source of sources){
   if(source.id.startsWith('bbc'))source.group='bbc'
   if(['rfi','france24'].includes(source.id))source.group='fmm'
-  if(['npr','aj','un','bbc','tass','wh','dod','abc-us','bbc-am','pravda','ukrinform','meduza'].includes(source.id))source.fast=true
+  if(priority.has(source.id))source.fast=true
   if(!source.role)source.role=source.kind!=='rss'||source.id==='reliefweb'?'context':/state media|Ansar Allah media|United Nations/.test(source.perspective)?'official':'press'
 }
 export const sourceIndex=new Map(sources.map(s=>[s.id,s]))

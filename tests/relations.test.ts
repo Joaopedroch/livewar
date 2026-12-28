@@ -19,7 +19,10 @@ const reports=[
   'Cuba rompre relaciones diplomáticas con EEUU',
   'Após ataque dos EUA, chanceler de Cuba anuncia rompimento de relações diplomáticas e pede ação da ONU',
   'Cuba severs diplomatic ties with the US after strike',
-  'Cuba rompt les relations diplomatiques avec les États-Unis'
+  'Cuba rompt les relations diplomatiques avec les États-Unis',
+  'El gobierno de Cuba anunció la ruptura de las relaciones diplomáticas con EE.UU. y rechazó las versiones de contactos con la Casa Blanca',
+  'Cuba rompe relaciones con Estados Unidos tras el ataque militar en La Habana',
+  'Havana cuts ties with Washington and expels diplomats'
 ]
 it('matches fresh reporting across languages even in an ongoing story and counts a repeated announcement once',async()=>{
   const f=await fixture()
@@ -48,7 +51,9 @@ it('avoids hypothetical, historical, unspecified and unrelated actions',async()=
     'Cuba suspends diplomatic ties with Peru after US attack','US cuts diplomatic ties with Cuba in 1961',
     'Cuba says Mexico cuts diplomatic ties with the United States','Cuba refuses to sever diplomatic ties with the US',
     'Cuba cuts diplomatic ties with Spain after US attacks','Cuba fights to prevent attacks on diplomatic relations with Washington',
-    'After the US attack, Cuba considers a break in diplomatic relations','Cuba severs diplomatic ties with the US and Canada']){
+    'After the US attack, Cuba considers a break in diplomatic relations','Cuba severs diplomatic ties with the US and Canada',
+    'US ends negotiations over diplomatic relations with Havana','Cuba breaks military ties with Washington',
+    'Cuba rompe relaciones comerciales con Estados Unidos','Cuba cuts flights and discusses diplomatic ties with the US']){
     expect(relationship(c,title),title).toBeUndefined()
     const item=await makeCandidate(c,outlet('press'),feed(title,'press'),now)
     expect(item.event,title).toBeUndefined()
@@ -73,4 +78,24 @@ it('rechecks previously ingested stories when the rule changes without losing wi
   await reviewExisting(f.env,s,now+60000)
   expect(f.row("SELECT count(*) n FROM event_evidence WHERE event_id='cuba-relations'").n).toBe(1)
   expect(f.row("SELECT origin,revision FROM news_articles WHERE url LIKE '%item1.%'")).toMatchObject({origin:'wire:Reuters',revision:1})
+})
+
+it('folds a same-day suspension headline into context, preserving the original and counting no extra account',async()=>{
+  const f=await fixture(),s=outlet('press'),other=outlet('reporter')
+  const title='Cuba suspends diplomatic relations with the US'
+  const first=await makeCandidate(c,s,feed(reports[0],s.id),now)
+  const next=await makeCandidate(c,other,feed(title,other.id),now)
+  expect(openingClaims(next)[0].stance).toBe('context')
+  await storeCandidates(f.env,s,[first],now)
+  await storeCandidates(f.env,other,[next],now)
+  expect(f.row("SELECT count(*) n FROM events WHERE id LIKE 'report-%'").n).toBe(0)
+  expect(f.row("SELECT title FROM news_articles WHERE source_id='reporter'").title).toBe(title)
+  const status=JSON.parse(String(f.row("SELECT details FROM events WHERE id='cuba-relations'").details))
+  expect(status.assessment).toMatchObject({independent:1,total:2,disputed:0})
+  expect(status.assessment.sources.some((e:any)=>e.weight==='context')).toBe(true)
+  for(const [t,at] of [[title,now+86400000],[title,now-3000000],['US suspends diplomatic relations with Cuba',now],['Cuba denies suspending diplomatic relations with the US',now]] as const){
+    const row=await makeCandidate(c,other,feed(t,other.id,at),at)
+    expect(row.event,t).toBeDefined()
+    expect(openingClaims(row),t).toEqual([])
+  }
 })

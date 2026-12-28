@@ -4,7 +4,7 @@ import {readBody,textBody} from '../env'
 import type {Source} from './sources'
 
 export type Entry={title:string;description:string;url:string;published:number;updated?:number;byline?:string}
-export type FeedData={rows:Entry[];modified?:string;etag?:string;unchanged?:boolean;latest?:number}
+export type FeedData={rows:Entry[];modified?:string;etag?:string;unchanged?:boolean;latest?:number;queued?:boolean}
 type Node=Record<string,unknown>
 const array=(v:unknown)=>Array.isArray(v)?v:v?[v]:[]
 function value(v:unknown):string{
@@ -58,24 +58,28 @@ export function parseFeed(xml:string,source:Source,now:number):FeedData{
   const root=parser.parse(xml) as Record<string,any>
   const feed=root?.rss?.channel??root?.feed??root?.RDF
   if(!feed)throw new Error('No RSS or Atom content')
-  const rows:Entry[]=[]
-  const seen=new Set<string>()
-  let latest=0
+  const latestByUrl=new Map<string,Entry>()
+  let latest=0,queued=false
   for(const item of array(feed.item??feed.entry).slice(0,250)){
     const title=clean(item.title,245)
     const link=array(item.link).find(q=>typeof q!=='object'||!q['@_rel']||q['@_rel']==='alternate')
     const url=normalizeURL(value(link??item.guid),source.url)
     const published=parseDate(value(item.pubDate??item.published??item.date??item.updated),source.zone)
-    if(!title||!url||!Number.isFinite(published)||published>now+5*60000||seen.has(url))continue
-    seen.add(url);latest=Math.max(latest,published)
-    if(published>now||published<now-7*DAY)continue
+    if(!title||!url||!Number.isFinite(published)||published>now+5*60000)continue
+    const stamp=parseDate(value(item.updated??item.modified),source.zone)
+    if(published>now||stamp>now&&stamp<=now+5*60000){queued=true;continue}
+    const updated=Number.isFinite(stamp)&&stamp>published&&stamp<=now?stamp:undefined
+    const at=updated??published
+    latest=Math.max(latest,at)
+    if(at<now-7*DAY)continue
+    const prior=latestByUrl.get(url)
+    if(prior&&(prior.updated??prior.published)>=at)continue
     const description=clean(item.description??item.summary??item.encoded??item.content,700)
-    const updated=parseDate(value(item.updated??item.modified),source.zone)
     const byline=clean([item.creator,item.author?.name??item.author,item.source?.title??item.source,item.credit],220)
-    rows.push({title,url,published,description,byline,updated:Number.isFinite(updated)&&updated>published&&updated<=now?updated:undefined})
+    latestByUrl.set(url,{title,url,published,description,byline,updated})
   }
-  if(!latest&&array(feed.item??feed.entry).length)throw new Error('Unusable article dates')
-  return {rows:rows.sort((a,b)=>b.published-a.published),latest}
+  if(!latest&&!queued&&array(feed.item??feed.entry).length)throw new Error('Unusable article dates')
+  return {rows:[...latestByUrl.values()].sort((a,b)=>(b.updated??b.published)-(a.updated??a.published)),latest,queued}
 }
 export const userAgent='LiveWar/0.1 (+https://livewar.org/)'
 export async function fetchFeed(source:Source,now:number,cache:{etag?:string|null;modified?:string|null}):Promise<FeedData>{
@@ -89,6 +93,9 @@ export async function fetchFeed(source:Source,now:number,cache:{etag?:string|nul
   const xml=bytes[0]===31&&bytes[1]===139
     ?await textBody(new Response(new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'))),2_000_000)
     :new TextDecoder().decode(bytes)
-  return {...parseFeed(xml,source,now),etag:r.headers.get('etag')??undefined,modified:r.headers.get('last-modified')??undefined}
+  const pack=parseFeed(xml,source,now)
+  // A near-future article was withheld until its date. Do not send an ETag
+  // next time or an unchanged document could keep that article invisible.
+  return pack.queued?pack:{...pack,etag:r.headers.get('etag')??undefined,modified:r.headers.get('last-modified')??undefined}
 }
 

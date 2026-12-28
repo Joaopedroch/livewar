@@ -30,7 +30,7 @@ Switch fronts without losing the date. Jump to the Somme, D-Day or the arrival o
 ## Explore
 
 - **Active conflicts** shows a globe with opening dates, elapsed time, and an escalation index. The index combines reporting volume, kinetic events and rhetoric. Missing data can depress a score.
-- **Reports** shows a headline, publisher and time. Expand a row for attribution and feed timing. The Worker schedules 44 priority feeds every minute and a wider poll every five minutes. Coverage shows the last check separately from the publisher’s latest timestamp.
+- **Reports** shows a headline, publisher and time. Expand a row for attribution and feed timing. The Worker schedules 60 priority feeds every minute and a wider poll every five minutes. Coverage shows the last check separately from the publisher’s latest timestamp.
 - **Evidence** groups repeated headlines, common wire reports, publisher editions and shared official statements. Conflicting accounts stay visible. The overview keeps the newest development for each UTC day. Replay retains the full event record.
 - **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1× the overview takes three minutes. Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
 - **Orion Strait** is a fictional simulation with ten original 3D assets, animated paths, changing boundaries and a five-minute bulletin cycle.

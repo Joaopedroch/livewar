@@ -48,7 +48,7 @@ export function relate(source:Source,entry:Entry){
   const episode=byId.get('cuba')!
   const cuba=cubaTerms
   const differentPlace=otherEpisode('cuba',entry.title)
-  if((cuba.some(k=>has(title,k))||!differentPlace&&cuba.some(k=>has(text,k))&&/\b(havana|habana|cuba|kuba|havanna)\b.{0,75}\b(strike|attack|bombing|ataque|agresion)|\b(strikes?|attacks?|bombing|ataques?|bombardeo|agresion)\b.{0,56}\b(havana|habana|cuba|kuba|havanna)\b/.test(text))&&entry.published>=Date.parse(episode.start))return [episode]
+  if((cuba.some(k=>has(title,k))||!differentPlace&&cuba.some(k=>has(text,k))&&/\b(havana|habana|cuba|kuba|havanna)\b.{0,75}\b(strike|attack|bombing|ataque|agresion)|\b(strikes?|attacks?|bombing|ataques?|bombardeo|agresion)\b.{0,56}\b(havana|habana|cuba|kuba|havanna)\b/.test(text))&&(entry.updated??entry.published)>=Date.parse(episode.start))return [episode]
   const matches:{c:Conflict;rank:number}[]=[]
   for(const id of source.scope){
     const c=byId.get(id)
@@ -109,20 +109,21 @@ export function geocode(c:Conflict,headline:string,description='',place?:string)
   const result=[...known.values()][0]
   return {place:result.name,coordinates:quantize(result.position),precisionKm:25,confidence:result.terms.some(t=>has(title,t))?.82:.68}
 }
+const additionalStrike=/\b(fresh|another|second|additional|new|renewed|nuev[oa]s?|segund[oa]s?|otr[oa]s?) (?:(?:us |military |wave of |air |aerial |round of ){0,3})(?:attacks?|strikes?|airstrikes?|bombings?|ataques?|bombardeos?|oleada)\b/
 const reaction=/\b(condemn\w*|criticiz\w*|criticis\w*|condena\w*|reacts?|reactions?|reaccion\w*|deplora\w*|advierte\w*|tras (?:el |los )?ataques?|amid|following|why|after|response to|what we know|explainer|live updates|repercussions|aftermath|threatens?|retrospective|how did|against the backdrop|statement on)\b/
 export function openingCoverage(c:Conflict,entry:Entry){
   if(c.id!=='cuba')return false
   const h=fold(entry.title)
   if(/\b(warns?|threatens?|could|would|if|threat|amenaza|advierte|respond forcefully|further aggression|ready to respond|retaliation|retaliate if)\b/.test(h))return true
+  if(additionalStrike.test(h)&&!reaction.test(h.replace(/^live updates /,'')))return false
   if(reaction.test(h))return true
-  if(entry.published>=Date.parse(c.start)+24*3600000)return false
-  if(/\b(fresh|another|second|additional|new|renewed|nuev[oa]s?|segund[oa]s?|otr[oa]s?) (?:(?:us |military |wave of |air |aerial |round of ){0,3})(?:attacks?|strikes?|airstrikes?|bombings?|ataques?|bombardeos?|oleada)\b/.test(h))return false
   if(/\b(cease ?fire|mediation|evacuat\w*|blockade|humanitarian|naval patrol|negotiations?|alto el fuego|negociaciones|diplomatic talks|peace talks|evacuacion|aid convoy|humanitaria|ground offensive|incursion|withdrawal)\b/.test(h))return false
-  return true
+  return (entry.updated??entry.published)<Date.parse(c.start)+24*3600000
 }
 export interface Candidate {c:Conflict;entry:Entry;article:NewsArticle;fingerprint:string;source:Source;event?:WarEvent;stance:'report'|'dispute'|'structured'|'context'}
 export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):Promise<Candidate>{
   const {title,description,published,url}=entry
+  const at=entry.updated??published
   const id=await fingerprint(c.id+'|'+url)
   const actors=mentioned(c,title+' '+description)
   const article:NewsArticle={id,conflictId:c.id,title,url,source:s.name,perspective:s.perspective,language:s.language,published,fetched:now,rhetoric:tone(title),subjects:actors}
@@ -132,7 +133,6 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   if(otherEpisode(c.id,title))return candidate
   if(mentionsTies(cleanTitle)){
     const shift=relationship(c,title)
-    const at=entry.updated??published
     if(shift&&at>=Date.parse(c.start)&&s.kind==='rss'){
       candidate.stance=shift.disputed?'dispute':'report'
       candidate.event={id:'article-'+id,conflictId:c.id,title:shift.title,actor:shift.actor,relations:shift.relations,
@@ -149,14 +149,14 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   if(event_type==='ceasefire'&&!/\b(begins?|in effect|comes into force|effective|agrees?|agreed|announces?|announced|declares?|declared|signs?|signed|takes effect|starts?|seals?|extend\w*|entre en vigueur|acordaron)\b/.test(cleanTitle))return candidate
   if(event_type==='humanitarian'&&!conflictTerms.test(fold(title+' '+description)))return candidate
   const remove=/\b(might|may|could|if|likely|interview|opinion|analysis|warn\w*|anniversary|years ago|alleged|reportedly|allegedly|accuses?|calls? for|urges?|plans? to|propos\w*|potential|fears?|would|expected)\b/i.test(title)||title.includes('?')
-  if(!event_type||remove||published<Date.parse(c.start)||reaction.test(cleanTitle))return candidate
+  if(!event_type||remove||at<Date.parse(c.start)||reaction.test(additionalStrike.test(cleanTitle)?cleanTitle.replace(/^live updates /,''):cleanTitle))return candidate
   const disputed=/\b(denies|denied|deny|rejects|rumou?r|not confirmed|false claims?|disputed|hoax)\b/i.test(title)
   const loc=geocode(c,title)
   if(loc&&['diplomatic_shift','ceasefire'].includes(event_type)&&!new RegExp('\\b(?:in|near|over|at) '+fold(loc.place)+'\\b').test(cleanTitle))return candidate
   const actorList=mentioned(c,title)
   const actor=actorList.length?actorList.join(' · '):'Attribution pending'
   candidate.stance=disputed?'dispute':'report'
-  candidate.event={id:'article-'+id,conflictId:c.id,title,actor,event_type,unit_type:unitFor[event_type],published,timestamp:published,precision:'minute',timeBasis:'publication',
+  candidate.event={id:'article-'+id,conflictId:c.id,title,actor,event_type,unit_type:unitFor[event_type],published:at,timestamp:at,precision:'minute',timeBasis:'publication',
     coordinates:null,precisionKm:null,confidence:null,...loc,source_urls:[url],source:s.name,status:disputed?'disputed':'reported',articleIds:[id],
   }
   return candidate

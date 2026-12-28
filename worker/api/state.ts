@@ -27,7 +27,7 @@ api.get('/state',async c=>{
   const [scores,history,checks]=await c.env.DB.batch([
     c.env.DB.prepare('SELECT conflict_id, signals FROM readings'),
     c.env.DB.prepare('SELECT tick,scheduled,expected,enqueued,finished,errors FROM ingest_runs ORDER BY tick DESC LIMIT 1'),
-    c.env.DB.prepare("SELECT count(*) AS total,sum(CASE WHEN status='ok' THEN 1 ELSE 0 END) AS healthy,max(last_check) AS checked FROM sources")
+    c.env.DB.prepare("SELECT count(*) AS total,sum(CASE WHEN status='ok' THEN 1 ELSE 0 END) AS healthy,max(coalesce(checked_at,last_check)) AS checked FROM sources")
   ])
   // A new installation may receive traffic before its first Cron Trigger.
   // Reserve one cold start per minute in D1, without exposing a manual poll API.
@@ -48,7 +48,7 @@ api.get('/conflicts/:id',async c=>{
   const now=Date.now(),env=c.env
   const [events,articles,latest,score]=await env.DB.batch([
     stmt(env,'SELECT details FROM events WHERE conflict_id=? AND occurred<=? ORDER BY occurred DESC,id DESC LIMIT 500',id,now),
-    stmt(env,newsSelect+' WHERE conflict_id=? AND published>? ORDER BY coalesce(revised,published) DESC,id DESC LIMIT 420',id,now-7*DAY),
+    stmt(env,newsSelect+' WHERE conflict_id=? AND coalesce(revised,published)>? ORDER BY coalesce(revised,published) DESC,id DESC LIMIT 420',id,now-7*DAY),
     stmt(env,'SELECT * FROM predictions WHERE conflict_id=? ORDER BY as_of DESC LIMIT 1',id),
     stmt(env,'SELECT signals FROM readings WHERE conflict_id=?',id)
   ])
