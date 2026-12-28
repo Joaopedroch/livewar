@@ -1,6 +1,8 @@
 import {readFile, writeFile} from 'node:fs/promises'
 const {features}=JSON.parse(await readFile('public/maps/places.geojson','utf8'))
-const aliases={'UA:Odessa':'Odesa','UA:Kirovohrad':'Kropyvnytskyi','UA:Dnipropetrovsk':'Dnipro','UA:Zaporozhye':'Zaporizhzhia','UA:Kharkov':'Kharkiv','UA:Lugansk':'Luhansk','YE:Sanaa':'Sanaa'}
+const aliases={'UA:Lvov':'Lviv','UA:Zaporizhzhya':'Zaporizhzhia','UA:Kryvyy Rih':'Kryvyi Rih','UA:Mykolayiv':'Mykolaiv','UA:Khmelnytskyy':'Khmelnytskyi','UA:Makiyivka':'Makiivka','UA:Vinnytsya':'Vinnytsia','UA:Uzhgorod':'Uzhhorod','UA:Berdyansk':'Berdiansk','UA:Kamyanets-Podilskyy':'Kamianets-Podilskyi','UA:Izmayil':'Izmail','UA:Kupyansk':'Kupiansk','UA:Illichivsk':'Chornomorsk','UA:Chernobyl':'Chornobyl','UA:Odessa':'Odesa','UA:Kirovohrad':'Kropyvnytskyi','UA:Dnipropetrovsk':'Dnipro','UA:Zaporozhye':'Zaporizhzhia','UA:Kharkov':'Kharkiv','UA:Lugansk':'Luhansk','YE:Sanaa':'Sanaa'}
+for(const {properties:p} of features)p.name=aliases[p.country+':'+p.name]||p.name
+await writeFile('public/maps/places.geojson',JSON.stringify({type:'FeatureCollection',features}))
 const cities=[], places=[]
 const seen=new Set()
 for(const {properties:{name,country,pop,capital},geometry:{coordinates:[x,y]}} of features){
