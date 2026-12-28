@@ -33,7 +33,7 @@ it('matches fresh reporting across languages even in an ongoing story and counts
     expect(row.event?.relations,title).toEqual({partner:'United States',action:'sever'})
     expect(row.event?.timestamp).toBe(now-480000)
     expect(row.event?.coordinates).toBeNull()
-    expect(openingClaims(row).map(o=>o.event.id)).toEqual(['cuba-relations'])
+    expect(openingClaims(row).map(o=>o.event.id)).toEqual(title.includes('versiones de contactos')?['cuba-relations','cuba-contact','cuba-contact-denial']:['cuba-relations'])
     expect(originOf(row)).toBe('statement:Cuban foreign ministry')
     await storeCandidates(f.env,s,[row],now)
   }

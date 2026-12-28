@@ -6,7 +6,7 @@ const axis=async(page:Page,key:string)=>Number(await map(page).getAttribute('dat
 async function open(page:Page,path:string){
   await page.goto(path,{waitUntil:'domcontentloaded'})
   await expect(map(page)).toHaveAttribute('data-idle','yes',{timeout:22000})
-  await expect(page.locator('.map-error')).toHaveCount(0)
+  await expect(page.locator('.map-error,.gpu-error')).toHaveCount(0)
 }
 
 test.beforeEach(async({page})=>{
@@ -81,11 +81,11 @@ test('claim first, disclosure second on phone, with a working deep link',async({
   await expect(page).toHaveURL(/\/usa-cuba-101$/)
   await button(page,'Compare sources').click()
   const card=page.getByRole('region',{name:'Event details'})
-  for(const [tab,text] of [['Strike','US airstrike'],['Purpose','Disputed'],['Injuries','1 reported'],['Diplomacy','Cuba announced a break']]){
+  for(const [tab,text] of [['Strike','US airstrike'],['Purpose','Disputed'],['Injuries','1 reported'],['Contact','Disputed'],['Diplomacy','Cuba announced a break']]){
     await button(page,tab).click()
     await expect(card.locator('.fact-table')).toContainText(text)
     await expect(card.locator('details[open]')).toHaveCount(0)
-    if(tab==='Purpose')await expect(card.locator('.claim-sides b')).toHaveCount(2)
+    if(tab==='Purpose'||tab==='Contact')await expect(card.locator('.claim-sides b')).toHaveCount(2)
     await card.locator('summary').click()
     await expect(card.locator('a').first()).toHaveAttribute('href',/^https:\/\//)
     const box=await card.boundingBox()

@@ -34,18 +34,27 @@ export function normalizeURL(raw:string,base?:string){
   }catch{return ''}
 }
 const zoneClocks=new Map<string,Intl.DateTimeFormat>()
+// An RSS item can use a local 12-hour clock even when the channel has an
+// explicit offset. Convert within the configured newsroom's time zone.
+export function zonedClock(clock:number,zone:string){
+  if(!Number.isFinite(clock))return NaN
+  const fmt=zoneClocks.get(zone)??new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+  zoneClocks.set(zone,fmt)
+  const wall=(instant:number)=>Date.parse(fmt.format(instant).replace(' ','T')+'Z')+instant%1000
+  let utc=clock
+  for(let i=0;i<3;i++){
+    const offset=clock-wall(utc)
+    if(!offset)return utc
+    utc+=offset
+  }
+  return NaN // The wall time fell in the gap at the spring clock change.
+}
 function parseDate(date:string,zone?:string){
-  const hasZone=/(?:Z|GMT|[A-Z]{2,4}|[+-]\d\d:?\d\d)$/i.test(date)
+  const hasZone=/(?:Z|GMT|\b(?!AM\b|PM\b)[A-Z]{2,4}|[+-]\d\d:?\d\d)$/i.test(date)
   if(!hasZone&&zone){
-    if(zone.includes('/')&&/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(date)){
-      // Some newsrooms publish wall time without an offset. Respect DST.
-      const clock=Date.parse(date.replace(' ','T')+'Z')
-      if(!Number.isFinite(clock))return NaN
-      const fmt=zoneClocks.get(zone)??new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
-      zoneClocks.set(zone,fmt)
-      const wall=(instant:number)=>Date.parse(fmt.format(instant).replace(' ','T')+'Z')
-      const utc=clock-(wall(clock)-clock)
-      return wall(utc)===clock?utc:NaN
+    if(zone.includes('/')){
+      const iso=/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(date)
+      return zonedClock(Date.parse(iso?date.replace(' ','T')+'Z':date+' UTC'),zone)
     }
     if(/^\d{4}-\d\d-\d\d[ T]/.test(date))return Date.parse(date.replace(' ','T')+zone)
     return Date.parse(date+' '+zone.replace(':',''))

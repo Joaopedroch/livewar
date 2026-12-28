@@ -1,6 +1,7 @@
 import type {Source} from './sources'
 import {mentionsTies} from './relations'
 import {fold} from './actors'
+import {zonedClock} from './feed'
 import {makeCandidate,type Candidate} from './extract'
 import {byId as catalog} from '../../shared/catalog'
 import {DAY} from '../../shared/types'
@@ -8,9 +9,18 @@ import {stmt,type Env,batch} from '../env'
 import {eventStatement} from '../storage'
 import type {WarEvent,NewsArticle} from '../../shared/types'
 import {augment} from '../intelligence/provider'
-import {clusterId,consolidate,judgeVersion,needsReview,pendingReview,openingClaims,originOf,publisherGroup,reviewed,type Claim,type Evidence} from './judging'
+import {clusterId,consolidate,judgeVersion,needsReview,pendingReview,observedAnnouncement,openingClaims,originOf,publisherGroup,reviewed,type Claim,type Evidence} from './judging'
 
-type Prior={origin:string|null;source_role:NewsArticle['role']|null;id:string;published:number;revised:number|null;observedUpdate:number|null;fetched:number;fingerprint:string;assessed:number;revision:number;source_id:string;links:string|null;contextOnly:number}
+type Prior={firstSeen:number;origin:string|null;source_role:NewsArticle['role']|null;id:string;published:number;revised:number|null;observedUpdate:number|null;fetched:number;fingerprint:string;assessed:number;revision:number;source_id:string;links:string|null;contextOnly:number}
+// Before v7 the two Miami feeds' zone-less AM/PM fields were stored as UTC.
+// Reinterpret just those editions once. Never move a story past first sight.
+function priorClock<T extends {assessed:number;published:number;firstSeen:number}>(row:T,source:Source):T{
+  if(row.assessed<7&&(source.id==='tlm-51'||source.id==='nbc-m')){
+    const corrected=zonedClock(row.published,'America/New_York')
+    if(corrected<=row.firstSeen)return {...row,published:corrected}
+  }
+  return row
+}
 async function reconcile(env:Env,ids:string[],now:number){
   if(!ids.length)return
   const query=JSON.stringify([...new Set(ids)])
@@ -57,7 +67,7 @@ function changed(row:Candidate,old?:Prior){
   // Only the source that owns the URL can revise it. A structured feed
   // discovered first may be superseded by primary RSS coverage.
   if(old.source_id!==row.source.id&&!['gdelt','acled'].includes(old.source_id))return false
-  return needsReview(old.assessed,row.entry.title,old.origin,old.observedUpdate)||old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
+  return needsReview(old.assessed,row.entry.title,old.origin,old.observedUpdate,old.source_id,row.c.id)||old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
 }
 const articleSQL=`INSERT INTO news_articles
   (id,conflict_id,source_id,title,url,publisher,perspective,language,published,fetched,rhetoric,fingerprint,simulated,raw_key,subjects,
@@ -83,15 +93,21 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
   const values=[...byId.values()]
   for(let offset=0;offset<values.length;offset+=50){
     const chunk=values.slice(offset,offset+50)
-    const existing=await stmt(env,`SELECT a.id,a.origin,a.source_role,a.fingerprint,a.published,a.revised,a.observed_update AS observedUpdate,a.fetched,a.source_id,a.assessed,a.revision,a.source_role='context' AS contextOnly,
+    const existing=await stmt(env,`SELECT a.id,a.first_seen AS firstSeen,a.origin,a.source_role,a.fingerprint,a.published,a.revised,a.observed_update AS observedUpdate,a.fetched,a.source_id,a.assessed,a.revision,a.source_role='context' AS contextOnly,
       (SELECT group_concat(event_id) FROM event_evidence WHERE article_id=a.id) AS links
       FROM news_articles a WHERE a.id IN (SELECT value FROM json_each(?))`,JSON.stringify(chunk.map(r=>r.article.id))).all<Prior>()
-    const prior=new Map(existing.results.map(row=>[row.id,row]))
+    const prior=new Map(existing.results.map(row=>[row.id,row.source_id===source.id?priorClock(row,source):row]))
     const fresh=chunk.filter(r=>{
       const old=prior.get(r.article.id)
-      return backfill?!!old&&needsReview(old.assessed,r.entry.title,old.origin,old.observedUpdate)&&old.source_id===source.id:changed(r,old)
+      return backfill?!!old&&needsReview(old.assessed,r.entry.title,old.origin,old.observedUpdate,old.source_id,r.c.id)&&old.source_id===source.id:changed(r,old)
     })
     if(!fresh.length)continue
+    if(source.kind==='rss')for(const [i,row] of fresh.entries()){
+      const old=prior.get(row.article.id)
+      const seen=old&&old.fingerprint===row.fingerprint?old.observedUpdate??old.firstSeen??now:now
+      const observedUpdate=observedAnnouncement(row,seen)
+      if(observedUpdate)fresh[i]=await makeCandidate(row.c,source,{...row.entry,observedUpdate},now)
+    }
     if(source.kind==='rss'&&!backfill){
       for(const [i,row] of fresh.entries()){
         const old=prior.get(row.article.id)
@@ -101,7 +117,7 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
         // Some live blogs change only the headline. Re-run the rules at the
         // time we observed that edition, without redating the original story.
         const observedUpdate=old.fingerprint!==row.fingerprint?now:old.observedUpdate
-        if(observedUpdate)fresh[i]=await makeCandidate(row.c,source,{...row.entry,observedUpdate},now)
+        if(observedUpdate&&!row.entry.observedUpdate)fresh[i]=await makeCandidate(row.c,source,{...row.entry,observedUpdate},now)
       }
       const aiRows=fresh.filter(r=>!mentionsTies(fold(r.entry.title))&&(!prior.has(r.article.id)||prior.get(r.article.id)!.fingerprint!==r.fingerprint))
       note=await augment(env,aiRows)||note
@@ -169,12 +185,13 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
 // Keep it as context until its publisher returns a complete copy. Never ask an LLM
 // to recover missing information from old headlines.
 export async function reviewExisting(env:Env,source:Source,now:number){
-  const legacy=await stmt(env,`SELECT conflict_id,title,published,url,revised,observed_update AS observedUpdate FROM news_articles
+  const legacy=await stmt(env,`SELECT conflict_id,title,published,url,revised,first_seen AS firstSeen,assessed,observed_update AS observedUpdate FROM news_articles
     WHERE source_id=? AND simulated=0 AND ${pendingReview} AND coalesce(observed_update,revised,published)>=?
     ORDER BY coalesce(observed_update,revised,published) DESC LIMIT 40`,source.id,judgeVersion,now-7*DAY)
-    .all<{conflict_id:string;title:string;published:number;url:string;revised?:number;observedUpdate?:number}>()
+    .all<{conflict_id:string;title:string;published:number;url:string;revised?:number;firstSeen:number;assessed:number;observedUpdate?:number}>()
   const records:Candidate[]=[]
-  for(const a of legacy.results){
+  for(const entry of legacy.results){
+    const a=priorClock(entry,source)
     const c=catalog.get(a.conflict_id)
     if(c)records.push(await makeCandidate(c,source,{title:a.title,published:a.published,url:a.url,updated:a.revised??undefined,observedUpdate:a.observedUpdate??undefined,description:''},now))
   }

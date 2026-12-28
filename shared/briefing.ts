@@ -25,6 +25,11 @@ export const havanaClaims:Record<string,Claim>={
   'cuba-relations':{
     label:'Diplomacy',fact:{name:'Diplomatic ties',value:'Cuba announced a break'},by:'Cuban foreign minister',
     detail:'Bruno Rodríguez announced the decision.'
+  },
+  'cuba-contact-denial':{
+    label:'Contact',fact:{name:'Official contact',value:'Disputed',kind:'disputed'},
+    detail:'The two governments gave conflicting accounts.',
+    sides:[{flag:'us',party:'United States',account:'Trump said Rubio spoke with Cuban officials.'},{flag:'cu',party:'Cuba',account:'Rodríguez denied any contact.'}]
   }
 }
 export const claimTabs=Object.entries(havanaClaims)

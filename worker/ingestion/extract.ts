@@ -8,6 +8,7 @@ import {byId} from '../../shared/catalog'
 import gazetteer from '../../data/conflicts/places.json'
 import {fingerprint} from '../env'
 import {mentionsTies,relationship} from './relations'
+import {conditional,assessesStrike,deniesContact} from './qualifiers'
 import {fold,has,mentioned,keyTerms,padded} from './actors'
 
 const categories:[EventType,RegExp][]=[
@@ -42,7 +43,7 @@ export function relate(source:Source,entry:Entry){
   const title=padded(entry.title)
   if(notConflict.test(title))return []
   const incident=typeOf(text)
-  if(!incident&&!conflictTerms.test(text)&&!mentionsTies(title))return []
+  if(!incident&&!conflictTerms.test(text)&&!mentionsTies(title)&&!deniesContact(title)&&!assessesStrike(title))return []
   // Statements about another country belong to the episode being discussed.
   // Regional source preferences should never hide reporting of a new campaign.
   const episode=byId.get('cuba')!
@@ -114,6 +115,7 @@ const reaction=/\b(condemn\w*|criticiz\w*|criticis\w*|condena\w*|reacts?|reactio
 export function openingCoverage(c:Conflict,entry:Entry){
   if(c.id!=='cuba')return false
   const h=fold(entry.title)
+  if(conditional(h)||assessesStrike(h)||deniesContact(h))return true
   if(/\b(warns?|threatens?|could|would|if|threat|amenaza|advierte|respond forcefully|further aggression|ready to respond|retaliation|retaliate if)\b/.test(h))return true
   if(additionalStrike.test(h)&&!reaction.test(h.replace(/^live updates /,'')))return false
   if(reaction.test(h))return true
@@ -130,7 +132,7 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   const hash=await fingerprint(fold(title).replace(/\s+/g,''))
   const candidate:Candidate={c,entry,article,fingerprint:hash,source:s,stance:'context'}
   const cleanTitle=fold(title)
-  if(otherEpisode(c.id,title))return candidate
+  if(otherEpisode(c.id,title)||conditional(cleanTitle)||title.includes('?'))return candidate
   if(mentionsTies(cleanTitle)){
     const shift=relationship(c,title)
     if(shift&&at>=Date.parse(c.start)&&s.kind==='rss'){

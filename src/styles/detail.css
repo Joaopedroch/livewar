@@ -234,8 +234,8 @@ details[open]>summary>svg{transform:rotate(180deg)}
  .identity .archival .model-sprite{transform:none}
  .identity:has(.archival) p{font-size:11.5px}
 }
-.comparison button{padding-inline:3px;white-space:nowrap;line-height:1.55}
-.comparison button:last-child{flex:1.23}
+.comparison button{flex:1 1 auto;padding-inline:3px;white-space:nowrap;line-height:1.55}
+@media(max-width:350px){.comparison{margin-inline:9px;gap:1px}.comparison button{padding-inline:1px}}
 @media(max-width:370px){.comparison button{font-size:11px}.event-focus.compare .fact-table>div:first-child dd{font-size:14px}}
 
 .evidence .supporting-report{border-top:1px solid var(--line);padding-top:10px;width:100%;overflow-wrap:anywhere}

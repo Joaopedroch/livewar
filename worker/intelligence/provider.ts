@@ -6,6 +6,7 @@ import {geocode,openingCoverage,type Candidate} from '../ingestion/extract'
 import {clean} from '../ingestion/feed'
 import {type Env,stmt,textBody} from '../env'
 import {fold} from '../ingestion/actors'
+import {conditional} from '../ingestion/qualifiers'
 const extraction=z.object({reports:z.array(z.object({
   id:z.string(),rhetoric:z.number(),disputed:z.boolean(),
   event:z.object({event_type:z.enum(eventTypes),actor:z.string(),unit_type:z.enum(units).nullable(),
@@ -19,7 +20,7 @@ async function ask<T extends z.ZodType>(env:Env,name:string,schema:T,instruction
   if(!env.OPENAI_API_KEY)throw new Error('No AI key')
   const key='inference-'+dayFloor(Date.now())
   const cap=Number(env.AI_DAILY_REQUEST_LIMIT??100)
-  if(!Number.isFinite(cap)||cap<1)throw new Error('AI calls disabled')
+  if(!Number.isSafeInteger(cap)||cap<1)throw new Error('AI calls disabled')
   const reserved=await stmt(env,`INSERT INTO system_meta(key,value) VALUES (?,'1')
     ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT) WHERE CAST(value AS INTEGER)<? RETURNING 1`,key,cap).first()
   if(!reserved)throw new Error('AI request limit reached')
@@ -44,10 +45,10 @@ export function applyExtraction(rows:Candidate[],raw:unknown){
     if(!report)throw new Error('Unrecognized article')
     const data=report.event
     const rhetoric=Math.round(clamp(report.rhetoric,0,100))
-    if(!data||openingCoverage(c,entry)||editionAt(entry)<Date.parse(c.start))return {rhetoric}
+    if(!data||conditional(fold(entry.title))||entry.title.includes('?')||openingCoverage(c,entry)||editionAt(entry)<Date.parse(c.start))return {rhetoric}
     if(data.source_urls.length!==1||data.source_urls[0]!==entry.url)throw new Error('Unverified article source')
     const first=Date.parse(c.start)
-    const rawTime=data.timestamp&&/(Z|[-+]\d\d:\d\d)$/.test(data.timestamp)?Date.parse(data.timestamp):NaN
+    const rawTime=data.timestamp&&z.iso.datetime({offset:true}).safeParse(data.timestamp).success?Date.parse(data.timestamp):NaN
     const dateKnown=Number.isFinite(rawTime)&&rawTime<=editionAt(entry)&&rawTime>=first&&rawTime>=editionAt(entry)-7*DAY
     const timestamp=dateKnown?rawTime:editionAt(entry)
     const loc=data.place?geocode(c,entry.title,entry.description,data.place):null

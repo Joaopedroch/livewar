@@ -179,5 +179,51 @@
       "https://www.prensa-latina.cu/2026/12/28/cuba-rompre-relaciones-diplomaticas-con-eeuu/",
       "https://elcomercio.pe/mundo/centroamerica/cuba-rompe-relaciones-diplomaticas-con-estados-unidos-tras-el-ataque-militar-en-la-habana-noticia/"
     ]
+  },
+  {
+    "id": "cuba-contact-denial",
+    "conflictId": "cuba",
+    "timestamp": 1798467061000,
+    "published": 1798467061000,
+    "precision": "minute",
+    "timeBasis": "publication",
+    "event_type": "statement",
+    "actor": "Cuba",
+    "unit_type": null,
+    "coordinates": null,
+    "precisionKm": null,
+    "confidence": null,
+    "status": "reported",
+    "title": "Cuba denies contact with US officials",
+    "summary": "Foreign Minister Bruno Rodríguez denied contact before, during or after the strikes.",
+    "source": "TN · AFP via El Comercio",
+    "source_urls": [
+      "https://tn.com.ar/internacional/2026/12/28/tension-entre-estados-unidos-y-cuba-en-vivo-las-ultimas-noticias-de-hoy-lunes-28-de-diciembre/",
+      "https://elcomercio.pe/mundo/centroamerica/cuba-niega-cualquier-contacto-con-estados-unidos-antes-durante-o-despues-del-ataque-en-la-habana-noticia/",
+      "https://abcnews.com/International/live-updates/cuba-strike-live-updates-trump-us-targeted-cuban?entryId=139205686&id=139205514"
+    ]
+  },
+  {
+    "id": "cuba-us-assessment",
+    "conflictId": "cuba",
+    "timestamp": 1798469484000,
+    "published": 1798469484000,
+    "precision": "minute",
+    "timeBasis": "publication",
+    "event_type": "statement",
+    "actor": "United States",
+    "unit_type": null,
+    "coordinates": null,
+    "precisionKm": null,
+    "confidence": null,
+    "status": "reported",
+    "title": "Trump calls the strikes a success",
+    "summary": "Trump gave his assessment at a press conference.",
+    "source": "ABC News · The Guardian · g1",
+    "source_urls": [
+      "https://abcnews.com/International/live-updates/cuba-strike-live-updates-trump-us-targeted-cuban/?id=139205514&entryId=139212039",
+      "https://www.theguardian.com/us-news/live/2026/dec/28/cuba-strike-attack-us-trump-administration-live-updates",
+      "https://g1.globo.com/mundo/noticia/2026/12/28/trump-coletiva-ataque-eua-cuba.ghtml"
+    ]
   }
 ]

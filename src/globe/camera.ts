@@ -11,18 +11,20 @@ export function padding(w:number,h:number,selected=store().selected){
   const focused=store().focus
   const timeline=selected&&store().replay?108:0
   const bottom=small?(focused?Math.min(h*.67,store().focusHeight||255)+9:store().collapsed?44+timeline:selected?Math.min(h*.44,351)+timeline:Math.min(h*.45,376)):selected?(store().replay?117:40):0
-  return {left,right:small?0:17,top:small?(timeline&&!focused?75:45):0,bottom:Math.round(Math.min(h-100,bottom))}
+  // A hidden or still-sizing container can report zero height during startup.
+  const right=small?0:clamp(w-1,0,17),top=small?clamp(h-1,0,timeline&&!focused?75:45):0
+  return {left:Math.min(left,Math.max(0,w-right-1)),right,top,bottom:Math.round(clamp(h-100,0,bottom))}
 }
 export function earthZoom(w:number,h:number,lat=HOME[1]){
   const p=padding(w,h,null)
   const r=Math.min((w-p.left-p.right)*(isSmall()?.466:.432),(h-p.bottom-p.top)*(isSmall()?.47:.414))
-  const v=r/(1.5*h)
+  const v=r/(1.5*Math.max(1,h))
   return Math.log2(Math.max(100,r*(v+Math.sqrt(1+v*v)))*Math.cos(lat*Math.PI/180)*2*Math.PI/512)
 }
 export function theaterZoom(w:number,h:number,c:Conflict,zoom?:number){
   const pad=padding(w,h)
   const view=c.views?.find(v=>v.id===store().view)
-  return Math.max(c.views?1.52:4.62,(zoom??view?.zoom??c.zoom)+Math.log2(Math.min((w-pad.left-pad.right)/915,(h-pad.bottom-pad.top)/704)))
+  return Math.max(c.views?1.52:4.62,(zoom??view?.zoom??c.zoom)+Math.log2(Math.min(Math.max(1,w-pad.left-pad.right)/915,Math.max(1,h-pad.bottom-pad.top)/704)))
 }
 function campaignTarget(c:Conflict,fitMap:boolean){
   const {time,view,snapshots}=store()

@@ -1,5 +1,6 @@
 import {editionAt} from '../../shared/time'
 import {identifySpeaker} from './speakers'
+import {conditional,assessesStrike,deniesContact} from './qualifiers'
 import {mentionsTies} from './relations'
 import type {Source} from './sources'
 import {otherEpisode,type Candidate} from './extract'
@@ -11,13 +12,30 @@ import cuba from '../../public/history/cuba.json'
 
 export const publisherGroup=(s:Source)=>s.group??s.id
 export const reviewed=new Map((cuba as WarEvent[]).map(e=>[e.id,e]))
-export const judgeVersion=6
-// Revisit only the affected rows. Version 4 changed bilateral claims,
-// version 5 verifies speakers, version 6 corrects silent revisions.
+export const judgeVersion=7
+// Keep the SQL queue selector and the in-memory check aligned. Review only
+// stories affected by a rule change, preserving older bylines and revisions.
 const updatedTerms=['diplom','relaciones','relações','relacoes','ties with']
-export const pendingReview="(assessed<2 OR (assessed<5 AND origin LIKE 'statement:%') OR (assessed<? AND observed_update IS NOT NULL) OR (assessed<4 AND ("+updatedTerms.map(t=>"title LIKE '%"+t+"%'").join(' OR ')+")))"
-export const needsReview=(version:number,title:string,origin?:string|null,observedUpdate?:number|null)=>version<2||
-  version<judgeVersion&&!!observedUpdate||version<5&&!!origin?.startsWith('statement:')||version<4&&updatedTerms.some(t=>title.toLowerCase().includes(t))
+const openingTerms=[...updatedTerms,'contact','contato','comunicaci','communication','complete success','completo sucesso','absoluto éxito','kompletten erfolg','no descarta','rule out','ruling out']
+const likeTerms=(terms:string[])=>terms.map(t=>"title LIKE '%"+t+"%'").join(' OR ')
+export const pendingReview="(assessed<2 OR (assessed<5 AND origin LIKE 'statement:%') OR (assessed<6 AND observed_update IS NOT NULL) OR (assessed<4 AND ("+likeTerms(updatedTerms)+")) OR (assessed<? AND (source_id IN ('tlm-51','nbc-m') OR (conflict_id='cuba' AND ("+likeTerms(openingTerms)+")))))"
+export function needsReview(version:number,title:string,origin?:string|null,observedUpdate?:number|null,source?:string,conflict?:string){
+  if(version>=judgeVersion)return false
+  const text=title.toLowerCase()
+  return version<2||version<6&&!!observedUpdate||version<5&&!!origin?.startsWith('statement:')||
+    version<4&&updatedTerms.some(t=>text.includes(t))||source==='tlm-51'||source==='nbc-m'||
+    conflict==='cuba'&&openingTerms.some(t=>text.includes(t))
+}
+// A newsroom can put a new headline on a story it opened hours earlier.
+// A known announcement cannot be dated by the old story's creation time.
+// Keep the original in D1 and use the observation as the latest edition.
+export function observedAnnouncement(row:Candidate,seen:number){
+  const entry=row.entry,e=row.event
+  const when=reviewed.get('cuba-relations')!.timestamp
+  if(row.c.id==='cuba'&&e?.actor==='Cuba'&&row.stance==='report'&&e.relations?.action==='sever'&&
+    e.relations.partner==='United States'&&!entry.observedUpdate&&e.timestamp<when-300000&&
+    seen>=when&&seen<Date.parse(row.c.start)+86400000)return seen
+}
 function firstAnnouncement({c,event,stance}:Candidate){
   if(c.id!=='cuba'||event?.actor!=='Cuba'||event.relations?.partner!=='United States')return
   const reviewedBreak=reviewed.get('cuba-relations')!
@@ -48,6 +66,8 @@ export function originOf(row:Candidate){
   // Several newspapers quoting the same official are still one account.
   const at=editionAt(entry)
   if(row.c.id==='cuba'&&at>=Date.parse(row.c.start)&&at<Date.parse(row.c.start)+86400000){
+    if(deniesContact(title))return 'statement:Cuban foreign ministry'
+    if(assessesStrike(title))return 'statement:US administration'
     // Link repeated reports of the initial statement only on the opening day.
     // Later injury reports cannot be assigned to this speaker by the number.
     if(/\b(un herido|one (?:person )?(?:injured|wounded)|injure one|no offensive weapons|false pretext|slanderous and false)\b/.test(title)&&!row.event)return 'statement:Cuban presidency'
@@ -73,13 +93,25 @@ export function openingClaims(row:Candidate):Claim[]{
   if(row.c.id!=='cuba'||row.source.kind!=='rss'||otherEpisode(row.c.id,row.entry.title))return []
   const t=fold(row.entry.title),at=editionAt(row.entry)
   if(at<Date.parse(row.c.start)||at>=Date.parse(row.c.start)+86400000)return []
-  if(mentionsTies(t)){
-    const announcement=firstAnnouncement(row)
-    return announcement?[announcement]:[]
-  }
-  if(row.event&&['airstrike','clash','naval_patrol','diplomatic_shift','humanitarian','ceasefire','troop_movement'].includes(row.event.event_type))return []
+  if(row.entry.title.includes('?'))return []
   const claims:Claim[]=[]
   const add=(id:string,stance:Stance='report')=>{const event=reviewed.get(id)!;if(event.timestamp<=at+300000)claims.push({event,stance})}
+  if(assessesStrike(t)){
+    add('cuba-us-assessment')
+    return claims
+  }
+  if(conditional(t))return []
+  if(mentionsTies(t)){
+    const announcement=firstAnnouncement(row)
+    if(announcement)claims.push(announcement)
+  }
+  if(deniesContact(t)){
+    add('cuba-contact','dispute')
+    add('cuba-contact-denial')
+    return claims
+  }
+  if(mentionsTies(t))return claims
+  if(row.event&&['airstrike','clash','naval_patrol','diplomatic_shift','humanitarian','ceasefire','troop_movement'].includes(row.event.event_type))return []
   if(/\b(cuba|diaz canel|havana)\b.{0,58}\b(respond forcefully|respond decisively|respondera con firmeza)\b/.test(t)){
     add('cuba-warning')
     return claims
@@ -136,8 +168,8 @@ export function consolidate(e:WarEvent,evidence:Evidence[],now:number):WarEvent{
   const lead=preferred[0]?.claim_json
   const base=fixed??(lead?JSON.parse(lead) as WarEvent:e)
   const eligible=!!base.relations||!!base.place&&!!base.coordinates&&(base.confidence??0)>=.65&&(base.precisionKm??Infinity)<=30
-  const denial=reviewed.get('cuba-denial')
-  const disputed=contrary.length>0||fixed?.id==='cuba-us-statement'&&!!denial&&now>=denial.timestamp
+  const denial=fixed?.id==='cuba-us-statement'?reviewed.get('cuba-denial'):fixed?.id==='cuba-contact'?reviewed.get('cuba-contact-denial'):undefined
+  const disputed=contrary.length>0||!!denial&&now>=denial.timestamp
   const enough=eligible&&roleOk&&independent.length>=2
   const status=disputed?'disputed':fixed?fixed.status:enough?'corroborated':'reported'
   const reason=disputed&&fixed?.id==='cuba-us-statement'?'Havana disputes the stated purpose. Both governments acknowledge the strike.':
@@ -165,7 +197,7 @@ export function consolidate(e:WarEvent,evidence:Evidence[],now:number):WarEvent{
   return {...base,id:e.id,status,assessment,
     ...(generalize?{title:headline+' · '+base.place,summary:undefined}:{}),
     source:fixed?.source??[...new Set(preferred.map(s=>s.publisher))].slice(0,4).join(' · '),
-    source_urls:[...new Set([...(fixed?.source_urls??[]),...(disputed&&fixed?.id==='cuba-us-statement'&&denial?denial.source_urls.slice(0,1):[]),...sourceSample.map(s=>s.url)])].slice(0,8),
+    source_urls:[...new Set([...(fixed?.source_urls??[]),...(disputed&&denial?denial.source_urls.slice(0,1):[]),...sourceSample.map(s=>s.url)])].slice(0,8),
     articleIds:[...new Set(preferred.map(s=>s.article_id))].slice(0,8)}
 }
 

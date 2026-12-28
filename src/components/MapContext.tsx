@@ -21,7 +21,7 @@ function Compare({e}:{e:WarEvent}){
 }
 function sourceName(u:string){
   const name=new URL(u).hostname.replace(/^www\./,'')
-  const sources:Record<string,string>={'cbsnews.com':'CBS News','canalcaribe.icrt.cu':'Canal Caribe','apnews.com':'Associated Press','diariodecuba.com':'Diario de Cuba','aljazeera.com':'Al Jazeera','theguardian.com':'The Guardian','nyt.com':'The New York Times','nytimes.com':'The New York Times','dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio · EFE'}
+  const sources:Record<string,string>={'cbsnews.com':'CBS News','canalcaribe.icrt.cu':'Canal Caribe','apnews.com':'Associated Press','diariodecuba.com':'Diario de Cuba','aljazeera.com':'Al Jazeera','theguardian.com':'The Guardian','nyt.com':'The New York Times','nytimes.com':'The New York Times','dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio','tn.com.ar':'Todo Noticias','abcnews.com':'ABC News'}
   return sources[name]??name
 }
 function ExtraReports({e,seen}:{e:WarEvent;seen:Set<string>}){
@@ -74,7 +74,7 @@ function Evidence({e}:{e:WarEvent}){
       <External url={s.url} className="cite">{s.publisher}</External>
       <small>{s.weight==='dispute'?'Disputes claim · ':s.weight==='same origin'?'Shared source · ':s.weight==='context'?'Context · ':''}{s.origin?s.origin+' · ':''}{s.observed?'Seen ':''}{dateOf(s.published,true)} {atUTC(s.published)} UTC</small>
     </div>)}
-      {extra.map(u=><External key={u} url={u} className="cite">{data?'UCDP record '+e.id.split('-')[1]:sourceName(u)}</External>)}
+      {extra.map(u=><External key={u} url={u} className="cite">{data?'UCDP record '+e.id.split('-')[1]:sourceName(u)+(e.id==='cuba-contact-denial'&&sourceName(u)==='ABC News'?' · US account':'')}</External>)}
       {a&&a.total>tracked.length&&<ExtraReports key={e.id} e={e} seen={new Set([...tracked.map(s=>s.url),...extra])}/>}
     </div>
   </div>
