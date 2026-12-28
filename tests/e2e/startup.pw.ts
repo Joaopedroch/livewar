@@ -92,3 +92,20 @@ test('on a stalled connection only the reader can switch to text',async({page})=
     await expect(page.locator('.app')).toHaveCount(0)
   }finally{app.release()}
 })
+
+test('slow scores keep the list steady and never block offline browsing',async({page})=>{
+  const scores=gate()
+  await page.route('**/api/state',async r=>{await scores.ready;await r.continue()})
+  try{
+    await page.goto('/',{waitUntil:'domcontentloaded'})
+    const rows=page.locator('.catalog-list')
+    await expect(rows).toHaveAttribute('aria-busy','true')
+    await expect(rows.locator('.boot-rows')).toBeVisible()
+    const first=rows.locator('.conflict-row').first()
+    await expect(first).toBeHidden()
+    await expect(rows).toHaveAttribute('aria-busy','false',{timeout:4500})
+    await expect(first).toBeVisible()
+    await first.click()
+    await expect(page.locator('.identity h1')).toBeVisible()
+  }finally{scores.release()}
+})

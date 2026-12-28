@@ -116,7 +116,7 @@ export function Globe(){
   return <div className="world">
     <canvas className="stars" ref={background}/>
     <div className="map" ref={target}/>
-    <div className="limb"/>
+    {map&&<div className="limb"/>}
     <div className="precision-cue">Markers show approximate areas</div>
     <div className="tile-credit"><a target="_blank" rel="noreferrer" href="https://openfreemap.org/">OpenFreeMap</a> · <a target="_blank" rel="noreferrer" href="https://openmaptiles.org/">© OpenMapTiles</a> · <a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>{selected?.mode==='archive'?' · Present day':''}</div>
     {map&&<Pins map={map}/>}

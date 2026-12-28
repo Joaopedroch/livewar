@@ -15,7 +15,7 @@ function navigate(action:()=>void){
     e.preventDefault();action()
   }
 }
-export function Brand(){return <button className="brand" aria-label="LiveWar home" onClick={()=>{store().set({page:'active'});store().select(null);store().action('reset')}}><img src="/mark.svg" alt=""/>LiveWar</button>}
+export function Brand(){return <button className="brand" aria-label="LiveWar home" onClick={()=>{store().set({page:'active'});store().select(null);store().action('reset')}}>LiveWar</button>}
 function Item({c}:{c:Conflict}){
   const hover=useStore(s=>s.hovered===c.id),score=useStore(s=>s.readings[c.id]?.score??0)
   const now=useNow(),active=c.mode==='monitored'
@@ -34,6 +34,15 @@ function Catalog(){
   const page=useStore(s=>s.page),query=useStore(s=>s.query),readings=useStore(s=>s.readings)
   const [filter,setFilter]=useState(false),[region,setRegion]=useState('All regions'),[band,setBand]=useState('All levels'),[sort,setSort]=useState('Escalation')
   const active=page==='active'
+  // Load flags and rankings in parallel. Don't briefly offer rows that move
+  // under the pointer when the first server scores replace the local defaults.
+  const connecting=useStore(s=>!s.service&&s.stream==='connecting')
+  const [waitForScores,setWaitForScores]=useState(true)
+  useEffect(()=>{
+    if(!connecting)return
+    const timeout=setTimeout(()=>setWaitForScores(false),1500)
+    return ()=>clearTimeout(timeout)
+  },[connecting])
   const field=useRef<HTMLInputElement>(null)
   const list=useRef<HTMLDivElement>(null)
   const inputRef=useRef<HTMLDivElement>(null)
@@ -56,6 +65,7 @@ function Catalog(){
   const rows=(active?monitored:archive).filter(c=>(!query||matches(c))&&(!active||((region==='All regions'||c.region===region)&&(band==='All levels'||level(readings[c.id].score).name===band))))
   if(active)rows.sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Duration'?a.start.localeCompare(b.start):(Number(!!b.emerging)-Number(!!a.emerging))||readings[b.id].score-readings[a.id].score)
   const altered=region!=='All regions'||band!=='All levels'||sort!=='Escalation'
+  const pending=active&&connecting&&waitForScores&&!query&&!altered
   const reset=()=>{setRegion('All regions');setBand('All levels');setSort('Escalation');store().set({query:''});setFilter(false)}
   return <>
     <div className="tabs" role="group" aria-label="Map views">
@@ -76,7 +86,8 @@ function Catalog(){
     </div>
     <div className="catalog-title"><h1>{active?'Active conflicts':'Historical wars'}</h1>
       {active&&<button onClick={()=>store().set({section:'sources'})} title="How escalation is calculated" className="sort-caption">Escalation</button>}</div>
-    <div className="catalog-list" ref={list}>
+    <div className="catalog-list" ref={list} aria-busy={pending}>
+      {pending&&<div className="boot-rows" aria-hidden/>}
       {rows.map(c=><Item key={c.id} c={c}/>)}
       {!rows.length&&<div className="empty"><Search size={22}/><p>No matching conflicts</p><button className="link" onClick={reset}>Clear filters</button></div>}
       {!active&&!query&&<div className="archive-blurb">Choose a campaign to replay its major events. Territorial changes appear where historical maps are available.</div>}
