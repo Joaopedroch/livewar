@@ -3,16 +3,32 @@ import type {Conflict,LonLat} from '../../shared/types'
 import bbox from '@turf/bbox'
 import {clamp} from '../../shared/time'
 import {store,isSmall} from '../app/store'
+import {landmark,type Bounds} from '../simulation/comparison'
+import {mapsAt} from '../../shared/territory'
+import places from '../../data/historical/places.json'
 export const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
 export const HOME:LonLat=[-24,26.5]
 export function padding(w:number,h:number,selected=store().selected){
   const small=isSmall()
   const left=small||store().collapsed?0:Math.round(clamp(w*.256,318,370))+36
   const focused=store().focus
+  if(selected?.mode==='archive'&&!focused&&store().collapsed&&w>=580&&h<=590){
+    const bottom=Math.min(118,Math.max(0,h-82))
+    return {left:315,right:62,top:Math.max(0,Math.min(62,h-bottom-80)),bottom}
+  }
+  if(selected&&store().comparison&&!focused){
+    const right=small?22:64
+    const base=small?190:161
+    const top=small?176:w-left<706?186:137
+    const available=Math.max(0,h-125)
+    const bottom=Math.min(available,Math.ceil(base))
+    return {left:Math.min(left+10,Math.max(0,w-right-1)),right:Math.min(right,Math.max(0,w-1)),top:Math.min(top,available-bottom),bottom}
+  }
   const timeline=selected&&store().replay?108:0
   const bottom=small?(focused?Math.min(h*.67,store().focusHeight||255)+9:store().collapsed?44+timeline:selected?Math.min(h*.44,351)+timeline:Math.min(h*.45,376)):selected?(store().replay?117:40):0
   // A hidden or still-sizing container can report zero height during startup.
-  const right=small?0:clamp(w-1,0,17),top=small?clamp(h-1,0,timeline&&!focused?75:45):0
+  const topSpace=selected?.mode==='archive'&&!focused?130:timeline&&!focused?75:45
+  const right=small?0:clamp(w-1,0,17),top=small?clamp(h-1,0,topSpace):0
   return {left:Math.min(left,Math.max(0,w-right-1)),right,top,bottom:Math.round(clamp(h-100,0,bottom))}
 }
 export function earthZoom(w:number,h:number,lat=HOME[1]){
@@ -40,12 +56,41 @@ function campaignTarget(c:Conflict,fitMap:boolean){
   const zoom=clamp(Math.log2(360/512*Math.min(713/width,477/height)),2,8.48)
   return {center,zoom}
 }
-export function cameraTarget(w:number,h:number,c:Conflict|null,jump:'campaign'|'initial'|null){
+// Both dates use exactly the same Mercator extent, including when a URL
+// is opened on a narrow phone. Never fit a comparison to one front alone.
+function fitTarget(w:number,h:number,bounds:Bounds){
+  const inset=padding(w,h)
+  const [west,south,east,north]=bounds
+  const toY=(lat:number)=>Math.asinh(Math.tan(lat*Math.PI/180))
+  const y1=toY(south),y2=toY(north)
+  const center:LonLat=[(west+east)/2,Math.atan(Math.sinh((y1+y2)/2))*180/Math.PI]
+  const horizontal=Math.max(1,w-inset.left-inset.right)/(east-west)
+  const vertical=Math.max(1,h-inset.top-inset.bottom)/((y2-y1)*180/Math.PI)
+  const zoom=clamp(Math.log2(360/512*Math.min(horizontal,vertical)*.955),1.52,12)
+  return {center,zoom,pitch:0,bearing:0,padding:inset}
+}
+type Jump='campaign'|'locate'|'initial'|null
+export function cameraTarget(w:number,h:number,c:Conflict|null,jump:Jump){
+  const {comparison,atlas,snapshots,time,view:sector}=store()
+  if(c&&comparison)return fitTarget(w,h,comparison.bounds)
+  // Follow the dated front without changing the replay clock or selecting
+  // a comparison. It can be far from the war's original camera position.
+  if(c?.mode==='archive'&&jump==='locate'){
+    const frame=mapsAt(snapshots,time,sector)[0]
+    const focus=landmark(atlas,frame,null)
+    const towns:Record<string,Record<string,number[]>>=places
+    const point=focus&&towns[c.id]?.[focus.place]
+    if(frame&&point){
+      const [x,y]=point,[w1,s,e,n]=bbox(frame.data)
+      const dx=Math.max(e-w1,.25)*.21,dy=Math.max(n-s,.2)*.24
+      return fitTarget(w,h,[Math.min(w1,x)-dx,Math.min(s,y)-dy,Math.max(e,x)+dx,Math.max(n,y)+dy])
+    }
+  }
   const view=c?.views?.find(v=>v.id===store().view)
   const area=jump&&c?.views?campaignTarget(c,jump==='campaign'):undefined
   return {center:area?.center??view?.center??c?.center??HOME,zoom:c?theaterZoom(w,h,c,area?.zoom):earthZoom(w,h),pitch:c?.views?12:c?(isSmall()?26:35):0,bearing:0,padding:padding(w,h,c)}
 }
-export function home(map:MapGL,c:Conflict|null,ms=1550,jump:'campaign'|'initial'|null=null){
+export function home(map:MapGL,c:Conflict|null,ms=1550,jump:Jump=null){
   const target=cameraTarget(map.getContainer().clientWidth,map.getContainer().clientHeight,c,jump)
   if(!ms||reduced())map.jumpTo(target)
   else map.flyTo({...target,duration:ms,curve:1.04,essential:false})

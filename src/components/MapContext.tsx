@@ -8,6 +8,7 @@ import {store,useStore} from '../app/store'
 import {mapsAt} from '../../shared/territory'
 import {External} from './Shared'
 import {EventIcon,eventDate} from './Details'
+import {ArchiveContext} from './ArchiveContext'
 
 const names={dataset:'UCDP GED',candidate:'UCDP candidate',reported:'Reported',disputed:'Disputed',corroborated:'Corroborated',reconstruction:'Reconstruction',simulated:'Simulation'}
 function Compare({e}:{e:WarEvent}){
@@ -140,9 +141,10 @@ export function MapContext({c}:{c:Conflict}){
   const frame=current[0]
   const groups=new Map(current.flatMap(f=>f.data.features.map(g=>[g.properties.side,g.properties.label] as const)))
   return <>
-    {frame&&control&&<button className="territory-key glass" title={frame.source+' · '+dateOf(frame.timestamp)+' · View sources'} onClick={()=>store().set({section:'sources'})}>
+    {c.mode==='archive'&&!focus&&<ArchiveContext c={c} frames={current}/>}
+    {c.mode!=='archive'&&frame&&control&&<button className="territory-key glass" title={frame.source+' · '+dateOf(frame.timestamp)+' · View sources'} onClick={()=>store().set({section:'sources'})}>
       {[...groups].sort(([a],[b])=>(a===-1?3:a)-(b===-1?3:b)).map(([side,label])=><span key={side} className={side===-1?'front-key':''}><i className={'group-'+side}/>{side===-1&&!c.views?'Frontline':c.id==='ukraine'&&side===0?'Ukraine':label}</span>)}
-      <small>{c.id==='ukraine'?'VIINA · ':c.mode==='archive'?'Reconstruction · ':''}{current.length>1&&current.at(-1)!.timestamp!==frame.timestamp?dateOf(current.at(-1)!.timestamp)+' – ':''}{dateOf(frame.timestamp)}</small>
+      <small>{c.id==='ukraine'?'VIINA · ':''}{current.length>1&&current.at(-1)!.timestamp!==frame.timestamp?dateOf(current.at(-1)!.timestamp)+' – ':''}{dateOf(frame.timestamp)}</small>
     </button>}
     {focus&&<Focus key={focus.id} e={focus}/>}
   </>

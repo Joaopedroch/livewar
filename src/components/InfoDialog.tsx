@@ -1,4 +1,5 @@
 import {mapsAt} from '../../shared/territory'
+import {dateButton,type Comparison} from '../simulation/comparison'
 import type {Conflict,Snapshot} from '../../shared/types'
 import {useEffect,useRef,useState} from 'react'
 import {X,ArrowLeft,ChevronRight,Download} from 'lucide-react'
@@ -9,9 +10,27 @@ import {External} from './Shared'
 import {AlertForm} from './Alerts'
 const names={sources:'Sources and methods',coverage:'Source coverage',guide:'Map guide',alerts:'Alert me',unsubscribe:'Email alerts'}
 const tabs:[Section,string][]=[['sources','Methods'],['coverage','Coverage'],['guide','Controls']]
+function ComparisonSources({pair,frames}:{pair:Comparison;frames:Snapshot[]}){
+  return <div className="comparison-sources">
+    <h3>{pair.name}</h3>
+    {pair.times.map((time,i)=>{
+      const f=frames.find(f=>f.timestamp===time&&(f.theater??'all')===pair.theater)
+      return <div key={time} className="map-ref">
+        <div><button onClick={()=>store().compareMaps(pair.id,time)}>
+          {f?.label??pair.titles[i]} <ChevronRight size={13}/>
+        </button><small>{dateButton(pair,time,true)}</small></div>
+        {f&&<External url={f.url}>{f.source}</External>}
+      </div>
+    })}
+    {pair.change&&<p>{pair.oneSided?'Stripes mark areas added on the later map. The earlier map leaves their control unresolved.':'Stripes mark the approximate ground between the two positions. Switch dates to see which side held it on each map.'}</p>}
+    {pair.detail&&<p>{pair.detail}</p>}
+    {pair.source&&<p><External url={pair.source[1]}>{pair.source[0]}</External></p>}
+  </div>
+}
 function ArchiveMaps({c,frames}:{c:Conflict;frames:Snapshot[]}){
   const time=useStore(s=>s.time),view=useStore(s=>s.view)
   const showing=mapsAt(frames,time,view)
+  const pair=useStore(s=>s.comparison)
   const year=c.id==='ww1'?1914:c.id==='ww2'?1938:null
   const list=(items:Snapshot[],selectable=false)=>items.map(f=><div key={f.id} className="map-ref">
     <div>{selectable?<button onClick={()=>store().switchView(f.theater??'all',f.timestamp)}>{f.label} <ChevronRight size={13}/></button>:f.label}
@@ -20,13 +39,14 @@ function ArchiveMaps({c,frames}:{c:Conflict;frames:Snapshot[]}){
     <External url={f.url}>{f.source}</External>
   </div>)
   return <>
-    {showing.length?list(showing):<p>No dated map for this selection.</p>}
+    {pair?<ComparisonSources pair={pair} frames={frames}/>:showing.length?list(showing):<p>No dated map for this selection.</p>}
     <details className="method"><summary>All dated maps ({frames.length})</summary>
       <p>Choose a map to jump to its date.</p>
       {list(frames,true)}
     </details>
     <details className="method"><summary>How to read the map</summary>
-      <p>{c.id==='vietnam'?'The first map shows military zones. Later maps cover specific fronts and documented areas of control.':'The line marks an approximate front. Shading identifies the sides close to it. Its outer edge only limits the display.'} Unshaded areas have no control estimate.</p>
+      <p>{c.id==='vietnam'?'The first map shows military zones. Later maps cover specific fronts and documented areas of control.':year?'The gold line follows a dated front or reference boundary. Blue and red indicate the opposing sides near it. The outer fades are visual guides.':'The colored areas show broad phases of the campaign. The gold line marks an approximate front.'} Unshaded areas have no control estimate.</p>
+      <p>Compare maps holds the view still while you switch dates. The locator shows the campaign area and highlighted place. Select it to recenter.</p>
       <p>Each front changes on its own dates. Positions stay fixed until a new map or a gap. Select any event for its sources. Street detail and satellite imagery show modern geography.</p>
       {!!year&&<p>{year} reference borders by <External url="https://github.com/aourednik/historical-basemaps">Historical Basemaps</External>. <a href={'/maps/historical/world_'+year+'.geojson'} download>GeoJSON</a> · <a href="/maps/historical/LICENSE.txt" target="_blank" rel="noreferrer">GPL 3.0</a></p>}
       <p><a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>
@@ -37,12 +57,14 @@ function Methods(){
   const c=useStore(s=>s.selected),frames=useStore(s=>s.snapshots),stream=useStore(s=>s.stream)
   const checked=useStore(s=>s.checked)
   const archive=c?.mode==='archive'
+  const comparison=useStore(s=>s.comparison)
   return <>
     {c&&<section>
       <h3>{c.name}</h3>
       <p>{c.basis} · <External url={c.source}>{dateOf(c.start)}{c.precision==='minute'?' · '+atUTC(Date.parse(c.start))+' UTC':''}</External>{c.precision!=='minute'&&(c.precision==='approximate'?' · Approximate date, clock starts at 00:00 UTC.':' · Date only, clock starts at 00:00 UTC.')}</p>
       <p>{c.mode==='simulation'?'Orion Strait uses fictional reports, units and borders on real terrain.':archive?c.views?c.subtitle:'Reconstructed milestones. Open each event for its sources.':c.emerging?'The opening timeline draws on US, Cuban and international accounts. News times refer to publication unless the event time is documented.':c.count.toLocaleString('en-US')+' UCDP records from '+dateOf(c.firstRecord)+' through '+dateOf(c.last)+'.'}</p>
-      {c.views?<ArchiveMaps c={c} frames={frames}/>:frames.length>0?<p>{frames.length} dated maps through {dateOf(frames.at(-1)!.timestamp)}. <a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>:c.mode==='monitored'&&<p>No verified control series for this region.</p>}
+      {c.shortOperation&&comparison&&<ComparisonSources pair={comparison} frames={frames}/>}
+      {archive&&frames.length>0?<ArchiveMaps c={c} frames={frames}/>:frames.length>0?<p>{frames.length} dated maps through {dateOf(frames.at(-1)!.timestamp)}. <a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>:c.mode==='monitored'&&<p>No verified control series for this region.</p>}
     </section>}
     {!archive&&<>
       <section>
@@ -72,6 +94,7 @@ function Methods(){
     <details className="method"><summary>Map and artwork</summary>
       <p>Imagery adapted from NASA Earth Observatory <External url="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">Blue Marble</External> and <External url="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</External>.</p>
       <p>Vectors and place names from <External url="https://www.naturalearthdata.com/">Natural Earth</External>. Relief from <External url="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</External>. <a href="/licenses/terrain.md" target="_blank" rel="noreferrer">Terrain provider credits</a>.</p>
+      {archive&&<p>Additional town coordinates adapted from <External url="https://www.geonames.org/">GeoNames</External> under <External url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</External>. <a href="/maps/historical/NOTICE.md" target="_blank" rel="noreferrer">Locator data and licenses</a>.</p>}
       <p>Original LiveWar models using the <External url="https://geowatch.cc/">GeoWatch</External> sprite format. <a href="/licenses/Geowatch-NOTICE.txt" target="_blank" rel="noreferrer">Notices</a> · <a href="/licenses/flag-icons.txt" target="_blank" rel="noreferrer">Flag icons</a> · Inter by Rasmus Andersson.</p>
     </details>
   </>
@@ -111,6 +134,7 @@ function Guide(){
     <p>On a phone, drag the panel grip up for the full list and down for the map.</p></section>
     <section><h3>Replay</h3>
     <p>Use the histogram to scrub from day zero. Its bars show event density. Select the current date to enter a UTC date and time. The overview covers the whole conflict in three minutes at 1×. Switch to real time to follow elapsed seconds.</p>
+    <p>In the archive, choose Compare maps and switch between the two dates. Stripes identify the change. Play or scrub to resume the full timeline.</p>
     <p>Space plays or pauses. The [ and ] keys jump between events. The copy button shares a link to the current moment. Escape closes an open panel or returns to the globe.</p>
     </section>
   </>

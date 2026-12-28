@@ -14,6 +14,8 @@ import {mapEvents,samplePath} from '../../simulation/engine'
 import {useEvents} from '../../simulation/hooks'
 import {reduced} from '../camera'
 import {attachRelief} from './relief'
+import {historicalLayers} from './historical'
+import {archiveLabels} from './annotations'
 import {Mini} from '../../components/Shared'
 
 type P=[number,number,number]
@@ -71,11 +73,18 @@ function controlLayer(frame:Snapshot){
     parameters:{depthWriteEnabled:false,depthCompare:'always'}})
 }
 function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:MapGL,replay:boolean,options:Toggles,
-               frames:Snapshot[],animated:boolean):Layer[]{
+               frames:Snapshot[],animated:boolean,annotate?:ReturnType<typeof archiveLabels>):Layer[]{
   const {pins,models}=selectDrawables(c,items,time,focus,map,replay)
+  annotate?.(frames[0],[
+    ...models.map(g=>({xy:[g.pos[0],g.pos[1]] as LonLat,radius:options.units?g.size*1.35:6})),
+    ...options.rings?pins.map(p=>({xy:p.coordinates!,radius:7})):[]
+  ])
   const layers:Layer[]=[]
   const tick=animated?(performance.now()%2200)/2200:.4
-  if(options.control)for(const frame of frames)layers.push(controlLayer(frame))
+  if(options.control)for(const frame of frames){
+    if(c.mode==='archive')layers.push(...historicalLayers(frame,store().atlas,store().comparison))
+    else layers.push(controlLayer(frame))
+  }
   const spot=(p:WarEvent):Color=>p.status==='simulated'||p.status==='reconstruction'?color(p.side):p.status==='reported'?[255,196,84,219]:p.event_type==='clash'?[255,126,82,216]:[255,76,80,224]
   const depth={depthWriteEnabled:false,depthCompare:'always' as const}
   if(focus?.coordinates&&focus.precisionKm){
@@ -139,9 +148,11 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
   ref.current=events
   const [tip,setTip]=useState<{e:WarEvent;x:number;y:number}|null>(null)
   const [issue,setIssue]=useState(false)
+  const annotations=useRef<HTMLDivElement>(null)
   const toggles=useStore(s=>s.toggles)
   useEffect(()=>{
     const release=attachRelief(map,c)
+    const annotate=annotations.current?archiveLabels(map,c,annotations.current):undefined
     const lighting=new LightingEffect({
       ambient:new AmbientLight({color:[245,250,255],intensity:1.5}),
       sun:new DirectionalLight({color:[255,246,236],intensity:2.65,direction:[-.6,.45,-1]}),
@@ -192,9 +203,11 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       if(!dirty&&!anim||now-last<(isSmall()?65:42))return
       dirty=false;last=now
       const time=s.replay?s.time:Date.now(),frames=mapsAt(s.snapshots,time,s.view)
-      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim)
+      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim,annotate)
       overlay.setProps({layers,_animate:anim})
       const d=map.getContainer().dataset
+      d.comparison=s.comparison?.id??''
+      d.hatched=String(layers.some(l=>l.id.endsWith('-change')))
       d.deep=String(map.getZoom()>=9.6&&c.mode==='monitored')
       d.models=String(layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frames.map(f=>f.id).join(',');d.view=s.view
     }
@@ -204,7 +217,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       canvas.removeEventListener('pointerup',releasePick)
       canvas.removeEventListener('pointercancel',clear)
       canvas.removeEventListener('pointerleave',clear)
-      delete map.getContainer().dataset.deep
+      for(const field of ['deep','comparison','hatched','models','view','snapshot'])delete map.getContainer().dataset[field]
       stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor='';overlay.finalize();release()}
   },[map,c])
   useEffect(()=>{
@@ -212,6 +225,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
     if(map.getLayer('period-borders'))map.setLayoutProperty('period-borders','visibility',toggles.borders?'visible':'none')
   },[map,toggles.labels,toggles.borders])
   return <>
+    {c.mode==='archive'&&<div className="historical-labels" ref={annotations}/>}
     {tip&&!isSmall()&&<div className="unit-tip glass" style={{left:clamp(tip.x+12,12,innerWidth-246),top:clamp(tip.y-73,12,innerHeight-107)}}>{tip.e.unit_type&&<Mini kind={tip.e.model??tip.e.unit_type} size={36}/>}<div><b>{tip.e.title}</b><small>{tip.e.actor} · {dateOf(tip.e.timestamp,c.mode!=='archive')} {tip.e.precision==='minute'&&atUTC(tip.e.timestamp)}</small></div></div>}
     {issue&&<div className="map-warning">One or more 3D layers could not be drawn.</div>}
   </>

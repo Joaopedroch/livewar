@@ -3,7 +3,10 @@ import {clamp,through} from '../../shared/time'
 import {mapsAt,decodeMaps,hasTerritory,type ControlPack} from '../../shared/territory'
 import {store,rangeOf} from '../app/store'
 import {campaign} from '../../data/historical/campaigns'
+import {attachAtlas,type ReplayAtlas} from './comparison'
 import {generateTraining} from '../../data/simulated/strait'
+// Enumerate the lazy chunks at build time as well as in Vite's dev server.
+const comparisons=import.meta.glob<ReplayAtlas>('../../data/historical/replay/*.json',{import:'default'})
 const source='https://ucdp.uu.se/downloads/'
 export const byTime=(a:WarEvent,b:WarEvent)=>a.timestamp-b.timestamp
 export function decode(c:Conflict,d:HistoryPack):WarEvent[]{
@@ -29,11 +32,23 @@ export async function snapshots(c:Conflict,signal:AbortSignal):Promise<Snapshot[
 }
 export async function loadTheater(c:Conflict,signal:AbortSignal){
   try{
+    const params=new URLSearchParams(location.search)
     const control=snapshots(c,signal)
+    const load=c.mode==='archive'?comparisons['../../data/historical/replay/'+c.id+'.json']:undefined
+    const atlas=load?.().catch(err=>{
+      if(!signal.aborted)console.warn('Archive comparison data unavailable',err)
+      return null
+    })??null
     const events=c.emerging?loadJSON<WarEvent[]>('/history/'+c.id+'.json',signal):c.mode==='monitored'?loadJSON<HistoryPack>('/history/'+c.id+'.json',signal).then(d=>decode(c,d)):c.mode==='archive'?campaign(c):generateTraining(Date.now()).records
-    const [rows,frames]=await Promise.all([events,control])
+    const [rows,frames,raw]=await Promise.all([events,control,atlas])
     if(signal.aborted||store().selected?.id!==c.id)return
-    store().set({events:rows,snapshots:frames,phase:'ready'})
+    const data=raw?attachAtlas(raw,frames,c):null
+    store().set({events:rows,snapshots:frames,atlas:data,phase:'ready'})
+    const s=store()
+    if(!data||s.mapAction||s.playing||s.focus)return
+    const requested=params.get('compare')
+    const pair=data.pairs.find(p=>p.id===requested)
+    if(pair)s.compareMaps(pair.id,params.has('t')?s.time:undefined,false)
   }catch(e){if(!signal.aborted){console.error(e);store().set({phase:'error'})}}
 }
 export function eventCursor(events:WarEvent[],time:number){return through(events,time,e=>e.timestamp)}

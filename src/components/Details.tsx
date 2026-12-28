@@ -41,10 +41,11 @@ function Gauge({r,training}:{r:Reading;training:boolean}){
   </section>
 }
 function ArchiveControls({c}:{c:Conflict}){
-  const view=useStore(s=>s.view),frames=useStore(s=>s.snapshots)
+  const view=useStore(s=>s.view),frames=useStore(s=>s.snapshots),atlas=useStore(s=>s.atlas)
   function jump(id:string){
     const [kind,n]=id.split(':')
-    if(kind==='map'){
+    if(kind==='pair')store().compareMaps(n)
+    else if(kind==='map'){
       const frame=frames[Number(n)]
       if(frame)store().switchView(frame.theater??'all',frame.timestamp)
     }else{
@@ -68,6 +69,7 @@ function ArchiveControls({c}:{c:Conflict}){
           <option value="begin">Day 0 · {dateOf(c.start)}</option>
           {c.jumps?.map((j,i)=><option key={j.date} value={'jump:'+i}>{j.name}</option>)}
         </optgroup>
+        {!!atlas?.pairs.length&&<optgroup label="Compare maps">{atlas.pairs.map(p=><option key={p.id} value={'pair:'+p.id}>{p.name} · {new Date(p.times[1]).getUTCFullYear()}</option>)}</optgroup>}
         {frames.length>0&&<optgroup label="Dated maps">{frames.map((s,i)=><option key={s.id} value={'map:'+i}>{dateOf(s.timestamp)} · {s.label}</option>)}</optgroup>}
       </select>
       <ChevronDown size={14}/>
@@ -115,8 +117,11 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
     else{
       // Move only the campaign list. scrollIntoView also moves the mobile sheet.
       const bounds=host.getBoundingClientRect(),row=node.getBoundingClientRect()
-      if(row.top<bounds.top||row.bottom>bounds.bottom)
-        host.scrollTop+=row.top-bounds.top-Math.max(0,(bounds.height-row.height)*.32)
+      if(row.top<bounds.top||row.bottom>bounds.bottom){
+        const previous=node.previousElementSibling?.getBoundingClientRect()
+        const top=previous&&row.bottom-previous.top<=bounds.height?previous.top:row.top
+        host.scrollTop+=top-bounds.top
+      }
     }
   },[n,archive,c,phase,events])
   if(phase==='loading')return <p className="inner-note">Loading timeline…</p>
@@ -234,12 +239,12 @@ export function Details({c}:{c:Conflict}){
   },[sim,c,currentTick,logged])
   const panel=useStore(s=>s.panel)
   const content=useRef<HTMLDivElement>(null)
-  useEffect(()=>{content.current?.scrollTo(0,0)},[panel,replay,c])
+  useEffect(()=>{if(c.mode!=='archive')content.current?.scrollTo(0,0)},[panel,replay,c])
   const header=c.shortOperation?dateOf(c.start)+' · 1 day':c.emerging?dateOf(c.start)+' · Reported start '+atUTC(Date.parse(c.start))+' UTC':archive?dateOf(c.start)+' – '+dateOf(c.end!):sim?'Fictional conflict · '+dateOf(c.start):'Since '+dateOf(c.start)+(c.precision==='approximate'?' · Approximate':'')
   return <>
     <div className="detail-top row-between">
       <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{archive?'Archive':'All conflicts'}</button>
-      <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true})}><PanelLeftClose size={18}/></button>
+      <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true,expanded:false})}><PanelLeftClose size={18}/></button>
     </div>
     <div className="identity"><Flags c={c}/><div><h1>{c.name}</h1><p>{c.parties.join(' · ')}</p></div></div>
     <div className="clock-area">

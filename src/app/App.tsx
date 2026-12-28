@@ -8,7 +8,7 @@ import {Timeline} from '../components/Timeline'
 import {MapContext} from '../components/MapContext'
 import {InfoDialog} from '../components/InfoDialog'
 import {Sidebar} from '../components/Catalog'
-import {store,useStore,openRoute} from './store'
+import {store,useStore,openRoute,resizePanel} from './store'
 export function App(){
   useTheater()
   useLive()
@@ -42,7 +42,8 @@ export function App(){
       const s=store()
       if(s.section)s.set({section:null})
       else if(s.focus)s.set({focus:null})
-      else if(s.expanded)s.set({expanded:false})
+      else if(s.expanded)resizePanel(false)
+      else if(s.comparison)s.compareMaps(null)
       else if(s.collapsed)s.set({collapsed:false})
       else if(s.selected)s.select(null)
     }

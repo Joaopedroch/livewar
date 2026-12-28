@@ -24,12 +24,37 @@ The two world wars use one shared clock, with a separate series of map observati
 
 [Legacy map preparation](../scripts/legacy.py) generalizes documented positions by hand. Colored bands only identify which side of a front an area lies on. Their outer edges do not indicate a second front. Where the source maps areas of control, only the documented areas are filled. Blank space has no estimate. An observation can have an exclusive end date. No shapes are interpolated across gaps. The optional `tint` array shades a sector for display. Analysis should use `features` alone.
 
+### Comparing two dates
+
+Select **Compare maps** to hold the camera still while switching between two observations on the same front. The full replay shows each dated position on its own. Click the legend for both sources. A highlighted town and a regional inset locate the campaign. The town can lie outside the stripes. For example, at [Amiens](https://livewar.org/world-war-i-204?compare=amiens) the advance stopped short of the [rail junction](https://www.awm.gov.au/visit/exhibitions/1918/battles/michael).
+
+- For 25 pairs of fronts, the [comparison script](../scripts/comparisons.py) clips both observations to common land, separates the two sides using reference points and checks them against the original bands. The stripes mark the main connected area on opposite sides of the two lines. A place or test point must fall inside that area. The pattern fades at the limits of shared coverage.
+- For six Gulf War and Falklands / Malvinas pairs, stripes mark land assigned to one side on the earlier map and the other on the later map.
+- Six Vietnamese maps from 1975 document only one side. Gray stripes on the first date show the area added on the next map. The earlier holder is unknown from those maps.
+- [Caracas](https://livewar.org/usa-venezuela-201?compare=caracas) compares two times in the [US briefing](https://www.govinfo.gov/content/pkg/DCPD-202600003/html/DCPD-202600003.htm). Its event replay has no territorial boundary.
+
+These are generalized reconstructions. The stripes describe the difference between observations. They cannot establish exact boundaries or the route or timing of a movement. A mismatch in theater or time between the two [comparison entries](../data/historical/replay) and the original observations disables that comparison.
+
+[Place coordinates](../data/historical/places.json) include selected and rounded entries from the [GeoNames cities5000 gazetteer](https://download.geonames.org/export/dump/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Some names reflect historical usage. [Natural Earth](https://www.naturalearthdata.com/) supplies public domain land, river and country geometry. [Regional insets](../public/maps/historical/locators.json) also use the historical borders and follow the [dataset notice](../public/maps/historical/NOTICE.md).
+
+To rebuild the display files from the repository root, edit the dated [notes and comparisons](../scripts/replay_notes.py) and run the following commands. The scripts cache Natural Earth files under `work/geo`. The app uses the generated files directly. The original D1 and R2 observations stay unchanged.
+
+```sh
+python3 -m venv work/geopy
+work/geopy/bin/python -m pip install geopandas==1.2.1 shapely==2.2.0 pandas==3.1.2
+work/geopy/bin/python scripts/comparisons.py
+work/geopy/bin/python scripts/replay_insets.py
+npx vitest run tests/comparisons.test.ts
+npx playwright test comparisons.pw.ts
+```
+
 ### Adding an archive pack
 
 1. Give the campaign a permanent slug in [routes](../shared/routes.ts) and an entry in the [archive register](../data/historical/pack.ts). List its source, date convention, parties, theater bounds and shortcuts.
 2. Add dated events to a separate file in [data/historical](../data/historical). Include the original source URLs and precision. Leave unresolved positions empty. Register the pack in [campaigns](../data/historical/campaigns.ts).
 3. For mapped campaigns, add a dated series in [public/territory](../public/territory) and register the ID in [shared/territory](../shared/territory.ts). Keep a unique date and theater pair. Set an end date where a later map would otherwise imply continuous coverage. New period maps need a corresponding reference outline in the map layer.
-4. Bump the dataset edition in [storage](../worker/storage.ts), run `npm run verify`, check the replay visually and inspect the sources for each newly mapped stage. The Worker writes the new pack to R2 and its frame index to D1 on the next scheduled run.
+4. Add place coordinates, a locator and context for each dated map. Create a comparison only where two observations support it. Rebuild and test as described above.
+5. For a new campaign or changed source observations, bump the dataset edition in [storage](../worker/storage.ts), run `npm run verify`, check the replay visually and inspect the sources for each newly mapped stage. The Worker writes the new pack to R2 and its frame index to D1 on the next scheduled run.
 
 ## Event records
 

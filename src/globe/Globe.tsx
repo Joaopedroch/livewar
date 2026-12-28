@@ -40,8 +40,9 @@ export function Globe(){
   const target=useRef<HTMLDivElement>(null),background=useRef<HTMLCanvasElement>(null)
   const [map,setMap]=useState<MapGL|null>(null),[error,setError]=useState('')
   const [preview,setPreview]=useState(true)
-  const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed),action=useStore(s=>s.mapAction)
+  const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed||!!s.comparison&&s.expanded&&isSmall()),action=useStore(s=>s.mapAction)
   const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
+  const comparing=useStore(s=>!!s.comparison)
   const focusHeight=useStore(s=>s.focus?s.focusHeight:0)
   const focusPadding=action?.kind==='focus'?focusHeight:0
   const previous=useRef<string|undefined>(undefined)
@@ -77,7 +78,8 @@ export function Globe(){
       stars(background.current!)
       instance.resize()
       const now=store()
-      if(!now.selected&&instance.getZoom()<3.35)home(instance,null,0)
+      if(now.comparison&&!now.focus)home(instance,now.selected,0)
+      else if(!now.selected&&instance.getZoom()<3.35)home(instance,null,0)
       else instance.setPadding(padding(el.clientWidth,el.clientHeight))
     }
     window.addEventListener('resize',resize)
@@ -90,11 +92,13 @@ export function Globe(){
       home(map,selected,previous.current===undefined?0:1450,'initial')
       previous.current=id
       if(selected&&!map.getSource('places'))localDetail(map)
+    }else if(store().comparison&&!store().focus){
+      home(map,selected,reduced()?0:290)
     }else{
       const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
       map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
     }
-  },[map,selected,collapsed,replay,focusHeight])
+  },[map,selected,collapsed,replay,focusHeight,comparing])
   useEffect(()=>{
     if(!map)return
     const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'
@@ -106,7 +110,7 @@ export function Globe(){
     if(!map||!action)return
     const s=store()
     if(action.kind==='home')home(map,s.selected,940)
-    if(action.kind==='campaign')home(map,s.selected,940,'campaign')
+    if(action.kind==='campaign'||action.kind==='locate')home(map,s.selected,940,action.kind)
     if(action.kind==='reset')home(map,null,900)
     if(action.kind==='zoomIn')map.zoomIn({duration:320})
     if(action.kind==='zoomOut')map.zoomOut({duration:320})

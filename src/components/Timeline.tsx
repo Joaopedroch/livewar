@@ -1,4 +1,5 @@
 import {route} from "../../shared/routes"
+import {replayPath} from '../simulation/comparison'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Pause,Play,SkipBack,SkipForward,History,Radio,Copy,Check,RotateCcw} from 'lucide-react'
 import {DAY,type Conflict,type WarEvent} from '../../shared/types'
@@ -60,8 +61,8 @@ export function Timeline({c}:{c:Conflict}){
   useEffect(()=>{if(editing)edit.current?.focus()},[editing])
   const link=async()=>{
     store().set({playing:false})
-    const view=store().view
-    history.replaceState(null,'',route(c)+'?t='+Math.round(time)+(view==='all'?'':'&view='+encodeURIComponent(view)))
+    const {view,comparison}=store()
+    history.replaceState(null,'',replayPath(c,time,view,comparison))
     try{await navigator.clipboard.writeText(location.href);setCopied(true);setTimeout(()=>setCopied(false),1500)}catch{setCopied(false)}
   }
   if(!replay)return <div className="quick-replay glass">
