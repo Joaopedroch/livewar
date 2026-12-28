@@ -1,4 +1,5 @@
 import {it,expect,vi,afterEach} from 'vitest'
+import {readFileSync} from 'node:fs'
 import {fixture} from './fixture'
 import {alerts,deliveryMode} from '../worker/alerts/subscriptions'
 import {consentVersion} from '../shared/alerts'
@@ -9,7 +10,7 @@ import {DAY} from '../shared/types'
 import {eventStatement} from '../worker/storage'
 
 type Sandbox=Awaited<ReturnType<typeof fixture>>
-const prefs={conflicts:['ukraine'],global:true,cityAlerts:true,cities:['UA:Kyiv']}
+const prefs={conflicts:['ukraine'],cityAlerts:true,cities:['UA:Kyiv']}
 const details={email:'reader@example.invalid',consent:consentVersion,prefs}
 const post=(f:Sandbox,path:string,data:unknown,origin=f.env.PUBLIC_ORIGIN)=>alerts.request('/'+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)},f.env)
 async function challenge(f:Sandbox) {
@@ -62,9 +63,9 @@ it('invalidates an expired or exhausted challenge',async()=>{
 it('checks uncertainty, sources, name and current status before including city reports',()=>{
   expect(majorCity(sample)).toBe('UA:Kyiv')
   for(const changes of [{status:'disputed'},{status:'reported'},{conflictId:'strait'},{confidence:.3},{place:'Lviv'},{coordinates:null},{source_urls:['https://one.example']}])expect(majorCity({...sample,...changes} as WarEvent)).toBeUndefined()
-  expect(eligible(prefs,[{e:sample,verified:time}],time,time,time+1,time+1).size).toBe(0)
+  expect(eligible(prefs,[{e:sample,verified:time}],time,time+1).size).toBe(0)
 })
-it('queues the three categories once, rechecks status, and honors one-click unsubscribe',async()=>{
+it('queues the two opted-in categories once across 08:00 UTC and honors one-click unsubscribe',async()=>{
   vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(time-1000)
   const f=await fixture()
   expect((await post(f,'confirm',await challenge(f))).status).toBe(200)
@@ -76,10 +77,10 @@ it('queues the three categories once, rechecks status, and honors one-click unsu
   vi.setSystemTime(time+5*60000)
   await planAlerts(f.env,Date.now())
   await planAlerts(f.env,Date.now()+1)
-  expect(f.count('deliveries')).toBe(3)
+  expect(f.count('deliveries')).toBe(2)
   for(const j of f.jobs)if(j.kind==='deliver')await deliver(f.env,j.id)
-  expect(f.mails).toHaveLength(4)
-  expect(f.mails.slice(1).map(m=>m.subject)).toEqual(expect.arrayContaining(['LiveWar | Reports near a major city','LiveWar | Global conflict summary','LiveWar | Conflict developments']))
+  expect(f.mails).toHaveLength(3)
+  expect(f.mails.slice(1).map(m=>m.subject)).toEqual(expect.arrayContaining(['LiveWar | Major city threats','LiveWar | Russia–Ukraine war · Major developments']))
   const mail=f.mails.at(-1)!
   expect(mail.to).toBe(details.email)
   expect(mail.html).toContain('/russia-ukraine-102')
@@ -147,4 +148,80 @@ it('enables the production sender only at the configured origin',async()=>{
   expect(deliveryMode(env)).toBe('cloudflare')
   env.EMAIL_FROM='test@example.invalid'
   expect(deliveryMode(env)).toBe('disabled')
+})
+it('rejects retired choices, duplicate picks, empty categories and invalid cities before spending a credit',async()=>{
+  const f=await fixture()
+  for(const envelope of [
+    {...details,consent:'2026-12-28.2'},
+    {...details,prefs:{...prefs,global:true}},
+    {...details,prefs:{...prefs,conflicts:[],cities:[],cityAlerts:false}},
+    {...details,prefs:{...prefs,conflicts:['ukraine','ukraine']}},
+    {...details,prefs:{...prefs,cities:['XX:No town']}},
+    {...details,prefs:{...prefs,cityAlerts:false}}
+  ])expect((await post(f,'request',envelope)).status).toBe(400)
+  expect(f.mails).toHaveLength(0)
+  expect(f.count('mail_budget')).toBe(0)
+  const {id,code}=await challenge(f)
+  expect(JSON.parse(String(f.row('SELECT prefs FROM email_challenges').prefs))).toEqual(prefs)
+  expect(f.mails[0].text).toContain('Russia–Ukraine war')
+  expect(f.mails[0].text).toContain('Kyiv')
+  expect(f.mails[0].html).not.toMatch(/global|summary/i)
+  expect((await post(f,'confirm',{id,code})).status).toBe(200)
+  expect(JSON.parse(String(f.row('SELECT prefs FROM subscriptions').prefs))).toEqual(prefs)
+})
+it('keeps only confirmed developments in selected conflicts, including for prior subscriptions',()=>{
+  const old={conflicts:['ukraine'],cities:[],cityAlerts:false,global:true}
+  const move={...sample,event_type:'troop_movement' as const,title:'Forces withdrew'}
+  const recent=[move,{...move,id:'capture',event_type:'territorial_capture'},{...move,id:'peace',event_type:'ceasefire'},
+    sample,{...move,conflictId:'sudan'},{...move,status:'reported'},{...move,title:'Scheduled training'},
+    {...move,conflictId:'strait'},{...move,source_urls:['https://example.com/']},
+    {...move,timestamp:time-4*DAY},{...move,timestamp:time+5}]
+  const groups=eligible(old,recent.map(e=>({e:e as WarEvent,verified:time})),time-1,time)
+  expect([...groups.keys()]).toEqual(['conflict'])
+  expect(groups.get('conflict')?.map(e=>e.id)).toEqual([move.id,'capture','peace'])
+  expect(eligible({...old,conflicts:[]},[{e:move,verified:time}],time-1,time).size).toBe(0)
+  expect(eligible(prefs,[{e:sample,verified:time}],time-1,time+DAY+1).size).toBe(0)
+  expect(eligible({...prefs,cities:['CU:Havana']},[{e:sample,verified:time}],time-1,time).size).toBe(0)
+})
+it('cancels stale summary jobs and reports revised to an unselected conflict before reserving mail',async()=>{
+  vi.useFakeTimers({toFake:['Date']});vi.setSystemTime(time-1000)
+  const f=await fixture()
+  await post(f,'confirm',await challenge(f))
+  const e={...sample,event_type:'ceasefire' as const}
+  await eventStatement(f.env,e,time).run()
+  f.db.prepare('UPDATE events SET corroborated_at=? WHERE id=?').run(time,e.id)
+  vi.setSystemTime(time+120000)
+  await planAlerts(f.env,Date.now())
+  const id=String(f.row("SELECT id FROM deliveries WHERE category='conflict'").id)
+  f.db.exec("INSERT INTO deliveries SELECT 'stale',version,'global',event_ids,created,state,attempts,updated,next_try FROM deliveries")
+  f.db.prepare('UPDATE events SET details=? WHERE id=?').run(JSON.stringify({...e,conflictId:'sudan'}),e.id)
+  await deliver(f.env,'stale')
+  await deliver(f.env,id)
+  expect(f.count("deliveries WHERE state='cancelled'")).toBe(2)
+  expect(f.row('SELECT * FROM mail_budget')).toMatchObject({reserved:1,confirmations:1})
+  expect(f.mails).toHaveLength(1)
+})
+it('removes only the retired category from subscriptions, in-flight codes and pending jobs',async()=>{
+  const f=await fixture()
+  const mixed=JSON.stringify({...prefs,global:true})
+  const only=JSON.stringify({conflicts:[],cities:[],cityAlerts:false,global:true})
+  for(const [key,choices] of [['keep',mixed],['retire',only],['current',JSON.stringify(prefs)]]){
+    f.db.prepare('INSERT INTO subscriptions VALUES(?,?,?,?,?,?,?,?,?)').run(key,'sealed',choices,time,'prior',key,key,time,time)
+    f.db.prepare('INSERT INTO email_challenges(id,identity_key,mailbox,proof,prefs,consent,requested,expires) VALUES (?,?,?,?,?,?,?,?)')
+      .run(key,key,'sealed','test',choices,'prior',time,time+600000)
+  }
+  for(const category of ['global','conflict','city']){
+    f.db.prepare("INSERT INTO deliveries VALUES(?,'keep',?,'[]',?,'pending',0,?,?)").run(category,category,time,time,time)
+  }
+  const migrate=readFileSync('worker/migrations/0009_conflict_alerts.sql','utf8')
+  f.db.exec(migrate)
+  f.db.exec(migrate)
+  for(const table of ['subscriptions','email_challenges']){
+    expect(f.count(table)).toBe(2)
+    expect(f.count(table+" WHERE identity_key='retire'")).toBe(0)
+    expect(JSON.parse(String(f.row('SELECT prefs FROM '+table+" WHERE identity_key='keep'").prefs))).toEqual(prefs)
+  }
+  expect(f.row("SELECT * FROM subscriptions WHERE identity_key='keep'")).toMatchObject({version:'keep',removal:'keep',checked:time})
+  expect(f.row("SELECT state FROM deliveries WHERE category='global'").state).toBe('cancelled')
+  expect(f.count("deliveries WHERE state='pending'")).toBe(2)
 })

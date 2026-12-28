@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react'
-import {ChevronDown,Info,X} from 'lucide-react'
+import {SearchSelect} from './SearchSelect'
+import {Info,X} from 'lucide-react'
 import type {Conflict,LonLat,Snapshot} from '../../shared/types'
 import {dateOf} from '../../shared/time'
 import {store,useStore} from '../app/store'
@@ -49,13 +50,11 @@ function Choose({c,pair}:{c:Conflict;pair:Comparison|null}){
     const [a,b]=p.times.map(t=>new Date(t).getUTCFullYear())
     return p.name+(!c.views?'':' · '+a+(a===b?'':'–'+String(b).slice(-2)))
   }
-  return <label className="choose-front">
-    <strong>{pair?<>{pair.name}<span>{name(pair).slice(pair.name.length)}</span></>:title}</strong><ChevronDown size={15}/>
-    <select aria-label={title} value={pair?.id??''} onChange={e=>store().compareMaps(e.target.value||null)}>
-      <option value="">{pair?'Full replay':title}</option>
-      {atlas.pairs.map(p=><option key={p.id} value={p.id}>{name(p)}</option>)}
-    </select>
-  </label>
+  return <SearchSelect className="choose-front" label={title} value={pair?.id} search={c.shortOperation?'Search operations':'Search comparisons'}
+    options={[...pair?[{id:'',label:'Full replay'}]:[],...atlas.pairs.map(p=>({id:p.id,label:name(p)}))]}
+    onChange={id=>store().compareMaps(id||null)}>
+    <strong>{pair?<>{pair.name}<span>{name(pair).slice(pair.name.length)}</span></>:title}</strong>
+  </SearchSelect>
 }
 
 function Key({frames,pair,stage}:{frames:Snapshot[];pair:Comparison|null;stage:0|1}){

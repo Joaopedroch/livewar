@@ -38,7 +38,7 @@ export function App(){
   },[chosen,page,section])
   useEffect(()=>{
     const escape=(e:KeyboardEvent)=>{
-      if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||document.querySelector('.layers,.filter-menu'))return
+      if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||document.querySelector('.layers,.filter-menu,.pick-popup'))return
       const s=store()
       if(s.section)s.set({section:null})
       else if(s.focus)s.set({focus:null})

@@ -14,7 +14,7 @@ import {publisherName,sourceLanguage} from '../worker/translation/language'
 import {translationIssue} from '../worker/translation/model'
 import {queueHeadlines,scheduleTranslations,translateNext} from '../worker/translation/queue'
 import {presentEnglish} from '../worker/translation/display'
-import {sendDigest} from '../worker/alerts/templates'
+import {sendAlert} from '../worker/alerts/templates'
 
 const now=Date.parse('2026-12-28T15:00:00Z')
 const title='بعد استهداف الجيش السوداني مدينتي نيالا وزالنجي مسيرات عسكرية تضرب غبيش وابو كارنكا والقلابات'
@@ -111,7 +111,7 @@ it('serves one English edition for the event, article, replay, evidence, updates
   const html=await page.text()
   expect(html).toContain(translation)
   expect(html).not.toContain(title)
-  await sendDigest(site.env,'tester@example.org','test-token','global',[JSON.parse(String(original))])
+  await sendAlert(site.env,'tester@example.org','test-token','conflict',[JSON.parse(String(original))])
   expect(site.mails[0].text).toContain(translation)
   expect(site.mails[0].html).not.toContain(title)
   expect(site.row("SELECT details FROM events WHERE conflict_id='sudan'").details).toBe(original)

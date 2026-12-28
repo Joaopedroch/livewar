@@ -9,6 +9,7 @@ import {level,levels} from '../../worker/intelligence/escalation'
 import {useNow} from '../app/clock'
 import type {Conflict} from '../../shared/types'
 import {Details} from './Details'
+import {SearchSelect,optionsOf} from './SearchSelect'
 function navigate(action:()=>void){
   return (e:MouseEvent<HTMLAnchorElement>)=>{
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return
@@ -78,8 +79,8 @@ function Catalog(){
       {active&&<button className={'square filter-button '+(altered||filter?'chosen':'')} aria-label="Filter conflicts" title="Filter and sort" aria-expanded={filter} onClick={()=>{setFilter(!filter);store().set({expanded:true})}}><SlidersHorizontal size={16}/></button>}
       {filter&&<div className="filter-menu glass">
         <div className="row-between"><strong>Filters</strong><button onClick={reset}>Reset</button></div>
-        <label>Region<select value={region} onChange={e=>setRegion(e.target.value)}>{regions.map(r=><option key={r}>{r}</option>)}</select></label>
-        <label>Escalation<select value={band} onChange={e=>setBand(e.target.value)}>{['All levels',...levels.map(l=>l.name)].map(r=><option key={r}>{r}</option>)}</select></label>
+        <div className="filter-field">Region<SearchSelect label="Region" value={region} options={optionsOf(regions)} search="Search regions" onChange={setRegion}/></div>
+        <div className="filter-field">Escalation<SearchSelect label="Escalation" value={band} options={optionsOf(['All levels',...levels.map(l=>l.name)])} search="Search levels" onChange={setBand}/></div>
         <div className="sort-menu"><span>Sort by</span>{['Escalation','Duration','Name'].map(n=><button key={n} onClick={()=>setSort(n)}>{n}{sort===n&&<Check size={15}/>}</button>)}</div>
         <button className="solid" onClick={()=>setFilter(false)}>Show {rows.length} {rows.length===1?'conflict':'conflicts'}</button>
       </div>}

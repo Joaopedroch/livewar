@@ -7,12 +7,12 @@ const camera=(page:Page)=>map(page).evaluate(el=>{
   const {lon,lat,zoom,pitch,bearing}=(el as HTMLElement).dataset
   return {lon,lat,zoom,pitch,bearing}
 })
-const choose=(page:Page)=>page.getByRole('combobox',{name:'Compare maps',exact:true})
+const choose=(page:Page)=>page.getByRole('button',{name:'Compare maps',exact:true})
 const place=(page:Page)=>page.locator('.map-note.objective span')
 async function open(page:Page,path:string){
   await page.goto(path,{waitUntil:'domcontentloaded'})
   await expect(map(page)).toHaveAttribute('data-idle','yes',{timeout:22000})
-  await expect(page.locator('.choose-front select')).toBeAttached()
+  await expect(page.locator('.choose-front')).toBeAttached()
   await expect(page.locator('.map-warning,.gpu-error')).toHaveCount(0)
 }
 
@@ -29,7 +29,9 @@ test('compare Marne from the archive and reopen exactly the shared position',asy
   await button(page,'Recenter map on Belgrade · Balkans').click()
   await expect.poll(()=>axis(page,'zoom')).toBeGreaterThan(Number(initial.zoom))
   await expect(page.getByLabel('Replay date')).toHaveAttribute('aria-valuetext',day!)
-  await choose(page).selectOption('marne')
+  await choose(page).click()
+  await page.getByRole('combobox').fill('Marne')
+  await page.getByRole('option',{name:'Marne · 1914'}).click()
   await expect(map(page)).toHaveAttribute('data-hatched','true')
   await expect(place(page)).toHaveText('ParisFrench capital')
   await expect(place(page)).toBeVisible()
@@ -60,7 +62,7 @@ test('compare Marne from the archive and reopen exactly the shared position',asy
   await page.reload({waitUntil:'domcontentloaded'})
   await expect(map(page)).toHaveAttribute('data-snapshot',after!)
   await expect(map(page)).toHaveAttribute('data-hatched','false')
-  await expect(choose(page)).toHaveValue('')
+  await expect(choose(page)).toHaveText('Compare maps')
 })
 
 test('Normandy dates respect map layers and return to normal replay on scrub or play',async({page})=>{
@@ -83,7 +85,9 @@ test('Normandy dates respect map layers and return to normal replay on scrub or 
   await page.getByRole('slider',{name:'Replay date'}).press('ArrowLeft')
   await expect(map(page)).toHaveAttribute('data-hatched','false')
   await expect(page.locator('.front-dates')).toHaveCount(0)
-  await page.getByLabel('Jump to campaign').selectOption('pair:paris')
+  await button(page,'Jump to campaign').click()
+  await page.getByRole('combobox').fill('Paris 1940')
+  await page.getByRole('option',{name:'Paris · 1940',exact:true}).click()
   await expect(map(page)).toHaveAttribute('data-comparison','paris')
   await button(page,'Play replay').click()
   await expect(map(page)).toHaveAttribute('data-hatched','false')
@@ -141,7 +145,7 @@ test('phone labels, one-sided coverage and the operation with no territorial lin
   await page.locator('.front-dates button').first().click()
   await expect(page.locator('.ground-key')).toContainText('Later map coverage')
   await open(page,'/usa-venezuela-201?compare=caracas')
-  await expect(page.getByRole('combobox',{name:'Compare times'})).toHaveValue('caracas')
+  await expect(button(page,'Compare times')).toHaveText('Caracas')
   await expect(map(page)).toHaveAttribute('data-hatched','false')
   await button(page,'03:46 UTC').first().click()
   await expect(page.locator('.archive-context h2')).toContainText('authorizes')

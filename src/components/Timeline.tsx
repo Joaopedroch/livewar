@@ -1,3 +1,4 @@
+import {SearchSelect} from './SearchSelect'
 import {route} from "../../shared/routes"
 import {replayPath} from '../simulation/comparison'
 import {useEffect,useMemo,useRef,useState} from 'react'
@@ -51,7 +52,7 @@ export function Timeline({c}:{c:Conflict}){
   const edit=useRef<HTMLInputElement>(null)
   useEffect(()=>{
     function key(e:KeyboardEvent){
-      if(store().section||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLButtonElement||e.target instanceof HTMLTextAreaElement||e.metaKey||e.ctrlKey)return
+      if(store().section||e.target instanceof HTMLInputElement||e.target instanceof HTMLButtonElement||e.target instanceof HTMLTextAreaElement||e.metaKey||e.ctrlKey)return
       if(e.code==='Space'){e.preventDefault();toggle(c)}
       if(e.key==='[')step(c,events,-1)
       if(e.key===']')step(c,events,1)
@@ -85,7 +86,8 @@ export function Timeline({c}:{c:Conflict}){
       <div className="replay-options">
         <button className="time-mode" title={realTime?'Switch to a three-minute overview':'Switch to real-time playback'} aria-label="Change playback scale" onClick={()=>store().set({realTime:!realTime})}>{realTime?'Real time':'Overview'}</button>
         <div className="speeds" aria-label="Playback speed">{speeds.map(n=><button key={n} aria-label={n+'x speed'} aria-pressed={speed===n} onClick={()=>store().set({speed:n})}>{n}×</button>)}</div>
-        <label className="mobile-select"><select aria-label="Replay speed" value={speed} onChange={e=>store().set({speed:Number(e.target.value)})}>{speeds.map(s=><option key={s} value={s}>{s}×</option>)}</select></label>
+        <SearchSelect className="mobile-select" label="Replay speed" search="Search speeds" value={String(speed)}
+          options={speeds.map(s=>({id:String(s),label:s+'×'}))} onChange={v=>store().set({speed:Number(v)})}/>
         <button title="Copy this moment" className="copy-link" aria-label="Copy replay link" onClick={link}>{copied?<Check size={16}/>:<Copy size={16}/>}</button>
         {!c.end&&<button className="to-live" onClick={()=>{store().goLive();history.replaceState(null,'',route(c))}}><Radio size={15}/>Live</button>}
       </div>

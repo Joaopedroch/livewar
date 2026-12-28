@@ -9,6 +9,7 @@ import {level,measure} from '../../worker/intelligence/escalation'
 import {weightedOutlook} from '../../worker/intelligence/predictions'
 import {generateTraining} from '../../data/simulated/strait'
 import {store,useStore,type Panel} from '../app/store'
+import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
 import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
@@ -55,25 +56,14 @@ function ArchiveControls({c}:{c:Conflict}){
     }
   }
   return <div className="archive-controls">
-    <label>
-      <select aria-label="Theater" value={view} onChange={e=>store().switchView(e.target.value)}>
-        <option value="all">{c.id==='vietnam'?'All regions':'All fronts'}</option>
-        {c.views?.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
-      </select>
-      <ChevronDown size={14}/>
-    </label>
-    <label>
-      <select aria-label="Jump to campaign" value="" onChange={e=>jump(e.target.value)}>
-        <option value="" disabled>Jump to…</option>
-        <optgroup label="Key moments">
-          <option value="begin">Day 0 · {dateOf(c.start)}</option>
-          {c.jumps?.map((j,i)=><option key={j.date} value={'jump:'+i}>{j.name}</option>)}
-        </optgroup>
-        {!!atlas?.pairs.length&&<optgroup label="Compare maps">{atlas.pairs.map(p=><option key={p.id} value={'pair:'+p.id}>{p.name} · {new Date(p.times[1]).getUTCFullYear()}</option>)}</optgroup>}
-        {frames.length>0&&<optgroup label="Dated maps">{frames.map((s,i)=><option key={s.id} value={'map:'+i}>{dateOf(s.timestamp)} · {s.label}</option>)}</optgroup>}
-      </select>
-      <ChevronDown size={14}/>
-    </label>
+    <SearchSelect label="Theater" value={view} search="Search theaters" onChange={v=>store().switchView(v)}
+      options={[{id:'all',label:c.id==='vietnam'?'All regions':'All fronts'},...c.views?.map(v=>({id:v.id,label:v.name}))??[]]}/>
+    <SearchSelect label="Jump to campaign" placeholder="Jump to…" search="Search campaigns or dates" onChange={jump} options={[
+      {id:'begin',label:'Day 0 · '+dateOf(c.start),group:'Key moments'},
+      ...c.jumps?.map((j,i)=>({id:'jump:'+i,label:j.name,keywords:j.date,group:'Key moments'}))??[],
+      ...atlas?.pairs.map(p=>({id:'pair:'+p.id,label:p.name+' · '+new Date(p.times[1]).getUTCFullYear(),group:'Compare maps'}))??[],
+      ...frames.map((s,i)=>({id:'map:'+i,label:dateOf(s.timestamp)+' · '+s.label,group:'Dated maps'}))
+    ]}/>
   </div>
 }
 function Chapter({c,time}:{c:Conflict;time:number}){
@@ -189,14 +179,15 @@ function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:W
 }
 function Reports({live,c}:{live?:LiveState;c:Conflict}){
   const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24)
+  const host=useRef<HTMLDivElement>(null)
   const articles=live?.articles??[]
   const filtered=useMemo(()=>groupedReports(articles,filter),[articles,filter])
-  return <div className="reports">
+  return <div ref={host} className="reports">
     <div className="row-between"><h2>News reports</h2><button className="link" onClick={()=>store().set({section:'coverage'})}>Source coverage <ChevronRight size={13}/></button></div>
     <p>{c.mode==='simulation'?'Simulated reports':live?.lastCheck?'Checked '+dateOf(live.lastCheck,true)+' · '+atUTC(live.lastCheck)+' UTC':'Awaiting first check'}</p>
-    {articles.length>0&&<div className="select-field"><select aria-label="Report perspective" value={filter} onChange={e=>{setFilter(e.target.value);setLimit(24);e.currentTarget.closest('.detail-scroll')?.scrollTo(0,0)}}>
-      {['All perspectives',...new Set(articles.map(a=>a.perspective))].map(x=><option key={x}>{x}</option>)}
-    </select><ChevronDown size={14}/></div>}
+    {articles.length>0&&<SearchSelect className="select-field" label="Report perspective" value={filter}
+      search="Search perspectives" options={optionsOf(['All perspectives',...new Set(articles.map(a=>a.perspective))])}
+      onChange={value=>{setFilter(value);setLimit(24);host.current?.closest('.detail-scroll')?.scrollTo(0,0)}}/>}
     {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3></div>}
     {filtered.slice(0,limit).map(({lead,related})=><Report a={lead} related={related} events={live?.events??[]} key={reportKey(lead)}/>)}
     {filtered.length>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+24)}>Earlier articles<ChevronDown size={14}/></button>}

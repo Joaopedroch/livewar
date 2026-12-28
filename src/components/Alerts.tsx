@@ -1,32 +1,48 @@
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react'
-import {BellRing,Check,ChevronDown,ChevronLeft,MailCheck,X} from 'lucide-react'
+import {BellRing,Check,ChevronLeft,MailCheck,X} from 'lucide-react'
 import {monitored} from '../../shared/catalog'
-import {cities,consentVersion,notificationTitles,validatePrefs,type DeliveryMode} from '../../shared/alerts'
+import {cities,cityLabel,consentVersion,notificationTitles,validatePrefs,type AlertCategory,type DeliveryMode} from '../../shared/alerts'
 import {store,useStore} from '../app/store'
 import {Tick} from './Shared'
-const wars=monitored.map(c=>({id:c.id,label:c.name})).sort((a,b)=>a.label.localeCompare(b.label))
+import {SearchSelect,type PickOption} from './SearchSelect'
+
+const regions=new Intl.DisplayNames(['en'],{type:'region'})
+const country=(code:string)=>/^[a-z]{2}$/i.test(code)?regions.of(code.toUpperCase()):undefined
+const wars:PickOption[]=monitored.map(c=>({
+  id:c.id,label:c.name,flags:c.flags,
+  keywords:[c.region,...c.parties,...c.flags,...c.flags.map(country),...c.keywords].join(' ')
+})).sort((a,b)=>a.label.localeCompare(b.label))
+const towns:PickOption[]=cities.map(({id,name,country:code})=>{
+  const detail=country(code)
+  return {id,label:name,detail,flags:detail?[code.toLowerCase()]:[],keywords:code}
+})
 const post=async(path:string,body:unknown)=>{
   const response=await fetch('/api/alerts/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   const payload=await response.json().catch(()=>({})) as {error?:string;id?:string;delivery?:DeliveryMode}
   if(!response.ok||payload.error)throw new Error(payload.error||'The alert service is unavailable. Try again later.')
   return payload
 }
-function Choices({title,items,value,change}:{title:string;items:{id:string;label:string}[];value:string[];change:(ids:string[])=>void}){
+function Choices({city=false,value,change}:{city?:boolean;value:string[];change:(ids:string[])=>void}){
+  const items=city?towns:wars
+  const choices=items.filter(o=>!value.includes(o.id))
+  const title=city?'Add a city (optional)':'Choose a conflict'
+  const full=city&&value.length>=40
   return <div className="alert-select">
-    <div className="select-field"><select aria-label={title} value="" onChange={e=>{if(e.target.value)change([...value,e.target.value])}}>
-      <option disabled value="">{title}</option>
-      {items.filter(v=>!value.includes(v.id)).map(v=><option key={v.id} value={v.id}>{v.label}</option>)}
-    </select><ChevronDown size={15}/></div>
+    {!full&&choices.length>0&&<SearchSelect label={title} options={choices}
+      placeholder={value.length?(city?'Add another city':'Add another conflict'):title}
+      search={city?'City or country':'Search conflicts'} onChange={id=>change([...value,id])}/>}
     {!!value.length&&<div className="chips">{value.map(id=>{
-      const choice=items.find(v=>v.id===id)
-      return <button key={id} type="button" aria-label={'Remove '+choice?.label} onClick={()=>change(value.filter(v=>v!==id))}>{choice?.label}<X size={12}/></button>
+      const label=city?cityLabel(id):items.find(v=>v.id===id)?.label
+      return <button key={id} type="button" aria-label={'Remove '+label} onClick={()=>change(value.filter(v=>v!==id))}>{label}<X size={12}/></button>
     })}</div>}
+    {full&&<button type="button" className="link" onClick={()=>change([])}>Clear selected cities</button>}
   </div>
 }
-function Choice({on,toggle,index,children,body}:{on:boolean;toggle:()=>void;index:number;children?:ReactNode;body:string}){
+function Choice({on,toggle,category,children,body}:{on:boolean;toggle:()=>void;category:AlertCategory;children:ReactNode;body:string}){
+  const title=notificationTitles[category]
   return <div className={'choice '+(on?'checked':'')}>
-    <button type="button" role="checkbox" aria-label={notificationTitles[index]} aria-checked={on} onClick={toggle}>
-      <Tick on={on}/><span><b>{notificationTitles[index]}</b><small>{body}</small></span></button>
+    <button type="button" role="checkbox" aria-label={title} aria-checked={on} onClick={toggle}>
+      <Tick on={on}/><span><b>{title}</b><small>{body}</small></span></button>
     {on&&children}
   </div>
 }
@@ -34,7 +50,7 @@ export function AlertForm({remove}:{remove:boolean}){
   const c=useStore(s=>s.selected)
   const pre=c?.mode==='monitored'?c.id:undefined
   const [delivery,setDelivery]=useState<DeliveryMode|null>(null)
-  const [specific,setSpecific]=useState(!!pre),[global,setGlobal]=useState(!pre),[cityAlerts,setCityAlerts]=useState(false)
+  const [specific,setSpecific]=useState(true),[cityAlerts,setCityAlerts]=useState(false)
   const [conflicts,setConflicts]=useState<string[]>(pre?[pre]:[]),[locations,setLocations]=useState<string[]>([])
   const [email,setEmail]=useState(''),[agreed,agree]=useState(false),[code,setCode]=useState(''),[id,setId]=useState(''),[busy,setBusy]=useState(false),[remaining,setRemaining]=useState(0)
   const [error,setError]=useState(''),[done,setDone]=useState(false)
@@ -52,7 +68,7 @@ export function AlertForm({remove}:{remove:boolean}){
     return ()=>clearTimeout(handle)
   },[remaining])
   useEffect(()=>{if(id){otp.current?.focus();otp.current?.closest('.dialog-content')?.scrollTo(0,0)}},[id])
-  const prefs={conflicts:specific?conflicts:[],global,cityAlerts,cities:cityAlerts?locations:[]}
+  const prefs={conflicts:specific?conflicts:[],cityAlerts,cities:cityAlerts?locations:[]}
   const submit=async(e?:FormEvent)=>{
     e?.preventDefault()
     if(busy)return
@@ -89,13 +105,11 @@ export function AlertForm({remove}:{remove:boolean}){
     <label htmlFor="email">Email address</label>
     <input id="email" placeholder="you@example.com" autoComplete="email" type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/>
     <div className="choices">
-      <Choice index={0} body="Corroborated advances, retreats and ceasefires." on={specific} toggle={()=>setSpecific(!specific)}>
-        <Choices title="Choose a conflict" items={wars} value={conflicts} change={setConflicts}/>
+      <Choice category="conflict" body="Corroborated advances, retreats and ceasefires." on={specific} toggle={()=>setSpecific(!specific)}>
+        <Choices value={conflicts} change={setConflicts}/>
       </Choice>
-      <Choice index={1} body="Daily at 08:00 UTC, only after material changes." on={global} toggle={()=>setGlobal(!global)}/>
-      <Choice index={2} body="Corroborated attacks near cities. Leave blank for all." on={cityAlerts} toggle={()=>setCityAlerts(!cityAlerts)}>
-        {locations.length<40&&<Choices title="Add a city (optional)" items={cities} value={locations} change={setLocations}/>}
-        {locations.length>=40&&<button type="button" className="link" onClick={()=>setLocations([])}>Clear selected cities</button>}
+      <Choice category="city" body="Corroborated attacks near cities. Leave blank for all." on={cityAlerts} toggle={()=>setCityAlerts(!cityAlerts)}>
+        <Choices city value={locations} change={setLocations}/>
       </Choice>
     </div>
     <p className="privacy">Alerts can be delayed or incomplete. Follow official warnings.</p>

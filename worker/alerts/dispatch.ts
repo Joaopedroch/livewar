@@ -1,15 +1,12 @@
-import type {AlertPrefs} from '../../shared/alerts'
-import {cities} from '../../shared/alerts'
+import {cities,type AlertCategory,type AlertPrefs} from '../../shared/alerts'
 import {byId} from '../../shared/catalog'
 import {DAY,type WarEvent} from '../../shared/types'
-import {dayFloor} from '../../shared/time'
 import {type Env,stmt,batch,fingerprint} from '../env'
 import {deliveryMode} from './subscriptions'
 import {open,proof,reserve} from './security'
-import {sendDigest} from './templates'
-type Category='global'|'conflict'|'city'
+import {sendAlert} from './templates'
 export interface NoticeEvent {e:WarEvent;verified:number}
-type Subscriber={version:string;prefs:string;identity_key:string;checked:number;digest_through:number;verified:number}
+type Subscriber={version:string;prefs:string;identity_key:string;checked:number}
 const combat=new Set(['airstrike','artillery','drone','clash'])
 const material=new Set(['ceasefire','territorial_capture'])
 const valid=(e:WarEvent)=>byId.get(e.conflictId)?.mode==='monitored'&&e.status==='corroborated'&&e.source_urls.length>=2
@@ -26,36 +23,38 @@ export function majorCity(e:WarEvent):string|undefined{
 function advancement(e:WarEvent){
   return material.has(e.event_type)||e.event_type==='troop_movement'&&/\b(advanc(?:e|es|ed|ing)|retreat(?:ed|s|ing)?|withdraw(?:s|al|n)?|withdrew|repell?ed)\b/i.test(e.title)
 }
-export function eligible(prefs:AlertPrefs,items:NoticeEvent[],since:number,digestSince:number,until:number,now:number){
-  const groups=new Map<Category,WarEvent[]>()
-  function add(name:Category,e:WarEvent){
-    const rows=groups.get(name)??[]
-    rows.push(e)
-    groups.set(name,rows)
-  }
+function categoryFor(prefs:AlertPrefs,e:WarEvent,now:number):AlertCategory|undefined{
+  if(!valid(e)||e.timestamp>now||now-e.timestamp>3*DAY)return
+  const city=prefs.cityAlerts&&majorCity(e)
+  if(city&&(!prefs.cities.length||prefs.cities.includes(city)))return 'city'
+  if(prefs.conflicts.includes(e.conflictId)&&advancement(e))return 'conflict'
+}
+export function eligible(prefs:AlertPrefs,items:NoticeEvent[],since:number,now:number){
+  const groups=new Map<AlertCategory,WarEvent[]>()
   for(const {e,verified} of items){
-    if(!valid(e)||e.timestamp>now||now-e.timestamp>3*DAY||verified>now)continue
-    const city=majorCity(e),advance=advancement(e)
-    if(prefs.global&&verified>digestSince&&verified<=until&&(advance||city))add('global',e)
-    if(verified<=since||now-verified>DAY)continue
-    if(prefs.cityAlerts&&city&&(!prefs.cities.length||prefs.cities.includes(city)))add('city',e)
-    else if(advance&&prefs.conflicts.includes(e.conflictId))add('conflict',e)
+    if(verified<=since||verified>now||now-verified>DAY)continue
+    const category=categoryFor(prefs,e,now)
+    if(!category)continue
+    const rows=groups.get(category)??[]
+    rows.push(e)
+    groups.set(category,rows)
   }
   return groups
 }
 export async function planAlerts(env:Env,now:number,after=''){
   if(deliveryMode(env)==='disabled')return
-  const limit=25,cut=dayFloor(now-8*3600000)+8*3600000
-  const subs=await stmt(env,`SELECT identity_key,version,prefs,verified,checked,digest_through FROM subscriptions
+  const limit=25
+  const subs=await stmt(env,`SELECT identity_key,version,prefs,checked FROM subscriptions
     WHERE identity_key>? AND verified<=? ORDER BY identity_key LIMIT ?`,after,now,limit).all<Subscriber>()
   if(!subs.results.length)return
+  const since=Math.max(now-DAY,Math.min(...subs.results.map(s=>s.checked)))
   const rows=await stmt(env,`SELECT details,corroborated_at FROM events WHERE corroborated_at>? AND corroborated_at<=?
-    AND status='corroborated' ORDER BY corroborated_at DESC`,cut-DAY,now).all<{details:string;corroborated_at:number}>()
+    AND status='corroborated' ORDER BY corroborated_at DESC`,since,now).all<{details:string;corroborated_at:number}>()
   const items=rows.results.map(r=>({e:JSON.parse(r.details) as WarEvent,verified:r.corroborated_at}))
   for(const s of subs.results){
     if(now<=s.checked)continue
     const choices=JSON.parse(s.prefs) as AlertPrefs
-    const groups=eligible(choices,items,s.checked,Math.max(s.digest_through,cut-DAY),cut,now)
+    const groups=eligible(choices,items,s.checked,now)
     const statements=[]
     for(const [category,events] of groups){
       const ids=events.map(e=>e.id).sort()
@@ -64,14 +63,14 @@ export async function planAlerts(env:Env,now:number,after=''){
         SELECT ?,?,?,?,?,'pending',?,? FROM subscriptions WHERE version=? AND checked=?`,
         key,s.version,category,JSON.stringify(ids),now,now,now,s.version,s.checked))
     }
-    statements.push(stmt(env,`UPDATE subscriptions SET checked=?,digest_through=MAX(digest_through,?) WHERE version=? AND checked=?`,now,cut,s.version,s.checked))
+    statements.push(stmt(env,`UPDATE subscriptions SET checked=? WHERE version=? AND checked=?`,now,s.version,s.checked))
     await env.DB.batch(statements)
   }
   if(subs.results.length===limit)await env.POLL.send({kind:'alerts',at:now,after:subs.results.at(-1)!.identity_key})
   if(!after||subs.results.length<limit)await enqueueDeliveries(env,now)
 }
 async function enqueueDeliveries(env:Env,now:number){
-  const due=await stmt(env,`SELECT id FROM deliveries WHERE state='pending' AND next_try<=? AND created>? ORDER BY created LIMIT 70`,now,now-DAY).all<{id:string}>()
+  const due=await stmt(env,`SELECT id FROM deliveries WHERE state='pending' AND category IN ('conflict','city') AND next_try<=? AND created>? ORDER BY created LIMIT 70`,now,now-DAY).all<{id:string}>()
   if(due.results.length)await env.POLL.sendBatch(due.results.map(row=>({body:{kind:'deliver' as const,id:row.id}})))
 }
 export async function deliver(env:Env,id:string){
@@ -79,27 +78,28 @@ export async function deliver(env:Env,id:string){
   const now=Date.now()
   const job=await stmt(env,`UPDATE deliveries SET state='sending',attempts=attempts+1,updated=?
     WHERE id=? AND state='pending' AND next_try<=? AND created>? RETURNING event_ids,category,version,attempts`,now,id,now,now-DAY)
-    .first<{event_ids:string;category:Category;version:string;attempts:number}>()
+    .first<{event_ids:string;category:string;version:string;attempts:number}>()
   if(!job)return
   async function finish(state:string,delay=0){
     await stmt(env,'UPDATE deliveries SET state=?,updated=?,next_try=? WHERE id=?',state,Date.now(),Date.now()+delay,id).run()
   }
+  // A queued job may outlive the release that created it. Never spend a
+  // reservation on a retired category, removed subscription or revised event.
+  if(job.category!=='conflict'&&job.category!=='city')return finish('cancelled')
   try{
+    const active=await stmt(env,'SELECT mailbox,identity_key,prefs FROM subscriptions WHERE version=?',job.version).first<{mailbox:string;identity_key:string;prefs:string}>()
+    if(!active)return
+    const prefs=JSON.parse(active.prefs) as AlertPrefs
     const rows=await stmt(env,`SELECT details FROM events WHERE id IN (SELECT value FROM json_each(?))
       AND status='corroborated' ORDER BY occurred DESC`,job.event_ids).all<{details:string}>()
-    let events=rows.results.map(r=>JSON.parse(r.details) as WarEvent).filter(valid)
-    // Keep the daily digest compact, with one latest item per affected conflict.
-    if(job.category==='global'){
-      const used=new Set<string>()
-      events=events.filter(e=>{if(used.has(e.conflictId))return false;used.add(e.conflictId);return true})
-    }
+    const events=rows.results.map(r=>JSON.parse(r.details) as WarEvent)
+      .filter(e=>categoryFor(prefs,e,now)===job.category)
     if(!events.length)return finish('cancelled')
     if(!await reserve(env,false,now))return finish('pending',1800000)
     const token=await proof(env,'unsubscribe',job.version)
-    const active=await stmt(env,'SELECT mailbox,identity_key FROM subscriptions WHERE version=?',job.version).first<{mailbox:string;identity_key:string}>()
-    if(!active)return
     const email=await open(env,active.mailbox,active.identity_key)
-    await sendDigest(env,email,token,job.category,events)
+    if(!await stmt(env,'SELECT 1 FROM subscriptions WHERE version=?',job.version).first())return
+    await sendAlert(env,email,token,job.category,events)
     await finish('sent')
   }catch(error){
     const code=(error as {code?:string})?.code

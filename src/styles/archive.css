@@ -15,8 +15,6 @@
 .choose-front:hover{background:#324864}
 .choose-front strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:595}
 .choose-front svg{color:#c3d6f1}
-.choose-front select{position:absolute;inset:0;cursor:pointer;opacity:0;width:100%;height:100%;font-size:16px}
-.choose-front:focus-within{outline:2px solid #8cc4ff;outline-offset:2px}
 .front-dates{border-radius:9px;padding:2px;border:1px solid var(--bright-line);background:#070e18;flex-shrink:0}
 .front-dates button{font-size:12px;line-height:1;height:27px;border-radius:7px;min-width:76px;padding:0 9px;color:#b5c3d4;font-weight:540;white-space:nowrap}
 .front-dates button[aria-pressed=true]{color:white;background:#2c4360;box-shadow:0 0 0 1px #b1dbff24 inset}

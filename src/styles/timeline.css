@@ -20,7 +20,7 @@
 .timeline-date small{display:block;margin-top:3px;white-space:nowrap}
 .timeline-date input{width:100%;max-width:220px;color-scheme:dark;font-size:13px;letter-spacing:-.03em}
 .replay-options{gap:10px}
-.replay-options button,.mobile-select select{background:#ffffff07;border:1px solid var(--line);border-radius:9px;height:33px;padding:0 10px;font-size:12px;color:#c3cfe0;white-space:nowrap;font-weight:525}
+.replay-options button{background:#ffffff07;border:1px solid var(--line);border-radius:9px;height:33px;padding:0 10px;font-size:12px;color:#c3cfe0;white-space:nowrap;font-weight:525}
 .speeds{padding:2px;background:#060c1494;border:1px solid var(--line);border-radius:10px}
 .speeds button{padding-inline:9px;background:none;border-color:transparent;height:27px;border-radius:7px;letter-spacing:-.025em}
 .speeds button[aria-pressed=true]{color:#fff;background:#2d3d53;border-color:#95b9e326}
@@ -39,7 +39,7 @@
 .track-ends button:hover{color:white;background:transparent}
 .mobile-select{display:none}
 @media(min-width:761px) and (max-width:1190px){.timeline{padding-inline:15px}.replay-top{gap:10px}.replay-options{gap:6px}.timeline-date button span,.timeline-date small span{display:none}.replay-options button{padding-inline:7px}.speeds button{padding:0 6px}}
-@media(max-width:1030px){.mobile-select{display:flex}.mobile-select select{padding-inline:8px;background:#24344a;appearance:auto}.speeds{display:none}.timeline-date button span{display:none}.play-controls{gap:0}.hist{gap:1px}}
+@media(max-width:1030px){.replay-options .mobile-select{display:flex;flex:none;padding-inline:7px;gap:2px;background:#24344a}.mobile-select svg{width:12px}.speeds{display:none}.timeline-date button span{display:none}.play-controls{gap:0}.hist{gap:1px}}
 @media(min-width:761px) and (max-width:949px){.timeline{right:74px}.replay .sources-link{bottom:4px;font-size:10px;right:6px}.timeline-date button{font-size:12px}.replay-top{flex-wrap:wrap;justify-content:space-between}.replay-options{flex:auto;justify-content:flex-end}.replay-options .copy-link{display:none}.timeline-date{min-width:88px}.play-controls button{width:26px}.timeline-date input{width:100%;font-size:10px}}
 @media(max-width:760px){
  .quick-replay,.timeline{bottom:calc(var(--panel-height) + 10px)}
@@ -53,7 +53,7 @@
  .timeline-date small span{display:none}
  .replay-top{gap:8px}.replay-options{gap:5px}
  .play-controls .play{width:32px;height:32px}.play-controls button{width:24px}
- .replay-options button,.mobile-select select{font-size:11px;padding-inline:6px;height:30px}
+ .replay-options button{font-size:11px;padding-inline:6px;height:30px}
  .replay-options .copy-link{display:none}
  .replay-options .to-live{gap:4px}
  .track{height:33px}.hist{height:26px}.time-line b{height:32px;top:-26px}
@@ -62,6 +62,6 @@
  .replay.collapsed .nav-tools{bottom:192px}.replay.collapsed .sources-link{bottom:20px}
  .replay:has(.event-focus) .timeline,.app:has(.event-focus) .quick-replay{display:none}
 }
-@media(max-width:390px){.replay-options .to-live svg{display:none}.play-controls button{width:20px}.play-controls .play{width:28px;height:28px}.replay-top{gap:5px}.timeline-date button{font-size:11px}.replay-options button,.mobile-select select{padding-inline:4px;font-size:10px}.timeline{padding-inline:8px}}
+@media(max-width:390px){.replay-options .to-live svg{display:none}.play-controls button{width:20px}.play-controls .play{width:28px;height:28px}.replay-top{gap:5px}.timeline-date button{font-size:11px}.replay-options button,.replay-options .mobile-select{padding-inline:4px;font-size:10px}.timeline{padding-inline:8px}}
 @media(max-width:760px) and (max-height:720px){.replay .nav-tools{bottom:calc(var(--panel-height) + 124px)}.replay .nav-tools>.tool-set:first-child{display:none}.replay .sources-link{right:55px;bottom:calc(var(--panel-height) + 119px)}}
 

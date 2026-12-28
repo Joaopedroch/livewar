@@ -66,9 +66,9 @@
 .citations{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:8px}
 .cite{font-size:11.5px;line-height:1.4;color:#96b9e8}
 .scenarios .model-note{font-size:11.5px;margin:19px 0 10px}
-.select-field{position:relative;margin-top:15px}
-.select-field select{font-size:13px;background:#141e2b;color:#dbebff;height:37px;width:100%;padding:0 32px 0 12px;border:1px solid var(--bright-line);border-radius:9px}
-.select-field svg{pointer-events:none;position:absolute;top:11px;right:12px}
+.select-field{width:100%;margin-top:15px}
+
+
 .article{display:flex;gap:6px;flex-direction:column;font-size:13.5px;line-height:1.42}
 
 .away{padding:48px 23px;text-align:center;display:grid;gap:10px;justify-items:center}
@@ -220,10 +220,8 @@ details[open]>summary>svg{transform:rotate(180deg)}
 .flags.archival .model-sprite{flex:none}
 .identity .archival .model-sprite{transform:scale(1.17)}
 .archive-controls{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);margin:13px var(--pad) 0;gap:8px;flex-shrink:0}
-.archive-controls label{position:relative;min-width:0}
-.archive-controls select{height:36px;width:100%;font-size:12.5px;font-weight:525;color:#e3edff;padding:0 27px 0 11px;background:#1a2535;border:1px solid var(--bright-line);border-radius:9px;text-overflow:ellipsis}
-.archive-controls select:hover{background:#26364b}
-.archive-controls svg{position:absolute;top:50%;right:9px;transform:translateY(-50%);pointer-events:none;color:#b1c2da}
+.archive-controls .picker{height:36px;width:100%;font-size:12.5px;font-weight:525;color:#e3edff;padding-inline:11px 9px;background:#1a2535}
+.archive-controls .picker:hover{background:#26364b}
 .chapter.archive-stage{padding:10px 0}
 .archive-stage p{margin:0;font-size:12px}
 .archive-stage p button{color:var(--blue)}
@@ -232,7 +230,7 @@ details[open]>summary>svg{transform:rotate(180deg)}
 .archive-stage button small{font-size:11.5px;flex:none}
 @media(max-width:760px),(max-height:700px){
  .archive-controls{margin-top:9px}
- .archive-controls select{height:33px;font-size:12px}
+ .archive-controls .picker{height:33px;font-size:12px}
  .archive-controls+.detail-scroll .archive-stage{padding-block:7px}
  .identity .archival .model-sprite{transform:none}
  .identity:has(.archival) p{font-size:11.5px}

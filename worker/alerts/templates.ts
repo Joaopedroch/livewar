@@ -2,8 +2,7 @@ import {presentEnglish} from '../translation/display'
 import {route} from '../../shared/routes'
 import type {Env} from '../env'
 import {byId} from '../../shared/catalog'
-import type {AlertPrefs} from '../../shared/alerts'
-import {cityLabel} from '../../shared/alerts'
+import {cityLabel,notificationTitles,type AlertPrefs,type AlertCategory} from '../../shared/alerts'
 import type {WarEvent} from '../../shared/types'
 import {dateOf} from '../../shared/time'
 
@@ -11,9 +10,8 @@ const escape=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>
 const wrap=(body:string)=>`<!doctype html><html lang="en"><body style="margin:0;background:#f3f5f8;color:#142036;font-family:Arial,sans-serif"><div style="max-width:530px;margin:auto;padding:36px 20px"><div style="background:white;border:1px solid #dfe5ec;padding:24px;border-radius:16px;line-height:1.55"><b style="font-size:23px;letter-spacing:-1px"><span style="color:#e33c45">◉</span> LiveWar</b>${body}</div><p style="font-size:12px;color:#667489;text-align:center">Created by <a style="color:#374d66" href="https://tokens4humanity.com/">Tokens4Humanity</a></p></div></body></html>`
 export async function sendVerification(env:Env,email:string,code:string,prefs:AlertPrefs){
   const settings=[
-    prefs.conflicts.length?'Conflict developments — '+prefs.conflicts.map(id=>byId.get(id)?.name).join(', '):'',
-    prefs.global?'Global summary when material changes are reported':'',
-    prefs.cityAlerts?'Major city threats — '+(prefs.cities.length?prefs.cities.map(cityLabel).join(', '):'all covered cities'):''
+    prefs.conflicts.length?notificationTitles.conflict+' — '+prefs.conflicts.map(id=>byId.get(id)?.name).join(', '):'',
+    prefs.cityAlerts?notificationTitles.city+' — '+(prefs.cities.length?prefs.cities.map(cityLabel).join(', '):'all covered cities'):''
   ].filter(Boolean)
   const note='The code expires in 10 minutes. Enter it only in the LiveWar window where you requested it. If this wasn’t you, ignore this email. Your preferences will stay unchanged.'
   return env.EMAIL!.send({from:{email:env.EMAIL_FROM,name:'LiveWar'},to:email,subject:'Your LiveWar verification code',
@@ -21,8 +19,9 @@ export async function sendVerification(env:Env,email:string,code:string,prefs:Al
     html:wrap('<h2>Verify your email</h2><p>Use this code to confirm your alert preferences.</p><div style="background:#edf3fb;padding:17px;border-radius:10px;font-size:30px;font-weight:bold;text-align:center;letter-spacing:7px">'+code+'</div><p>'+escape(note)+'</p><ul>'+settings.map(v=>'<li>'+escape(v)+'</li>').join('')+'</ul>')
   })
 }
-export async function sendDigest(env:Env,email:string,token:string,category:string,events:WarEvent[]){
-  const heading=category==='global'?'Global conflict summary':category==='city'?'Reports near a major city':'Conflict developments'
+export async function sendAlert(env:Env,email:string,token:string,category:AlertCategory,events:WarEvent[]){
+  const conflict=category==='conflict'&&events.every(e=>e.conflictId===events[0].conflictId)?byId.get(events[0].conflictId):null
+  const heading=conflict?conflict.name+' · Major developments':notificationTitles[category]
   const un=env.PUBLIC_ORIGIN+'/unsubscribe#token='+token
   const preferences=env.PUBLIC_ORIGIN+'/alerts'
   const note='These reports may be incomplete or delayed. Rely on official local authorities for emergency instructions.'

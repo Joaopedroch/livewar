@@ -39,7 +39,7 @@ The archive has 37 map comparisons and one timed operation. Scrub or play the ti
 - **Outlook** shows relative scenario weights for the next 72 hours. Expand a scenario for the figures behind it and the matching headlines.
 - **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1× the overview takes three minutes. Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
 - **Orion Strait** is a fictional simulation with ten original 3D assets, animated paths, changing boundaries and a five-minute bulletin cycle.
-- **[Alert me](https://livewar.org/alerts)** supports selected conflicts, a daily summary when material changes occur, and major-city reports. A single-use email code verifies mailbox ownership before preferences take effect. No alerts go to an unconfirmed address. See [delivery and privacy](docs/ALERTS.md).
+- **[Alert me](https://livewar.org/alerts)** lets you search for conflicts and cities. Choose major developments in selected conflicts or corroborated reports near major cities. A single-use email code verifies mailbox ownership before preferences take effect. No alerts go to an unconfirmed address. See [delivery and privacy](docs/ALERTS.md).
 
 Read [data sources and attribution](docs/DATA.md) for coverage, licenses and precision. Positions are approximate. Reporting can be incomplete, disputed or delayed. Scenario weights describe speculation. For safety decisions, follow local authorities and official emergency channels.
 

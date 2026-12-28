@@ -41,10 +41,14 @@
 .choice b,.choice small{display:block}
 .choice b{font-size:13.6px;font-weight:590}
 .choice small{font-size:12.3px;line-height:1.45;color:#acb8ca;margin-top:4px}
-.choice .select-field{margin:0}.choice .select-field select{background:#0d1624}
-.choice .alert-select{padding:0 12px 12px 41px}
+.choice .picker{width:100%;background:#0d1624}
+.choice .picker:hover{background:#121f32}
+.choice .alert-select{min-width:0;padding:0 12px 12px 41px}
+.choice{min-width:0}
+@media(max-width:440px){.choice .alert-select{padding-left:12px}.choice .picker{height:42px}}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.chips button{border:1px solid #7691c73b;background:#283d5b;color:#d9e8ff;border-radius:7px;line-height:1.4;font-size:11.5px;padding:4px 8px}
+.chips button{border:1px solid #7691c73b;background:#283d5b;color:#d9e8ff;border-radius:7px;line-height:1.4;font-size:12px;padding:5px 8px;overflow-wrap:anywhere;text-align:left}
+.chips button:hover{background:#354f73}
 .alert-form .privacy,.alert-form .local-hint{font-size:11.7px;line-height:1.5;color:#98a6bb}
 .alert-form .local-hint{margin-top:4px;color:#b4c7f5}
 .alert-form .consent{display:flex;gap:10px;font-weight:430;line-height:1.45;font-size:12.5px;margin:12px 0}

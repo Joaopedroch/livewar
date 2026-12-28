@@ -24,9 +24,10 @@ async function requestCode(request:Request,env:Env,data:Record<string,unknown>,n
   if(delivery==='disabled')return unavailable()
   const email=normalizeEmail(data.email)
   if(!email)return failure('Enter a valid email address.')
-  if(data.consent!==consentVersion||!validatePrefs(data.prefs))return failure('Choose at least one valid alert and agree to receive email.')
-  const {conflicts,global,cityAlerts,cities}=data.prefs
-  const prefs=JSON.stringify({conflicts,global,cityAlerts,cities})
+  if(data.consent!==consentVersion)return failure('The alert options have changed. Reload the page and review your choices.')
+  if(!validatePrefs(data.prefs))return failure('Choose at least one valid alert and agree to receive email.')
+  const {conflicts,cityAlerts,cities}=data.prefs
+  const prefs=JSON.stringify({conflicts,cityAlerts,cities})
   const identity=await proof(env,'address',email)
   if(!await permit(env,'network',ip(request),10,900000,now)||
     !await permit(env,'cooldown',identity,1,60000,now)||
@@ -81,8 +82,9 @@ async function confirm(request:Request,env:Env,data:Record<string,unknown>,now:n
     stmt(env,`UPDATE email_challenges SET tries=tries+1,completion=CASE WHEN proof=? THEN ? ELSE NULL END
       WHERE id=? AND expires>? AND tries<5 AND sent=1 AND completion IS NULL`,expected,nonce,data.id,now),
     stmt(env,`DELETE FROM subscriptions WHERE identity_key IN (SELECT identity_key FROM email_challenges WHERE id=? AND completion=?)`,data.id,nonce),
+    // Migration 0002 requires a value in the retired watermark column. No reader uses it.
     stmt(env,`INSERT INTO subscriptions(identity_key,mailbox,prefs,verified,consent,version,removal,checked,digest_through)
-      SELECT identity_key,mailbox,prefs,?,consent,?,?,?,? FROM email_challenges WHERE id=? AND completion=?`,now,version,removal,now,now,data.id,nonce),
+      SELECT identity_key,mailbox,prefs,?,consent,?,?,?,0 FROM email_challenges WHERE id=? AND completion=?`,now,version,removal,now,data.id,nonce),
     stmt(env,'DELETE FROM email_challenges WHERE id=? AND (completion=? OR tries>=5 OR expires<=?)',data.id,nonce,now)
   ])
   return result[2].meta.changes===1?json({verified:true}):invalid()
