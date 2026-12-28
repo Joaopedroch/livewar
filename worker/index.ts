@@ -1,5 +1,6 @@
 import {formPaths,lookup,paths,route} from '../shared/routes'
 import {renderPage,sitemap,robots} from '../shared/pages'
+import {releaseAsset} from '../shared/release'
 import type {WarEvent} from '../shared/types'
 import {Hono} from 'hono'
 import {consume,schedule} from './scheduler'
@@ -19,6 +20,20 @@ app.get('/api/stream',async c=>{
 })
 app.get('/robots.txt',c=>c.text(robots))
 app.get('/sitemap.xml',c=>c.body(sitemap,200,{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public,max-age=600'}))
+// Static assets are served first. During rollout a page may still refer to
+// a different version's immutable JS or CSS. Never expose the data prefixes.
+app.get('/assets/:file',async c=>{
+  const current=await c.env.ASSETS.fetch(c.req.raw)
+  if(current.status!==404)return current
+  const asset=releaseAsset(c.req.param('file'))
+  if(!asset)return current
+  const saved=await c.env.SNAPSHOTS.get(asset.key)
+  if(!saved)return new Response('File unavailable',{status:404,headers:{'Cache-Control':'no-store'}})
+  const headers={'Content-Type':asset.contentType,'Cache-Control':'public,max-age=31536000,immutable',
+    'X-Content-Type-Options':'nosniff','X-LiveWar-Store':'R2',ETag:saved.httpEtag}
+  if(c.req.header('if-none-match')===saved.httpEtag)return new Response(null,{status:304,headers})
+  return new Response(saved.body,{headers})
+})
 app.get('*',async c=>{
   const url=new URL(c.req.url)
   if(url.pathname.startsWith('/api/'))return json({error:'Unknown route'},404)
@@ -43,7 +58,7 @@ app.get('*',async c=>{
   }
   const privatePage=formPaths.includes(path)
   return c.html(renderPage(await shell.text(),canonical,updates),200,{
-    'Cache-Control':privatePage?'no-store':'public,max-age=0,s-maxage=60,must-revalidate',
+    'Cache-Control':privatePage?'no-store':'no-cache,must-revalidate',
     'Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff',
     ...(privatePage?{'X-Robots-Tag':'noindex,nofollow'}:{})
   })

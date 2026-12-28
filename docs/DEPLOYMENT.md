@@ -23,9 +23,11 @@ Review pending migrations. Apply them before publishing the Worker and its built
 
 ```sh
 npx wrangler d1 migrations apply livewar --config production.local.json --remote
-npx wrangler deploy --config production.local.json
+npm run cf:publish
 LIVEWAR_TEST_ORIGIN=https://livewar.org npm run test:e2e
 ```
+
+The publish command stages content-hashed scripts, stylesheets and WebAssembly in the private R2 bucket before changing the Worker. Only files under `web/assets/` matching a Vite asset name are available through this fallback. This keeps older tabs working during [Cloudflare deployment changes](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/). Rebuild the local upload record with `npm run cf:assets -- --refresh` if restoring deleted objects.
 
 The browser tests block mail submissions. Check [health](https://livewar.org/api/health), [delivery mode](https://livewar.org/api/alerts/status), [the sitemap](https://livewar.org/sitemap.xml) and [poll status](https://livewar.org/api/state). A running poll has a null finish time. Compare the last completed priority and full polls with the query below. Open Reports → Source coverage to inspect individual feeds.
 
