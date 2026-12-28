@@ -6,13 +6,137 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#070a0f">
   <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="preload" href="/earth-preview.webp" as="image" type="image/webp">
   <link rel="preload" href="/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="canonical" href="https://livewar.org/">
   <title>LiveWar — Global conflict map and historical replay</title>
   <meta name="description" content="Explore global conflict reports on a 3D globe, compare sources and replay historical campaigns.">
+  <style>
+    /* Shared by the first HTML frame and the live map until WebGL paints. */
+    @font-face{font-family:Inter;src:url('/fonts/Inter.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
+    :root{
+      background:#05080e;--space:20px;--rail:clamp(318px,25.6vw,370px);--pad:20px;
+      --sky:radial-gradient(ellipse at 63% 46%,#101e32 0,#060d18 49%,#04080f 76%,#04060a 100%);
+      --surface:linear-gradient(155deg,#141b26,#0e141d 38%,#0d131c);
+    }
+    body{margin:0;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+    #startup,[data-starting] .reader{display:none}
+    [data-starting] #startup{display:block;position:fixed;inset:0;height:100dvh;overflow:hidden;background:var(--sky)}
+    .boot-map{
+      position:absolute;inset:0;display:grid;place-items:center;box-sizing:border-box;pointer-events:none;
+      padding:0 17px 0 calc(var(--rail) + 36px);background:var(--sky);z-index:3
+    }
+    /* Mirror camera.ts padding and the projected diameter at the home position. */
+    .boot-globe{
+      position:relative;width:min(calc((100vw - var(--rail) - 53px)*.864),82.8dvh);aspect-ratio:1;border-radius:50%;
+      background:radial-gradient(ellipse at 35% 20%,#8bb7e71f,transparent 46%,#00061038 70%,#010815c9),
+        url(/earth-preview.webp) center/cover,radial-gradient(circle at 35% 27%,#213954,#111e33 53%,#061125 87%);
+      box-shadow:0 0 2px 1px #98ccffe8,0 0 10px 2px #57a3fbab,0 0 38px 4px #367fe462,0 0 85px 10px #2178e129,inset 0 0 19px 2px #6aaaff77,inset 0 0 61px 3px #385da475
+    }
+    .boot-panel{
+      position:absolute;z-index:4;inset:var(--space) auto var(--space) var(--space);width:var(--rail);
+      border-radius:20px;border:1px solid #ffffff24;background:var(--surface);overflow:hidden;
+      padding:0 var(--pad);box-sizing:border-box;display:flex;flex-direction:column;--row:65px
+    }
+    .boot-logo{
+      display:flex;align-items:center;gap:8px;color:#fafbff;letter-spacing:-1.55px;flex:none;
+      font:745 27px/1 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:20px 0 19px
+    }
+    .boot-logo img{display:block;margin-left:-2px;width:36px;height:36px}
+    .boot-list{overflow:hidden;flex:auto;mask-image:linear-gradient(black 80%,transparent);color:#829bc22b}
+    .boot-tabs{background:#ffffff09;height:42px;border-radius:11px}
+    .boot-search{background:#ffffff06;height:39px;border:1px solid #ffffff0f;box-sizing:border-box;border-radius:10px;margin-top:14px}
+    .boot-rows:before{content:"";position:absolute;top:-29px;width:40%;height:13px;border-radius:6px;background:currentColor}
+    .boot-rows{position:relative;height:100%;margin-top:57px;background:
+      radial-gradient(circle at 16px 50%,currentColor 14px,transparent 15px) 0 0/100% var(--row),
+      linear-gradient(transparent calc(50% - 13px),currentColor 0 calc(50% - 3px),transparent 0) 48px 0/44% var(--row) repeat-y,
+      linear-gradient(transparent calc(50% + 5px),#819bbb1a 0 calc(50% + 12px),transparent 0) 48px 0/22% var(--row) repeat-y}
+    .boot-foot{height:49px;flex:none;background:#ffffff09;border-radius:11px;margin:14px 0 20px}
+    /* A direct link opens a heading and a clock instead of the search and tabs. */
+    [data-theater] .boot-tabs{background:none;height:62px;margin:0;display:flex;align-items:center;gap:15px}
+    [data-theater] .boot-tabs:before{content:"";width:34px;height:34px;border-radius:50%;background:currentColor}
+    [data-theater] .boot-tabs:after{content:"";width:55%;height:15px;border-radius:6px;background:currentColor}
+    [data-theater] .boot-search{display:block;height:100px;margin-top:8px}
+    [data-theater] .boot-foot{display:none}
+    @media(min-width:761px) and (max-width:1300px){:root{--space:16px;--pad:17px}}
+    @media(min-width:761px) and (max-height:810px){
+      :root{--space:15px;--pad:16px}.boot-logo{padding-block:15px;font-size:25px}.boot-logo img{width:32px;height:32px}
+      .boot-panel{--row:59px}.boot-tabs{height:39px}.boot-search{margin-top:11px;height:36px}
+    }
+    @media(max-width:760px){
+      :root{--space:12px;--rail:100%;--pad:17px;--panel-height:min(45dvh,376px)}
+      [data-theater] #startup{--panel-height:min(44dvh,351px)}
+      [data-theater] .boot-tabs{margin-top:24px}
+      [data-theater] .boot-search{height:86px}
+      .boot-map{padding:45px 0 min(45dvh,376px)}
+      .boot-globe{width:min(93.2vw,calc((100dvh - min(45dvh,376px) - 45px)*.94))}
+      .boot-panel{inset:auto 0 0;height:var(--panel-height);border:0;border-top:1px solid #ffffff24;border-radius:21px 21px 0 0;--row:54px}
+      .boot-panel:before{content:"";background:#525d6e;width:34px;height:3px;flex:none;margin:9px auto;border-radius:4px}
+      .boot-logo{position:fixed;left:var(--space);top:calc(15px + env(safe-area-inset-top));padding:0;font-size:22px;gap:5px;letter-spacing:-1.3px}
+      .boot-logo img{width:29px;height:29px}.boot-tabs{height:39px;margin-right:39px}.boot-search{display:none}
+      .boot-rows{margin-top:44px}.boot-foot{margin:8px 0 calc(16px + env(safe-area-inset-bottom))}
+    }
+    @media(min-width:761px) and (max-height:605px){.boot-logo{padding-block:10px}}
+    @media(max-width:385px),(max-width:760px) and (max-height:630px){.boot-logo{font-size:20px}.boot-rows{margin-top:35px}}
+    @media(prefers-reduced-motion:no-preference){
+      .boot-list{animation:breathing 1.65s ease-in-out infinite alternate}
+      @keyframes breathing{from{opacity:.68}to{opacity:1}}
+      .boot-globe:after{content:"";position:absolute;inset:0;border-radius:50%;opacity:0;box-shadow:0 0 16px #68b7ff99,inset 0 0 22px #75b7ff55;animation:rim 2.4s .5s ease-in-out infinite}
+      @keyframes rim{50%{opacity:1}}
+    }
+    #show-reader{position:fixed;z-index:5;left:50%;top:74dvh;transform:translate(-50%,-50%);white-space:nowrap;
+      padding:10px 15px;border:1px solid #ffffff36;border-radius:12px;background:#0e141ef2;color:#deeeff;font:500 14px Inter,sans-serif;cursor:pointer}
+    @media(min-width:761px){#show-reader{left:calc(50% + var(--rail)/2 + 9.5px)}}
+    @media(max-width:760px){#show-reader{top:calc((100dvh - var(--panel-height))/2 + 23px)}}
+  </style>
+  <script>
+    // The directory remains the default if scripts are disabled or the app cannot start.
+    (() => {
+      const html = document.documentElement
+      html.dataset.starting = ''
+      const cleanup = () => {
+        clearTimeout(slow)
+        window.removeEventListener('error', failed, true)
+      }
+      const fallback = () => {
+        cleanup()
+        delete html.dataset.starting
+      }
+      const failed = event => {
+        if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent) fallback()
+      }
+      // A slow connection alone should never switch the layout under the reader.
+      const slow = setTimeout(() => {
+        const button = document.getElementById('show-reader')
+        if (button) {
+          button.hidden = false
+          button.onclick = () => {
+            html.dataset.textView = ''
+            fallback()
+          }
+        }
+      }, 12000)
+      window.addEventListener('error', failed, true)
+      window.addEventListener('load', cleanup, {once:true})
+    })()
+  </script>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <div id="startup">
+      <div class="boot-map" role="status" aria-label="Loading globe"><div class="boot-globe"></div></div>
+      <div class="boot-panel" aria-hidden="true">
+        <div class="boot-logo"><img src="/mark.svg" alt="" width="36" height="36">LiveWar</div>
+        <div class="boot-list">
+          <div class="boot-tabs"></div>
+          <div class="boot-search"></div>
+          <div class="boot-rows"></div>
+        </div>
+        <div class="boot-foot"></div>
+      </div>
+      <button id="show-reader" type="button" hidden>Open text view</button>
+    </div>
+  </div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

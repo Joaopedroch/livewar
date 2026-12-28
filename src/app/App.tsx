@@ -37,7 +37,6 @@ export function App(){
     return ()=>clearTimeout(timer)
   },[chosen,page,section])
   useEffect(()=>{
-    openRoute()
     const escape=(e:KeyboardEvent)=>{
       if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||document.querySelector('.layers,.filter-menu'))return
       const s=store()

@@ -7,7 +7,7 @@ import {level} from '../../worker/intelligence/escalation'
 import {store,useStore,isSmall} from '../app/store'
 import {Duration,Flags,Score} from '../components/Shared'
 import {earthStyle,localDetail,styleOptions} from './style'
-import {earthZoom,home,installOrbit,padding,HOME,reduced} from './camera'
+import {cameraTarget,earthZoom,home,installOrbit,padding,reduced} from './camera'
 import {positionPins} from './markers'
 import {attachStreets,streetVisibility,detailZoom} from './streets'
 import {stars} from './stars'
@@ -39,6 +39,7 @@ function Pins({map}:{map:MapGL}){
 export function Globe(){
   const target=useRef<HTMLDivElement>(null),background=useRef<HTMLCanvasElement>(null)
   const [map,setMap]=useState<MapGL|null>(null),[error,setError]=useState('')
+  const [preview,setPreview]=useState(true)
   const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed),action=useStore(s=>s.mapAction)
   const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
   const focusHeight=useStore(s=>s.focus?s.focusHeight:0)
@@ -47,11 +48,12 @@ export function Globe(){
   useEffect(()=>{
     const el=target.current!,w=el.clientWidth,h=el.clientHeight
     stars(background.current!)
+    const {padding:inset,...camera}=cameraTarget(w,h,store().selected,'initial')
     let instance:MapGL
     try{
-      instance=new MapGL({container:el,style:earthStyle(),center:HOME,zoom:earthZoom(w,h),minZoom:-3,maxZoom:18.9,maxPitch:68,attributionControl:false,keyboard:false,dragRotate:false,renderWorldCopies:false,zoomSnap:0,canvasContextAttributes:{antialias:true,alpha:true},pixelRatio:Math.min(devicePixelRatio,2)})
+      instance=new MapGL({container:el,style:earthStyle(),...camera,minZoom:-3,maxZoom:18.9,maxPitch:68,attributionControl:false,keyboard:false,dragRotate:false,renderWorldCopies:false,zoomSnap:0,canvasContextAttributes:{antialias:true,alpha:true},pixelRatio:Math.min(devicePixelRatio,2)})
     }catch{setError('The 3D globe needs WebGL 2. Enable hardware acceleration and reload.');return}
-    instance.setPadding(padding(w,h))
+    instance.setPadding(inset)
     instance.getCanvas().setAttribute('aria-label','Earth. Drag the map to move it. Use arrow keys or plus and minus to navigate.')
     const release=installOrbit(instance)
     const update=()=>{
@@ -67,6 +69,7 @@ export function Globe(){
     instance.on('move',update)
     instance.on('moveend',update)
     instance.on('load',()=>{
+      if(reduced())setPreview(false)
       setMap(instance);store().set({loaded:true});update()
     })
     instance.on('idle',()=>{update();el.dataset.idle='yes'})
@@ -119,6 +122,7 @@ export function Globe(){
     {map&&<Pins map={map}/>}
     {map&&selected&&<Suspense fallback={null}><TheaterLayers key={selected.id} map={map} c={selected}/></Suspense>}
     {error&&<div role="alert" className="gpu-error glass">{error}</div>}
-    {!map&&!error&&<div className="start-loader"><span/></div>}
+    {preview&&!error&&<div className="boot-map" role="status" aria-label="Loading globe"
+      aria-hidden={!!map} data-ready={!!map} onAnimationEnd={()=>setPreview(false)}><div className="boot-globe"/></div>}
   </div>
 }

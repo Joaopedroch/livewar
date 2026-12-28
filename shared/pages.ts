@@ -58,7 +58,7 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
   body+='<footer><a class="creator" href="https://tokens4humanity.com/" target="_blank" rel="noopener noreferrer" aria-label="Created by Tokens4Humanity">Created by <span><img src="/tokens.webp" alt="Tokens4Humanity"></span></a></footer></main>'
   return html.replace(/<link rel="canonical"[^>]*>/,'').replace(/<title>[^<]*<\/title>/,()=>tags)
     .replace(/<meta name="description" content="Explore global conflict reports[^>]*>/,'')
-    .replace('<div id="root"></div>',()=>'<div id="root">'+body+'</div>')
+    .replace('<div id="root">',()=>'<div id="root"'+(c?' data-theater':'')+'>'+body)
 }
 export const sitemap='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(path=>'<url><loc>'+site+path+'</loc></url>').join('')+'</urlset>'
 export const robots='User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+site+'/sitemap.xml\n'

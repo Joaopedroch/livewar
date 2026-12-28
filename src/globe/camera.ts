@@ -40,11 +40,13 @@ function campaignTarget(c:Conflict,fitMap:boolean){
   const zoom=clamp(Math.log2(360/512*Math.min(713/width,477/height)),2,8.48)
   return {center,zoom}
 }
-export function home(map:MapGL,c:Conflict|null,ms=1550,jump:'campaign'|'initial'|null=null){
-  const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
+export function cameraTarget(w:number,h:number,c:Conflict|null,jump:'campaign'|'initial'|null){
   const view=c?.views?.find(v=>v.id===store().view)
   const area=jump&&c?.views?campaignTarget(c,jump==='campaign'):undefined
-  const target={center:area?.center??view?.center??c?.center??HOME,zoom:c?theaterZoom(w,h,c,area?.zoom):earthZoom(w,h),pitch:c?.views?12:c?(isSmall()?26:35):0,bearing:0,padding:padding(w,h,c)}
+  return {center:area?.center??view?.center??c?.center??HOME,zoom:c?theaterZoom(w,h,c,area?.zoom):earthZoom(w,h),pitch:c?.views?12:c?(isSmall()?26:35):0,bearing:0,padding:padding(w,h,c)}
+}
+export function home(map:MapGL,c:Conflict|null,ms=1550,jump:'campaign'|'initial'|null=null){
+  const target=cameraTarget(map.getContainer().clientWidth,map.getContainer().clientHeight,c,jump)
   if(!ms||reduced())map.jumpTo(target)
   else map.flyTo({...target,duration:ms,curve:1.04,essential:false})
 }
