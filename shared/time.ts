@@ -11,7 +11,7 @@ export const dateOf=(ts:string|number,short=false)=>(short?compact:normal).forma
 export const atUTC=(ts:number,seconds=false)=>new Date(ts).toISOString().slice(11,seconds?19:16)
 export const iso=(ts:number)=>new Date(ts).toISOString()
 export const dayFloor=(ts:number)=>Math.floor(ts/DAY)*DAY
-export function through<T>(rows:T[],target:number,time:(val:T)=>number){
+export function through<T>(rows:readonly T[],target:number,time:(val:T)=>number){
   let lo=0,hi=rows.length
   while(lo<hi){const mid=(lo+hi)>>1;if(time(rows[mid])<=target)lo=mid+1;else hi=mid}
   return lo

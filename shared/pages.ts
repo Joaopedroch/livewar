@@ -47,7 +47,7 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
       if(c.emerging&&c.id==='cuba')body+='<h2>Opening reports</h2>'+timeline(cuba as WarEvent[])
       if(c.count&&!c.emerging)body+='<p>'+c.count.toLocaleString('en-US')+' records in the '+anchor('https://ucdp.uu.se/downloads/','Uppsala Conflict Data Program')+' history, from '+dateOf(c.firstRecord)+' through '+dateOf(c.last)+'. Locations are approximate. Recent reports can be incomplete or disputed.</p>'
       if(c.id==='ukraine')body+='<p>'+anchor('https://github.com/zhukovyuri/VIINA','VIINA 2.0')+' by Yuri Zhukov and Natalie Ayers. '+anchor('/territory/ukraine.json','Download the derived control series')+' under '+anchor('https://opendatacommons.org/licenses/odbl/1-0/','ODbL 1.0')+'.</p>'
-      if(updates.length)body+='<h2>Recent reports</h2>'+timeline(updates)
+      if(updates.length)body+='<h2>Latest developments by day</h2>'+timeline(updates)
     }
     body+='<h2>Explore other conflicts</h2>'+catalog(list.filter(x=>x.id!==c.id).sort((a,b)=>Number(b.region===c.region)-Number(a.region===c.region)).slice(0,7))
   }else if(!hide){

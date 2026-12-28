@@ -20,7 +20,11 @@ export function baseline(c:Conflict):Reading{
 export function measure(c:Conflict,events:WarEvent[],articles:NewsArticle[],now:number):Reading{
   const window=3*DAY
   const stories=new Map<string,NewsArticle>()
-  for(const a of articles)if(a.published<=now && a.published>now-2*window)stories.set(a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,''),a)
+  for(const a of articles)if(a.published<=now&&a.published>now-2*window){
+    const key=a.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
+    const prior=stories.get(key)
+    if(!prior||prior.published<a.published||prior.published===a.published&&prior.id<a.id)stories.set(key,a)
+  }
   const news=[...stories.values()],recent=news.filter(a=>now-a.published<=window)
   const groups=new Map<string,number[]>()
   for(const a of recent){let g=groups.get(a.perspective)??[];g.push(a.rhetoric);groups.set(a.perspective,g)}

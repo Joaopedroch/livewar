@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
+import {latestByDay} from '../../shared/daily'
 import {atUTC,dateOf} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
 import {weightedOutlook} from '../../worker/intelligence/predictions'
@@ -54,15 +55,18 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
   const selected=useStore(s=>s.focus?.id)
   const [limit,setLimit]=useState(24)
   const n=eventCursor(events,time),archive=c.mode==='archive'
-  const display=archive?events:events.slice(Math.max(0,n-limit),n).reverse()
+  const daily=c.mode==='monitored'&&!replay
+  const days=useMemo(()=>daily?latestByDay(events,n,limit):null,[events,n,limit,daily])
+  const display=archive?events:days?.rows??events.slice(Math.max(0,n-limit),n).reverse()
+  const more=days?.more??(n>limit)
   const current=useRef<HTMLButtonElement>(null)
   useEffect(()=>{
     if(archive&&current.current&&store().playing)current.current.scrollIntoView({block:'nearest',behavior:'instant'})
   },[n,archive])
   if(phase==='loading')return <p className="inner-note">Loading timeline…</p>
   if(phase==='error')return <div className="inner-note"><p>The history file could not be loaded.</p><button className="link" onClick={()=>window.location.reload()}>Reload</button></div>
-  return <div className="activity">
-    <div className="row-between activity-head"><h2>{archive?'Campaign events':replay?'Events to this point':c.mode==='simulation'?'Simulation log':'Latest events'}</h2>
+  return <div className="activity" data-group={daily?'utc-day':'event'}>
+    <div className="row-between activity-head"><h2 title={daily?'Latest development per UTC day':undefined}>{archive?'Campaign events':replay?'Events to this point':c.mode==='simulation'?'Simulation log':'Latest events'}</h2>
       <button className="link" onClick={()=>store().set({section:'sources'})}>{archive?'Sources':replay?'Coverage':c.mode==='simulation'?'5 min cycle':'Data notes'}<Info size={13}/></button></div>
     {!display.length&&<p className="inner-note">No events recorded by this date.{events[0]&&<><br/><button className="link" onClick={()=>store().seek(events[0].timestamp)}>Go to {dateOf(events[0].timestamp)} <ArrowRight size={14}/></button></>}</p>}
     {display.map((e,i)=><button key={e.id} ref={archive&&i===n-1?current:null} className={'event-row '+(selected===e.id||archive&&i===n-1?'current ':'')+(archive&&i>=n?'future':'')}
@@ -71,7 +75,7 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
       <span className="event-text"><small>{eventDate(e)}</small><b>{e.title}</b><span>{e.actor}</span></span>
       <ChevronRight size={14}/>
     </button>)}
-    {!archive&&n>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+30)}>Earlier events<ChevronDown size={14}/></button>}
+    {!archive&&more&&<button className="load-more" onClick={()=>setLimit(l=>l+30)}>{daily?'Earlier days':'Earlier events'}<ChevronDown size={14}/></button>}
   </div>
 }
 export function ArticleLink({a}:{a:NewsArticle}){
