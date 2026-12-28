@@ -231,3 +231,47 @@ test('one headline for local and national editions retains both publishers and U
   await expect(item.locator('.report-short')).toHaveText(articles[0].title)
 })
 
+
+test('slow phone opens a comparison on the first tap and receives the live sources in place',async({page})=>{
+  const events=JSON.parse((await import('node:fs')).readFileSync('public/history/cuba.json','utf8'))
+  function gate(){
+    let resolve!:()=>void
+    const promise=new Promise<void>(release=>{resolve=release})
+    return {promise,resolve}
+  }
+  const history=gate(),live=gate()
+  const time=Date.now()
+  let packRequested=false,liveRequested=false
+  await page.route('**/api/packs/history/cuba',async route=>{
+    packRequested=true
+    await history.promise
+    await route.fulfill({json:events})
+  })
+  await page.route('**/api/conflicts/cuba',async route=>{
+    liveRequested=true
+    await live.promise
+    const update={...events[0],assessment:{independent:3,publishers:13,total:13,sources:[]}}
+    await route.fulfill({json:{events:[update,...events.slice(1)],articles:[],seq:time,lastCheck:time}})
+  })
+  try{
+    await page.setViewportSize({width:375,height:812})
+    await open(page,'/usa-cuba-101')
+    await expect.poll(()=>packRequested&&liveRequested).toBe(true)
+    const compare=button(page,'Compare sources')
+    await expect(compare).toHaveCount(0)
+    await expect(page.getByText('Loading timeline…')).toBeVisible()
+    history.resolve()
+    await compare.click()
+    const card=page.getByRole('region',{name:'Event details'})
+    await expect(card).toBeVisible()
+    await expect(button(page,'Strike')).toHaveAttribute('aria-pressed','true')
+    await card.locator('summary').click()
+    await expect(card.locator('details[open]')).toHaveCount(1)
+    await expect(card.locator('a').first()).toBeVisible()
+    live.resolve()
+    await expect(card.locator('summary')).toContainText('13 outlets')
+    await expect(card.locator('details[open]')).toHaveCount(1)
+    await button(page,'Injuries').click()
+    await expect(card.locator('.fact-table')).toContainText('1 reported')
+  }finally{history.resolve();live.resolve()}
+})

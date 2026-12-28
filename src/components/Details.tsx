@@ -218,6 +218,7 @@ export function Details({c}:{c:Conflict}){
   const reading=useStore(s=>s.readings[c.id])
   const sim=c.mode==='simulation',archive=c.mode==='archive'
   const events=useEvents()
+  const opening=!replay&&c.id==='cuba'?events.find(e=>e.id==='cuba-onset'&&e.timestamp<=time):undefined
   const currentTick=Math.floor(now/300000)*300000
   const live=useMemo<LiveState|undefined>(()=>{
     if(!sim||logged&&logged.seq>=currentTick&&logged.outlook)return logged
@@ -243,8 +244,8 @@ export function Details({c}:{c:Conflict}){
     {!replay&&<div className="detail-tabs">{(['overview','reports','outlook'] as Panel[]).map((key,i)=><button key={key} aria-pressed={key===panel} onClick={()=>store().set({panel:key,expanded:true})}>{['Overview','Reports','Outlook'][i]}</button>)}</div>}
     <div className="detail-scroll" ref={content}>
       {replay||panel==='overview'?<>
-        {!replay&&c.id==='cuba'&&<section className="briefing">
-          <div className="row-between"><h2>At a glance</h2><button className="link" onClick={()=>{const e=events.find(o=>o.id==='cuba-onset');if(e)store().showEvent(e)}}>Compare sources <ChevronRight size={13}/></button></div>
+        {opening&&<section className="briefing">
+          <div className="row-between"><h2>At a glance</h2><button className="link" onClick={()=>store().showEvent(opening)}>Compare sources <ChevronRight size={13}/></button></div>
           <dl className="fact-table">{claimTabs.map(([id,{fact}])=>{
             const e=events.find(o=>o.id===id)
             return e&&e.timestamp<=time?<div key={id}><dt>{fact.name}</dt><dd><button aria-label={'View '+fact.name.toLowerCase()+' reports'} className={fact.kind?'evidence-'+fact.kind:''} onClick={()=>store().showEvent(e)}>{fact.value}<ChevronRight size={13}/></button></dd></div>:null

@@ -112,8 +112,11 @@ async function pull(id:string,signal:AbortSignal,all=false){
       value=existing
     }
     const focused=store().focus
-    const refreshFocus=focused&&focused.conflictId===id&&existing?.events.some(e=>e.id===focused.id)
-    store().set({live:{...store().live,[id]:{...value,events}},...(refreshFocus?{focus:events.find(e=>e.id===focused.id)??null}:{})})
+    // A card can open from the history pack before the first live response.
+    // Update that card in place and close only a withdrawn live report.
+    const updated=focused?.conflictId===id?events.find(e=>e.id===focused.id):undefined
+    const withdrawn=focused?.conflictId===id&&!updated&&existing?.events.some(e=>e.id===focused.id)
+    store().set({live:{...store().live,[id]:{...value,events}},...(updated||withdrawn?{focus:updated??null}:{})})
   }
   const old=store().live[id]?.events
   commit(recentWindow(old,data.events),data)
