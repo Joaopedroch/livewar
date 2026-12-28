@@ -42,7 +42,7 @@ const outcomes=[
   ['Injuries','(?:injured|wounded|hurt|injur(?:y|ies))','(?:injures?|wounds?|injuring|wounding)'],
   ['Deaths','(?:dead|killed|deaths?)','(?:kills?|killing)']
 ].map(([name,noun,verb])=>({name,rx:new RegExp('\\b(?:'+count+subject+'\\s+'+noun+'|'+verb+'\\s+'+count+'\\s+(?:people|persons?|civilians?))\\b','gi')}))
-const ambiguous=/[?¿~≈<>≥≤%]|\b(?:no|not|never|none|without|false|untrue|may|could|previously|denies|denied|deny|denial|rejects?|rejecting|fears?|feared|between|estimated|estimates?|reportedly|no more than|less than|fewer than|around|nearly|over|about|upwards of|roughly|approximately|possibly|potentially|likely|unconfirmed|disputed|alleged|allegedly|retracts?|retracted|correction|corrected|rumou?rs?|hoax|unverified|either|or|might|would|if|including|among|actually|as many as|as few as)\b|\d\s*(?:[.\/–—-]|to|of|in)\s*\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:in|of|to)\s+\d|\d,\d{1,2}\b|\d\s+\d/i
+const ambiguous=/[?¿~≈<>≥≤%]|\b(?:no|not|never|none|without|false|untrue|may|could|previously|denies|denied|deny|denial|rejects?|rejecting|fears?|feared|between|estimated|estimates?|reportedly|no more than|less than|fewer than|around|nearly|over|about|upwards of|roughly|approximately|possible|possibly|suspected|potential|potentially|likely|unconfirmed|disputed|alleged|allegedly|retracts?|retracted|correction|corrected|rumou?rs?|hoax|unverified|either|or|might|would|if|including|among|actually|as many as|as few as)\b|\d\s*(?:[.\/–—-]|to|of|in)\s*\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:in|of|to)\s+\d|\d,\d{1,2}\b|\d\s+\d/i
 export function headlineFigures(title:string,language='en'):Fact[]{
   const lang=language.split('-')[0]
   if(lang!=='en')return localCounts(title,lang)
@@ -94,20 +94,55 @@ export function commonHeadline(lead:NewsArticle,events:WarEvent[]){
   if(id==='cuba-impact')return conciseHeadline(lead.title)
   return reviewed.title
 }
+export function reportLabel(lead:NewsArticle,otherCount:number){
+  if(!otherCount)return lead.source
+  if(specificClaim(lead))return lead.origin!.split(':')[1]+' · '+(otherCount+1)+' reports'
+  return lead.source+' · '+(otherCount+1)+' editions'
+}
+
+// A publisher may post the same story to its national and regional feeds.
+// Keep every link. A repeated title or URL must never unite independent desks.
+function editionKeys(a:NewsArticle){
+  if(!a.group||a.simulated)return [a.id]
+  const at=editionAt(a)
+  const title=conciseHeadline(a.title).normalize('NFC').toLowerCase().replace(/\s+/g,' ')
+  const family=[a.conflictId,a.group,a.origin,a.role,a.language,[...(a.claimIds??[])].sort(),[...(a.subjects??[])].sort()]
+  const keys=[JSON.stringify([...family,dayFloor(at),title])]
+  // Permit modest edits to English regional headlines only at the exact same
+  // revision, with the same substantive slug, lead words and no changed figures.
+  if(a.language!=='en'||ambiguous.test(title)||/\p{N}|\b(?:new|again|another|second|one|two|three|four|five|six|seven|eight|nine|ten|additional|extra|denies|didn.t|won.t|isn.t|aren.t|cannot|can.t|cancelled|reversed|resum\w*|lifted|reopened|retracted|updated)\b/u.test(title))return keys
+  let path:URL
+  try{path=new URL(a.url)}catch{return keys}
+  const slug=path.pathname.split('/').filter(Boolean).at(-1)
+  const words=title.match(/[\p{L}]+/gu)
+  if(slug&&slug.length>=18&&/^(?:[a-z0-9]+-){3,}[a-z0-9]+(?:\.html?)?$/i.test(slug)&&words&&words.length>=8){
+    keys.push(JSON.stringify([...family,at,path.host,slug,words.slice(0,5),words.slice(-3)]))
+  }
+  return keys
+}
 export function groupedReports(articles:NewsArticle[],perspective:string){
-  const groups=new Map<string,{lead:NewsArticle;related:NewsArticle[]}>()
+  type Group={lead:NewsArticle;related:NewsArticle[]}
+  const groups:Group[]=[]
+  const index=new Map<string,Group>()
   const seen=new Set<string>()
   for(const a of articles){
-    if(perspective!=='All perspectives'&&a.perspective!==perspective)continue
-    const copy=dayFloor(editionAt(a))+'|'+(a.group??a.source)+'|'+conciseHeadline(a.title).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
-    if(seen.has(copy))continue
-    seen.add(copy)
-    // Only collapse positive reports that point to the same precise claim and
-    // named account. Separate disputes, follow-up events and different figures.
-    const group=reportKey(a)
-    const previous=groups.get(group)
-    if(previous)previous.related.push(a)
-    else groups.set(group,{lead:a,related:[]})
+    if(perspective!=='All perspectives'&&a.perspective!==perspective||seen.has(a.id))continue
+    seen.add(a.id)
+    const claim=specificClaim(a)
+    const keys=claim?[reportKey(a)]:editionKeys(a)
+    const previous=keys.map(key=>index.get(key)).find(Boolean)
+    if(previous){
+      // Prefer the national link for simultaneous editions. A newer lead always wins.
+      const lead=previous.lead
+      if(!claim&&editionAt(a)===editionAt(lead)&&a.url.length<lead.url.length){
+        previous.lead=a
+        previous.related.unshift(lead)
+      }else previous.related.push(a)
+    }else{
+      const group={lead:a,related:[]}
+      groups.push(group)
+      for(const key of keys)index.set(key,group)
+    }
   }
-  return [...groups.values()]
+  return groups
 }

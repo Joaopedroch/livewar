@@ -201,3 +201,33 @@ test('mobile RSS groups, source language, attribution and outlook evidence',asyn
   await expect(first.locator('a')).toHaveAttribute('href',articles[0].url)
 })
 
+
+test('one headline for local and national editions retains both publishers and URLs',async({page})=>{
+  const time=Date.now()-60000
+  const story={conflictId:'cuba',published:time,fetched:time,rhetoric:20,origin:'publisher:daily',group:'daily',role:'press',claimIds:['cuba-onset'],language:'en'}
+  const articles=[
+    {...story,id:'regional',title:'Airlines suspend Cuba flights after airspace restrictions amid US military strikes',url:'https://daily.example/miami/news/cuba-flights-suspended-due-to-airspace-restrictions/',source:'Daily Miami',perspective:'Florida press'},
+    {...story,id:'national',title:'Airlines suspend Cuba flights after US military strikes',url:'https://daily.example/news/cuba-flights-suspended-due-to-airspace-restrictions/',source:'Daily',perspective:'US press'}
+  ]
+  await page.route('**/api/conflicts/cuba',route=>route.fulfill({json:{events:[],articles,seq:time,lastCheck:time}}))
+  await page.setViewportSize({width:375,height:812})
+  await open(page,'/usa-cuba-101')
+  await button(page,'Reports').click()
+  const item=page.locator('.article')
+  await expect(item).toHaveCount(1)
+  await expect(item.locator('summary')).toContainText('Daily · 2 editions')
+  await expect(item.locator('summary')).toContainText(articles[1].title)
+  await expect(item.locator('details[open]')).toHaveCount(0)
+  await item.locator('summary').click()
+  await expect(item.locator('a')).toHaveCount(2)
+  await expect(item.locator('.group-lead')).toHaveAttribute('href',articles[1].url)
+  await expect(item.locator('.group-lead')).toHaveText('Read on Daily')
+  await expect(item.locator('.related-report a')).toHaveAttribute('href',articles[0].url)
+  await expect(item.locator('.related-report small')).toContainText('Daily Miami')
+  expect(await item.evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThan(2)
+  await page.getByLabel('Report perspective').selectOption({label:'Florida press'})
+  await expect(item).toHaveCount(1)
+  await expect(item.locator('a')).toHaveAttribute('href',articles[0].url)
+  await expect(item.locator('.report-short')).toHaveText(articles[0].title)
+})
+

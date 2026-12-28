@@ -58,7 +58,9 @@ The fast group runs once per minute. All RSS feeds are scheduled every five minu
 
 The event panel shows the most relevant references first. **More reports** loads the rest of the linked coverage in batches of 20. The [claim judge](../worker/ingestion/judging.ts) groups publishers and shared attributions. A speaker or news agency may be quoted by many outlets. The independent account count is a conservative estimate based on available headline, byline and feed excerpts. The word “corroborated” refers to the matched event, not to every detail in an article.
 
-The [briefing](../shared/briefing.ts) preserves counts from explicit phrases in the headline. A report of one injury repeated by several outlets still describes one report of injury. LiveWar never sums headlines into a casualty total. Unclear figures stay in the original text. The [language rules](../shared/counts.ts) cover a limited set of expressions. For exact wording, expand the report and follow the original link.
+The [briefing](../shared/briefing.ts) shows explicit counts and qualifiers such as “at least” when the [language rules](../shared/counts.ts) recognize them. Unclear figures stay in the original headline. LiveWar never sums headlines into a casualty total.
+
+**Reports** groups coverage of one attributed claim on the same UTC day. Different counts and speakers stay separate. **Editions** groups matching copies from one publisher family. National and regional headlines with small edits can share a row when the story slug, revision time, attribution and subject match. Filtering by perspective takes place before grouping. Expand any group for the original headlines and links.
 
 The [indicator model](../worker/intelligence/predictions.ts) samples up to 100 distinct recent headlines from the previous seven days. The numbers add to 100 and describe relative scenario weights. Headlines with broken ties and failed talks are excluded from positive negotiation signals. Citations link to matching reports when available. Model-generated scenarios are labeled separately.
 

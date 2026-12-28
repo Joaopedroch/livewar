@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {commonHeadline,reportKey,reportedFigures,conciseHeadline,havanaClaims,headlineFigures,groupedReports} from '../shared/briefing'
+import {commonHeadline,reportLabel,reportKey,reportedFigures,conciseHeadline,havanaClaims,headlineFigures,groupedReports} from '../shared/briefing'
 import {sourceIndex,sources} from '../worker/ingestion/sources'
 import {relate,makeCandidate} from '../worker/ingestion/extract'
 import {parseFeed} from '../worker/ingestion/feed'
@@ -122,4 +122,26 @@ it('summarizes reviewed shared claims only and keeps the disclosure key stable a
   const later={...base,id:'c',published:now+86400000}
   expect(reportKey(later)).not.toEqual(reportKey(base))
   expect(groupedReports([later,fresh,base],'All perspectives')).toHaveLength(2)
+})
+
+it('keeps national and regional editions together, with all links and filters intact',()=>{
+  const stub='news/american-airlines-cuba-flights-canceled-faa-airspace-ban/'
+  const national={id:'a',conflictId:'cuba',title:'American Airlines, Delta cancel Cuba flights after U.S. strikes',claimIds:['cuba-onset'],published:now-60000,revised:now,language:'en',perspective:'US press',source:'CBS News',url:'https://www.cbsnews.com/'+stub,origin:'publisher:cbs',group:'cbs',rhetoric:20,fetched:now}
+  const regional={...national,id:'b',url:'https://www.cbsnews.com/miami/'+stub,source:'CBS Miami',perspective:'South Florida reporting',title:'American Airlines, Delta cancel Cuba flights after FAA airspace ban amid U.S. strikes'}
+  const all='All perspectives'
+  const bundled=groupedReports([regional,national,regional],all)
+  expect(bundled).toEqual([{lead:national,related:[regional]}])
+  expect(reportLabel(bundled[0].lead,1)).toBe('CBS News · 2 editions')
+  expect(groupedReports([regional,national],regional.perspective)).toEqual([{lead:regional,related:[]}])
+  const sameTitle={...regional,title:national.title,url:'https://www.cbsnews.com/news/another-url/',revised:now-8000}
+  expect(groupedReports([national,sameTitle],all)).toEqual([{lead:national,related:[sameTitle]}])
+  for(const change of [{group:'other'},{origin:'wire:Associated Press'},{revised:now+1000},{observedUpdate:now+60000},
+    {claimIds:['cuba-impact']},{subjects:['Another country']},{role:'context' as const},{url:'https://other.example/'+stub},{url:'https://www.cbsnews.com/news/'},
+    ...[' after 12 further',' after another',' after unconfirmed',' after possible',' if more',' after reports deny'].map(text=>({title:'American Airlines, Delta cancel Cuba flights'+text+' U.S. strikes'})),
+    {title:national.title+'?'},{title:national.title+' in another country'},{title:'Other airlines cancel Cuba flights after U.S. strikes'}]){
+    expect(groupedReports([national,{...regional,...change}],all),JSON.stringify(change)).toHaveLength(2)
+  }
+  expect(groupedReports([national,{...sameTitle,revised:now+86400000}],all)).toHaveLength(2)
+  expect(groupedReports([national,{...sameTitle,title:'Different'}],all)).toHaveLength(2)
+  expect(groupedReports([national,{...sameTitle,group:'other'}],all)).toHaveLength(2)
 })

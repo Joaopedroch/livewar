@@ -255,5 +255,6 @@ details[open]>summary>svg{transform:rotate(180deg)}
 .shared-report>details summary{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content}
 .shared-report .shared-headline{grid-column:1/-1;color:#eef3fc;font-size:13.5px;line-height:1.42;font-weight:540;overflow-wrap:anywhere}
 .shared-report summary:hover .shared-headline{color:#b4d7ff}
-.shared-report .group-lead{display:block;font-size:12px;line-height:1.45;margin-top:11px;overflow-wrap:anywhere}
-.shared-report .group-lead svg{vertical-align:middle}
+.shared-report .group-lead{font-size:12px;line-height:1.45;margin-top:11px}
+.shared-report .group-lead,.related-report a{display:flex;align-items:flex-start;gap:4px;overflow-wrap:anywhere}
+.shared-report .group-lead svg,.related-report a svg{flex:none;margin-top:2px}

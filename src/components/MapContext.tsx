@@ -63,12 +63,11 @@ function Evidence({e}:{e:WarEvent}){
   const data=e.status==='dataset'||e.status==='candidate'
   const extra=e.source_urls.filter(url=>!tracked.some(s=>s.url.split('?')[0]===url.split('?')[0]))
   const claim=havanaClaims[e.id]
-  const publishers=a?.publishers??new Set(e.source_urls.map(u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}}).filter(Boolean)).size
   const detail=claim?.detail??(e.summary&&!e.summary.startsWith('Reported by ')?e.summary:'')
   return <div className="evidence">
     {detail&&!claim?.sides&&e.id!=='cuba-impact'&&<p>{detail}</p>}
     {e.coordinates&&e.precisionKm!==null&&<p>Location ±{e.precisionKm} km{e.confidence!==null?' · '+Math.round(e.confidence*100)+'% confidence':''}</p>}
-    {a&&<strong>{opposition?a.independent+' supporting · '+opposition+' disputing':a.independent+(a.independent===1?' account':' accounts')} · {publishers||a.total} {publishers?publishers===1?'outlet':'outlets':a.total===1?'report':'reports'}</strong>}
+    {a&&!claim?.sides&&<strong>{opposition?a.independent+' supporting · '+opposition+' disputing':a.independent+(a.independent===1?' account':' accounts')}</strong>}
     {!claim&&!e.id.startsWith('cuba-')&&a&&<p>{a.reason}</p>}
     <div className="citations">{tracked.map(s=><div key={s.url}>
       <External url={s.url} className="cite">{s.publisher}</External>
