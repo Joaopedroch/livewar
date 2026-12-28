@@ -18,10 +18,12 @@ export interface Conflict {
 }
 export type SourceRole='official'|'context'|'press'
 export interface Assessment {
-  independent:number; total:number; disputed:number; opposing?:number; checked:number; reason:string
+  independent:number; publishers?:number; total:number; disputed:number; opposing?:number; checked:number; reason:string
   sources:{publisher:string;url:string;published:number;weight:'counted'|'same origin'|'dispute'|'context';origin?:string}[]
 }
+export type Relations={action:'sever'|'suspend'|'restore';partner:string}
 export interface WarEvent {
+  relations?:Relations
   assessment?:Assessment; model?:Model; theater?:string
   id:string; conflictId:string; timestamp:number; end?:number; published?:number; event_type:EventType
   unit_type:Unit|null; actor:string; title:string; coordinates:LonLat|null; precisionKm:number|null

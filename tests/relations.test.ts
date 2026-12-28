@@ -1,0 +1,76 @@
+import {it,expect} from 'vitest'
+import {fixture} from './fixture'
+import {byId} from '../shared/catalog'
+import type {WarEvent} from '../shared/types'
+import {makeCandidate,relate} from '../worker/ingestion/extract'
+import {relationship} from '../worker/ingestion/relations'
+import {reviewExisting,storeCandidates} from '../worker/ingestion/record'
+import type {Source} from '../worker/ingestion/sources'
+import {clusterId,openingClaims,originOf} from '../worker/ingestion/judging'
+const now=Date.parse('2026-12-28T14:26:00Z')
+const c=byId.get('cuba')!
+const outlet=(id:string):Source=>({id,name:'Desk '+id,url:'https://'+id+'.example/feed',role:'press',scope:['ukraine','cuba'],kind:'rss',language:'en',perspective:'International'})
+const feed=(title:string,id:string,published=now,updated?:number)=>({title,url:'https://'+id+'.example/news',description:'',published,updated})
+const reports=[
+  'Cuba rompe relaciones diplomáticas con Estados Unidos tras un ataque',
+  'En vivo | Cuba rompe relaciones diplomáticas con EE.UU.',
+  'Kuba-News: Kuba bricht diplomatische Beziehungen zu USA ab',
+  'Cuba anuncia rompimento de relações diplomáticas com os americanos',
+  'Cuba rompre relaciones diplomáticas con EEUU',
+  'Após ataque dos EUA, chanceler de Cuba anuncia rompimento de relações diplomáticas e pede ação da ONU',
+  'Cuba severs diplomatic ties with the US after strike',
+  'Cuba rompt les relations diplomatiques avec les États-Unis'
+]
+it('matches fresh reporting across languages even in an ongoing story and counts a repeated announcement once',async()=>{
+  const f=await fixture()
+  for(const [i,title] of reports.entries()){
+    const s=outlet('outlet'+i),entry=feed(title,s.id,i===1?now-5400000:now-600000,now-480000)
+    expect(relate(s,entry).map(c=>c.id),title).toContain('cuba')
+    const row=await makeCandidate(c,s,entry,now)
+    expect(row.event?.relations,title).toEqual({partner:'United States',action:'sever'})
+    expect(row.event?.timestamp).toBe(now-480000)
+    expect(row.event?.coordinates).toBeNull()
+    expect(openingClaims(row).map(o=>o.event.id)).toEqual(['cuba-relations'])
+    expect(originOf(row)).toBe('statement:Cuban foreign ministry')
+    await storeCandidates(f.env,s,[row],now)
+  }
+  const evt=JSON.parse(f.row("SELECT details FROM events WHERE id='cuba-relations'").details as string) as WarEvent
+  expect(evt.status).toBe('reported')
+  expect(evt.assessment).toMatchObject({total:reports.length,publishers:reports.length+3,independent:1})
+  expect(evt.timestamp).toBe(Date.parse('2026-12-28T14:05:51Z'))
+  expect(f.row("SELECT count(*) n FROM event_evidence WHERE event_id='cuba-onset'").n).toBe(0)
+  expect(f.row("SELECT count(*) n FROM events WHERE corroborated_at IS NOT NULL").n).toBe(0)
+})
+it('avoids hypothetical, historical, unspecified and unrelated actions',async()=>{
+  for(const title of ['Cuba could sever diplomatic relations with the US','Would Cuba cut diplomatic ties with the United States?',
+    'Cuba talks about diplomatic ties with the US','Cuba threatens to sever diplomatic ties with Washington',
+    'Cuba quiere romper relaciones diplomáticas con Estados Unidos','Cuba corta relaciones diplomáticas con España',
+    'Cuba suspends diplomatic ties with Peru after US attack','US cuts diplomatic ties with Cuba in 1961',
+    'Cuba says Mexico cuts diplomatic ties with the United States','Cuba refuses to sever diplomatic ties with the US',
+    'Cuba cuts diplomatic ties with Spain after US attacks','Cuba fights to prevent attacks on diplomatic relations with Washington',
+    'After the US attack, Cuba considers a break in diplomatic relations','Cuba severs diplomatic ties with the US and Canada']){
+    expect(relationship(c,title),title).toBeUndefined()
+    const item=await makeCandidate(c,outlet('press'),feed(title,'press'),now)
+    expect(item.event,title).toBeUndefined()
+    expect(openingClaims(item),title).toEqual([])
+  }
+})
+it('separates restoration, reversal, and denial and supports additional bilateral pairs',async()=>{
+  const examples=['Cuba severs diplomatic relations with Washington','Cuba restores diplomatic relations with Washington',
+    'US cuts diplomatic ties with Cuba','Cuba suspends diplomatic ties with the US','Cuba denies severing diplomatic relations with Washington']
+  const rows=await Promise.all(examples.map(t=>makeCandidate(c,outlet('x'),feed(t,'x'),now)))
+  const ids=await Promise.all(rows.map(r=>clusterId(r.event!,'hash')))
+  expect(new Set(ids.slice(0,4)).size).toBe(4)
+  expect(ids[4]).toBe(ids[0])
+  expect(openingClaims(rows[4])[0].stance).toBe('dispute')
+  expect(relationship(byId.get('ukraine')!,'Ukraine restores diplomatic relations with Russia')?.relations).toEqual({action:'restore',partner:'Russia'})
+})
+it('rechecks previously ingested stories when the rule changes without losing wire attribution',async()=>{
+  const f=await fixture(),s=outlet('world')
+  const rows=await Promise.all([reports[0],'US attacks Cuba in overnight airstrike'].map((t,i)=>makeCandidate(c,s,{...feed(t,'item'+i),byline:'Reuters'},now)))
+  await storeCandidates(f.env,s,rows,now)
+  f.db.exec("UPDATE news_articles SET assessed=2; DELETE FROM event_evidence WHERE event_id='cuba-relations'")
+  await reviewExisting(f.env,s,now+60000)
+  expect(f.row("SELECT count(*) n FROM event_evidence WHERE event_id='cuba-relations'").n).toBe(1)
+  expect(f.row("SELECT origin,revision FROM news_articles WHERE url LIKE '%item1.%'")).toMatchObject({origin:'wire:Reuters',revision:1})
+})

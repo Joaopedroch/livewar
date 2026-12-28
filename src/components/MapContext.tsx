@@ -21,7 +21,7 @@ function Compare({e}:{e:WarEvent}){
 }
 function sourceName(u:string){
   const name=new URL(u).hostname.replace(/^www\./,'')
-  const sources:Record<string,string>={'dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department'}
+  const sources:Record<string,string>={'dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio · EFE'}
   return sources[name]??name
 }
 function Evidence({e}:{e:WarEvent}){
@@ -31,11 +31,12 @@ function Evidence({e}:{e:WarEvent}){
   const data=e.status==='dataset'||e.status==='candidate'
   const extra=e.source_urls.filter(url=>!tracked.some(s=>s.url.split('?')[0]===url.split('?')[0]))
   const claim=havanaClaims[e.id]
+  const publishers=Math.max(a?.publishers??0,new Set(e.source_urls.map(u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}}).filter(Boolean)).size)
   const detail=claim?.detail??(e.summary&&!e.summary.startsWith('Reported by ')?e.summary:'')
   return <div className="evidence">
     {detail&&!claim?.sides&&e.id!=='cuba-impact'&&<p>{detail}</p>}
     {e.coordinates&&e.precisionKm!==null&&<p>Location ±{e.precisionKm} km{e.confidence!==null?' · '+Math.round(e.confidence*100)+'% confidence':''}</p>}
-    {a&&<strong>{opposition?a.independent+' supporting · '+opposition+' disputing':a.independent+(a.independent===1?' distinct account':' distinct accounts')} · {a.total} {a.total===1?'report':'reports'}</strong>}
+    {a&&<strong>{opposition?a.independent+' supporting · '+opposition+' disputing':a.independent+(a.independent===1?' account':' accounts')} · {publishers||a.total} {publishers?publishers===1?'outlet':'outlets':a.total===1?'report':'reports'}</strong>}
     {!claim&&!e.id.startsWith('cuba-')&&a&&<p>{a.reason}</p>}
     <div className="citations">{tracked.map(s=><div key={s.url}>
       <External url={s.url} className="cite">{s.publisher}</External>
@@ -55,7 +56,8 @@ function Facts({e,compare,replay}:{e:WarEvent;compare:boolean;replay:boolean}){
   }else{
     facts.push(...reportedFigures(e))
     if(e.place&&!e.title.includes(e.place))facts.push({name:'Area',value:e.place})
-    if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'?'Speaker':e.timeBasis==='publication'?'Mentioned':'Party',value:e.actor})
+    if(e.relations)facts.push({name:'Diplomatic ties',value:{sever:'Break',suspend:'Suspension',restore:'Restoration'}[e.relations.action]},{name:'Parties',value:e.actor+' · '+e.relations.partner})
+    else if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'?'Speaker':e.timeBasis==='publication'?'Mentioned':'Party',value:e.actor})
     if(e.unit_type&&e.unit_type!=='strike'&&e.status==='simulated')facts.push({name:'Unit',value:descriptions[e.unit_type]})
     if(e.weight&&e.weight>1)facts.push({name:'Events',value:e.weight.toLocaleString('en-US')})
     facts.push({name:e.assessment&&replay?'Status now':'Status',value:names[e.status],kind:e.status==='disputed'||e.status==='corroborated'?e.status:undefined})
@@ -82,7 +84,7 @@ function Focus({e}:{e:WarEvent}){
     resize()
     return ()=>observer.disconnect()
   },[])
-  const title=compare?'Havana, Cuba':conciseHeadline(e.title)
+  const title=compare?'Cuba and the US':conciseHeadline(e.title)
   return <section ref={card} className={'event-focus glass'+(compare?' compare':'')} role="region" aria-label="Event details">
     <div className="focus-row"><EventIcon e={e}/><div>
       <h2>{title}</h2><span className="time-stamp">{isTrack?'Simulated unit':eventDate(e)}</span></div>
@@ -91,7 +93,7 @@ function Focus({e}:{e:WarEvent}){
     {compare&&<Compare e={e}/>}
     <Facts e={e} compare={compare} replay={replay}/>
     <div className="focus-actions">
-      <details><summary><ChevronDown size={14}/>{e.source_urls.length?'Sources & details':'Details'}</summary>
+      <details><summary><ChevronDown size={14}/>{e.source_urls.length?'Sources':'Details'}{(e.assessment?.publishers??0)>1?' · '+e.assessment?.publishers+' outlets':''}</summary>
         <Evidence e={e}/>
       </details>
       {!isTrack&&!replay&&<button className="link" aria-label="Replay from this event" title="Replay from this event" onClick={()=>store().seek(e.timestamp)}><History size={14}/>Replay</button>}

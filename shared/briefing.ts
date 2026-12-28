@@ -19,6 +19,10 @@ export const havanaClaims:Record<string,Claim>={
   'cuba-impact':{
     label:'Injuries',fact:{name:'Injuries',value:'1 reported',kind:'reported'},by:'Cuban presidency',
     detail:'President Miguel Díaz-Canel reported one person wounded.'
+  },
+  'cuba-relations':{
+    label:'Diplomacy',fact:{name:'Diplomatic ties',value:'Cuba announced a break'},by:'Cuban foreign minister',
+    detail:'Bruno Rodríguez announced the decision.'
   }
 }
 export const claimTabs=Object.entries(havanaClaims)

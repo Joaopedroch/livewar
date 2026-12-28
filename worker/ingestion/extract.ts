@@ -7,6 +7,7 @@ import {clamp,dayFloor} from '../../shared/time'
 import {byId} from '../../shared/catalog'
 import gazetteer from '../../data/conflicts/places.json'
 import {fingerprint} from '../env'
+import {mentionsTies,relationship} from './relations'
 import {fold,has,mentioned,keyTerms,padded} from './actors'
 
 const categories:[EventType,RegExp][]=[
@@ -41,7 +42,7 @@ export function relate(source:Source,entry:Entry){
   const title=padded(entry.title)
   if(notConflict.test(title))return []
   const incident=typeOf(text)
-  if(!incident&&!conflictTerms.test(text))return []
+  if(!incident&&!conflictTerms.test(text)&&!mentionsTies(title))return []
   // Statements about another country belong to the episode being discussed.
   // Regional source preferences should never hide reporting of a new campaign.
   const episode=byId.get('cuba')!
@@ -128,7 +129,20 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
   const hash=await fingerprint(fold(title).replace(/\s+/g,''))
   const candidate:Candidate={c,entry,article,fingerprint:hash,source:s,stance:'context'}
   const cleanTitle=fold(title)
-  if(otherEpisode(c.id,title)||c.emerging&&openingCoverage(c,entry))return candidate
+  if(otherEpisode(c.id,title))return candidate
+  if(mentionsTies(cleanTitle)){
+    const shift=relationship(c,title)
+    const at=entry.updated??published
+    if(shift&&at>=Date.parse(c.start)&&s.kind==='rss'){
+      candidate.stance=shift.disputed?'dispute':'report'
+      candidate.event={id:'article-'+id,conflictId:c.id,title:shift.title,actor:shift.actor,relations:shift.relations,
+        event_type:'diplomatic_shift',unit_type:null,published:at,timestamp:at,precision:'minute',timeBasis:'publication',
+        coordinates:null,precisionKm:null,confidence:null,source_urls:[url],source:s.name,
+        status:shift.disputed?'disputed':'reported',articleIds:[id]}
+    }
+    return candidate
+  }
+  if(c.emerging&&openingCoverage(c,entry))return candidate
   const incidentText=cleanTitle.replace(/\b(christmas ceasefire|during (?:the )?ceasefire|ceasefire (?:ends|violations?|breaches?|talks))\b/g,' ')
   const event_type=typeOf(incidentText)
   if(/\b(world news in brief|press review|weekly roundup|opinion|editorial|in brief|quarter|annual report|health attack|heart attack|cyber attack|dog attack|market attack|shark attack|panic attack|labor strike|labour strike)\b/.test(cleanTitle))return candidate

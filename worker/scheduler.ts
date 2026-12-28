@@ -6,7 +6,7 @@ import {fetchFeed} from './ingestion/feed'
 import {acled,gdelt} from './ingestion/structured'
 import {makeCandidate,relate,type Candidate} from './ingestion/extract'
 import {storeCandidates,reviewExisting} from './ingestion/record'
-import {judgeVersion} from './ingestion/judging'
+import {judgeVersion,pendingReview} from './ingestion/judging'
 import {initCatalog,storeBundle,writeSimulation} from './storage'
 import {rollup} from './intelligence/rollup'
 import {publish} from './realtime/hub'
@@ -103,7 +103,7 @@ async function finalize(env:Env,tick:number){
     if(full){
       // Old headlines missing a byline still provide context, but cannot independently
       // corroborate an alert. Run this only after fresh copies have had priority.
-      const legacy=await stmt(env,`SELECT DISTINCT source_id FROM news_articles WHERE assessed<? AND simulated=0
+      const legacy=await stmt(env,`SELECT DISTINCT source_id FROM news_articles WHERE ${pendingReview} AND simulated=0
         AND published>=? AND source_id NOT IN ('acled','gdelt') LIMIT 75`,judgeVersion,now-7*DAY).all<{source_id:string}>()
       if(legacy.results.length)await env.POLL.sendBatch(legacy.results.map(s=>({body:{kind:'review' as const,id:s.source_id}})))
       const failures=await rollup(env,now,Math.floor(tick/PERIOD)*PERIOD)

@@ -7,7 +7,7 @@ import {simTick} from '../data/simulated/strait'
 import {batch,stmt,type Env} from './env'
 import {hasTerritory,type ControlPack} from '../shared/territory'
 export {hasTerritory}
-export const edition='2026-12-28.9'
+export const edition='2026-12-28.10'
 const baseKey=(kind:string,id:string)=>'datasets/'+edition+'/'+kind+'/'+id+'.json'
 export function articleStatement(env:Env,a:NewsArticle,source:string,fingerprint:string,rawKey?:string){
   return stmt(env,`INSERT OR IGNORE INTO news_articles
@@ -51,6 +51,10 @@ export async function initCatalog(env:Env,now:number){
       VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,mode=excluded.mode,start_utc=excluded.start_utc,
       end_utc=excluded.end_utc,metadata=excluded.metadata`,c.id,c.name,c.mode,Date.parse(c.start),c.end?Date.parse(c.end):null,JSON.stringify(c))))
   await batch(env,(cuba as WarEvent[]).map(e=>eventStatement(env,e,now)))
+  // Refresh reviewed copy without discarding evidence, dates or alert state.
+  await batch(env,(cuba as WarEvent[]).map(e=>stmt(env,
+    "UPDATE events SET details=json_set(details,'$.summary',?,'$.title',?) WHERE id=? AND conflict_id='cuba'",
+    e.summary??null,e.title,e.id)))
   await batch(env,archive.flatMap(c=>campaign(c).map(e=>eventStatement(env,e,now))))
   const prior=await env.DB.prepare('SELECT count(*) AS n FROM history_packs').first<number>('n')
   if(!prior||found!==edition)await env.POLL.sendBatch(allConflicts.map(c=>({body:{kind:'bundle' as const,id:c.id}})))

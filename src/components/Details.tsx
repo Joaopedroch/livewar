@@ -224,7 +224,7 @@ export function Details({c}:{c:Conflict}){
     <div className="detail-scroll" ref={content}>
       {replay||panel==='overview'?<>
         {!replay&&c.id==='cuba'&&<section className="briefing">
-          <div className="row-between"><h2>Havana</h2><button className="link" onClick={()=>{const e=events.find(o=>o.id==='cuba-onset');if(e)store().showEvent(e)}}>Compare sources <ChevronRight size={13}/></button></div>
+          <div className="row-between"><h2>At a glance</h2><button className="link" onClick={()=>{const e=events.find(o=>o.id==='cuba-onset');if(e)store().showEvent(e)}}>Compare sources <ChevronRight size={13}/></button></div>
           <dl className="fact-table">{claimTabs.map(([id,{fact}])=>{
             const e=events.find(o=>o.id===id)
             return e&&e.timestamp<=time?<div key={id}><dt>{fact.name}</dt><dd><button aria-label={'View '+fact.name.toLowerCase()+' reports'} className={fact.kind?'evidence-'+fact.kind:''} onClick={()=>store().showEvent(e)}>{fact.value}<ChevronRight size={13}/></button></dd></div>:null

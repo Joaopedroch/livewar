@@ -16,7 +16,7 @@
     "status": "corroborated",
     "place": "Havana",
     "title": "US airstrikes reported in Havana",
-    "summary": "Both governments acknowledged a strike. CBS News cited US officials placing the start at 02:00 in Havana. The marker covers the city, and the reported time is approximate.",
+    "summary": "Both governments acknowledged a strike. CBS News cited US officials for the reported start time.",
     "source": "CBS News · Canal Caribe · Associated Press",
     "source_urls": [
       "https://www.cbsnews.com/news/cuba-us-military-strikes/",
@@ -38,7 +38,7 @@
     "confidence": null,
     "status": "reported",
     "title": "Washington gives its account of the operation",
-    "summary": "President Trump described the objective as disabling an offensive drone and missile program. The claim about the program was not independently established in the initial reports. Time shown is the publication time.",
+    "summary": "Washington said it targeted a drone and missile program. Cuba denies having an offensive program.",
     "source": "Al Jazeera · Associated Press",
     "source_urls": [
       "https://www.aljazeera.com/news/2026/12/28/trump-says-us-launched-strike-against-cuba",
@@ -59,7 +59,7 @@
     "confidence": null,
     "status": "reported",
     "title": "Trump reports contact between Rubio and Cuban officials",
-    "summary": "Trump said Secretary of State Marco Rubio was speaking with Cuban leaders. The reports describe contact and do not establish an agreement.",
+    "summary": "Trump said Marco Rubio was speaking with Cuban leaders.",
     "source": "Ukrainska Pravda · CiberCuba · ABC News",
     "source_urls": [
       "https://www.pravda.com.ua/eng/news/2026/12/28/8069721/",
@@ -81,7 +81,7 @@
     "confidence": null,
     "status": "reported",
     "title": "Cuba condemns the strikes and calls for vigilance",
-    "summary": "Cuban authorities denounced the use of force and urged residents to stay alert. The displayed time follows elToque’s account of the government’s public response.",
+    "summary": "Cuban authorities condemned the strike and urged residents to stay alert.",
     "source": "elToque · Agencia Cubana de Noticias",
     "source_urls": [
       "https://eltoque.com/estados-unidos-ataca-el-puerto-de-la-habana",
@@ -102,7 +102,7 @@
     "confidence": null,
     "status": "reported",
     "title": "Cuba’s president reports one injury",
-    "summary": "Miguel Díaz-Canel reported one person wounded. This is an attributed initial account. The timestamp is the publication time, and the full extent of the damage remains uncertain.",
+    "summary": "Miguel Díaz-Canel reported one person wounded.",
     "source": "Diario de Cuba · Canal Caribe",
     "source_urls": [
       "https://diariodecuba.com/cuba/1798459318_70454.html",
@@ -123,7 +123,7 @@
     "confidence": null,
     "status": "reported",
     "title": "Cuba disputes the US explanation for the strike",
-    "summary": "President Miguel Díaz-Canel rejected the US account of an offensive weapons program. This is a dispute over the rationale. Both governments acknowledged the strike. The time shown is publication time.",
+    "summary": "Miguel Díaz-Canel denied having an offensive weapons program.",
     "source": "The New York Times · Axios · The Guardian",
     "source_urls": [
       "https://www.nytimes.com/live/2026/12/28/world/cuba-us-strikes-attack-military/cubas-president-says-the-us-rationale-for-the-attack-is-slanderous-and-false",
@@ -145,12 +145,39 @@
     "confidence": null,
     "status": "reported",
     "title": "Cuba warns of a response to further attacks",
-    "summary": "Cuban authorities said they would respond if attacked again. The warning describes a condition. Neither a new strike nor a Cuban response is established by these reports.",
+    "summary": "Cuba said it would respond if attacked again.",
     "source": "Al Jazeera · CBS News · Reuters",
     "source_urls": [
       "https://www.aljazeera.com/news/2026/12/28/cuba-warns-it-will-respond-forcefully-to-any-further-us-attacks",
       "https://www.cbsnews.com/news/cuba-us-strike-respond-forcefully-further-strikes/",
       "https://www.investing.com/news/economy-news/cubas-diazcanel-rejects-us-justification-for-strike-says-military-ready-to-respond-5104414"
+    ]
+  },
+  {
+    "id": "cuba-relations",
+    "conflictId": "cuba",
+    "timestamp": 1798466751000,
+    "published": 1798466751000,
+    "precision": "minute",
+    "timeBasis": "publication",
+    "event_type": "diplomatic_shift",
+    "actor": "Cuba",
+    "unit_type": null,
+    "coordinates": null,
+    "precisionKm": null,
+    "confidence": null,
+    "status": "reported",
+    "relations": {
+      "action": "sever",
+      "partner": "United States"
+    },
+    "title": "Cuba announces a break in diplomatic ties with the US",
+    "summary": "Foreign Minister Bruno Rodríguez announced the decision.",
+    "source": "g1 · Prensa Latina · EFE",
+    "source_urls": [
+      "https://g1.globo.com/mundo/noticia/2026/12/28/ataque-eua-cuba-chanceler-cubano-rompimento-relacoes-diplomaticas-lideres-vao-lutar-e-morrer-pelo-pais.ghtml",
+      "https://www.prensa-latina.cu/2026/12/28/cuba-rompre-relaciones-diplomaticas-con-eeuu/",
+      "https://elcomercio.pe/mundo/centroamerica/cuba-rompe-relaciones-diplomaticas-con-estados-unidos-tras-el-ataque-militar-en-la-habana-noticia/"
     ]
   }
 ]

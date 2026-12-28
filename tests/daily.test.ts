@@ -6,9 +6,9 @@ import cuba from '../public/history/cuba.json'
 
 it('keeps only the latest Cuba report on the UTC day without deleting earlier events',()=>{
   const results=latestByDay(cuba,cuba.length,24)
-  expect(results.rows.map(e=>e.id)).toEqual(['cuba-warning'])
+  expect(results.rows.map(e=>e.id)).toEqual(['cuba-relations'])
   expect(results.more).toBe(false)
-  expect(cuba.length).toBe(7)
+  expect(cuba.length).toBe(8)
   const cutoff=cuba[1].timestamp
   expect(latestByDay(cuba,through(cuba,cutoff,e=>e.timestamp),24).rows[0].id).toBe('cuba-us-statement')
 })

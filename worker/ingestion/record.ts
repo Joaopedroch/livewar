@@ -1,21 +1,23 @@
 import type {Source} from './sources'
+import {mentionsTies} from './relations'
+import {fold} from './actors'
 import {makeCandidate,type Candidate} from './extract'
 import {byId as catalog} from '../../shared/catalog'
 import {DAY} from '../../shared/types'
 import {stmt,type Env,batch} from '../env'
 import {eventStatement} from '../storage'
-import type {WarEvent} from '../../shared/types'
+import type {WarEvent,NewsArticle} from '../../shared/types'
 import {augment} from '../intelligence/provider'
-import {clusterId,consolidate,judgeVersion,openingClaims,originOf,publisherGroup,reviewed,type Claim,type Evidence} from './judging'
+import {clusterId,consolidate,judgeVersion,needsReview,pendingReview,openingClaims,originOf,publisherGroup,reviewed,type Claim,type Evidence} from './judging'
 
-type Prior={id:string;published:number;revised:number|null;fetched:number;fingerprint:string;assessed:number;revision:number;source_id:string;links:string|null;contextOnly:number}
+type Prior={origin:string|null;source_role:NewsArticle['role']|null;id:string;published:number;revised:number|null;fetched:number;fingerprint:string;assessed:number;revision:number;source_id:string;links:string|null;contextOnly:number}
 async function reconcile(env:Env,ids:string[],now:number){
   if(!ids.length)return
   const query=JSON.stringify([...new Set(ids)])
   const [events,evidence]=await env.DB.batch([
     stmt(env,'SELECT id,details FROM events WHERE id IN (SELECT value FROM json_each(?))',query),
     stmt(env,`SELECT e.event_id,e.article_id,e.independent_key,e.stance,e.claim_json,e.seen,
-      a.title,a.url,a.fingerprint,a.publisher,a.publisher_group,a.source_role,a.published
+      a.title,a.url,a.fingerprint,a.publisher,a.publisher_group,a.source_role,coalesce(a.revised,a.published) AS published
       FROM event_evidence e JOIN news_articles a ON a.id=e.article_id
       WHERE e.event_id IN (SELECT value FROM json_each(?))`,query)
   ])
@@ -55,7 +57,7 @@ function changed(row:Candidate,old?:Prior){
   // Only the source that owns the URL can revise it. A structured feed
   // discovered first may be superseded by primary RSS coverage.
   if(old.source_id!==row.source.id&&!['gdelt','acled'].includes(old.source_id))return false
-  return old.assessed<judgeVersion||old.assessed===judgeVersion&&old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
+  return needsReview(old.assessed,row.entry.title)||old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
 }
 const articleSQL=`INSERT INTO news_articles
   (id,conflict_id,source_id,title,url,publisher,perspective,language,published,fetched,rhetoric,fingerprint,simulated,raw_key,subjects,
@@ -81,17 +83,17 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
   const values=[...byId.values()]
   for(let offset=0;offset<values.length;offset+=50){
     const chunk=values.slice(offset,offset+50)
-    const existing=await stmt(env,`SELECT a.id,a.fingerprint,a.published,a.revised,a.fetched,a.source_id,a.assessed,a.revision,a.source_role='context' AS contextOnly,
+    const existing=await stmt(env,`SELECT a.id,a.origin,a.source_role,a.fingerprint,a.published,a.revised,a.fetched,a.source_id,a.assessed,a.revision,a.source_role='context' AS contextOnly,
       (SELECT group_concat(event_id) FROM event_evidence WHERE article_id=a.id) AS links
       FROM news_articles a WHERE a.id IN (SELECT value FROM json_each(?))`,JSON.stringify(chunk.map(r=>r.article.id))).all<Prior>()
     const prior=new Map(existing.results.map(row=>[row.id,row]))
     const fresh=chunk.filter(r=>{
       const old=prior.get(r.article.id)
-      return backfill?!!old&&old.assessed<judgeVersion&&old.source_id===source.id:changed(r,old)
+      return backfill?!!old&&needsReview(old.assessed,r.entry.title)&&old.source_id===source.id:changed(r,old)
     })
     if(!fresh.length)continue
     if(source.kind==='rss'&&!backfill){
-      const aiRows=fresh.filter(r=>!prior.has(r.article.id)||prior.get(r.article.id)!.fingerprint!==r.fingerprint)
+      const aiRows=fresh.filter(r=>!mentionsTies(fold(r.entry.title))&&(!prior.has(r.article.id)||prior.get(r.article.id)!.fingerprint!==r.fingerprint))
       note=await augment(env,aiRows)||note
     }
     const stamp=new Date(now).toISOString()
@@ -103,14 +105,19 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
       const a=row.article,old=prior.get(a.id)
       const statements:D1PreparedStatement[]=[]
       writes.push(statements)
-      const origin=backfill?'context':originOf(row),group=publisherGroup(source)
+      // Version 2 persisted wire and speaker lineage. Reuse it for stored
+      // headlines whose byline may no longer be present in the feed.
+      const lineage=backfill&&old&&old.assessed>=2&&old.origin&&old.source_role?old:undefined
+      const speaker=row.event?.relations?originOf(row):undefined
+      const origin=backfill?lineage?(speaker?.startsWith('statement:')?speaker:lineage.origin!):'context':originOf(row)
+      const group=publisherGroup(source)
       const revision=(old?.revision??0)+1
       // A rolling headline may republish the same URL with a newer pubDate.
       // Keep the original article time and track the update independently.
       const published=Math.min(old?.published??a.published,a.published)
       const editionTime=row.entry.updated??row.entry.published
       const updated=editionTime>published?editionTime:old?.revised??null
-      const role=backfill?'context':source.role??(source.kind==='rss'?'press':'context')
+      const role=backfill?lineage?.source_role??'context':source.role??(source.kind==='rss'?'press':'context')
       statements.push(stmt(env,articleSQL,a.id,a.conflictId,source.id,a.title,a.url,a.source,a.perspective,a.language,published,now,a.rhetoric,
         row.fingerprint,key,JSON.stringify(a.subjects??[]),now,updated,origin,group,role,revision,judgeVersion))
       statements.push(stmt(env,`INSERT OR IGNORE INTO article_revisions(article_id,revision,observed,fingerprint,object_key)
@@ -148,7 +155,7 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
 // to recover missing information from old headlines.
 export async function reviewExisting(env:Env,source:Source,now:number){
   const legacy=await stmt(env,`SELECT conflict_id,title,published,url,revised FROM news_articles
-    WHERE source_id=? AND simulated=0 AND assessed<? AND published>=?
+    WHERE source_id=? AND simulated=0 AND ${pendingReview} AND published>=?
     ORDER BY published DESC LIMIT 40`,source.id,judgeVersion,now-7*DAY)
     .all<{conflict_id:string;title:string;published:number;url:string;revised?:number}>()
   const records:Candidate[]=[]
