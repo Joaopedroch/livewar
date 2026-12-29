@@ -143,14 +143,17 @@ it('retains later Havana coverage as reports and requires evidence of a separate
     'Cuban diaspora in Miami celebrates US strikes on Havana',
     'Indagan apuestas por ataque aéreo a La Habana',
     'Witness in Havana Recounts Moment U.S. Attacked',
-    'El Gobierno no descarta otro ataque en La Habana'
+    'El Gobierno no descarta otro ataque en La Habana',
+    'Rusia y China llevan hoy el ataque de EE.UU. a Cuba al Consejo de Seguridad de la ONU',
+    'Cuba : Donald Trump laisse planer le doute sur la possibilité de nouvelles frappes',
+    'Análisis BBC: Trump optó por un ataque limitado contra Cuba, pero lo que viene ahora es incierto'
   ]){
     const r=await row(source('desk'),title,'',next,'cuba')
     expect(r.article.title).toBe(title)
     expect(r.event,title).toBeUndefined()
   }
   const city=event(await fixture(),'cuba-onset').coordinates
-  for(const title of ['US launches a second airstrike in Havana','EE.UU. lanza un nuevo ataque aéreo en La Habana']){
+  for(const title of ['US launches a second airstrike in Havana','Havana hit by airstrikes this morning','EE.UU. lanza un nuevo ataque aéreo en La Habana']){
     const r=await row(source('desk'),title,'',next,'cuba')
     expect(r.event,title).toMatchObject({coordinates:city,precisionKm:25,event_type:'airstrike'})
   }

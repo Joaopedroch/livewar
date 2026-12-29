@@ -12,7 +12,7 @@ import cuba from '../../public/history/cuba.json'
 
 export const publisherGroup=(s:Source)=>s.group??s.id
 export const reviewed=new Map((cuba as WarEvent[]).map(e=>[e.id,e]))
-export const judgeVersion=8
+export const judgeVersion=9
 // Keep the SQL queue selector and the in-memory check aligned. Review only
 // stories affected by a rule change, preserving older bylines and revisions.
 const updatedTerms=['diplom','relaciones','relações','relacoes','ties with']

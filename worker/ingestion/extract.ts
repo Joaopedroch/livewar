@@ -119,8 +119,9 @@ const reaction=/\b(condemn\w*|criticiz\w*|criticis\w*|condena\w*|reacts?|reactio
 // Publication on another day is not evidence of another attack. Require
 // affirmative incident language for kinetic reports in the Havana episode.
 const repeatAction=/\b(?:strikes?|attacks?|bombs?|hits?) (?:again|anew)\b|\b(?:vuelve a (?:atacar|bombardear)|ataca de nuevo|bombardea de nuevo|otra vez bombardea|nouvelle[s]? frappes?|neue luftangriffe?|novos? ataques?|nuov[oi] attacch[io])\b|(?:новы[йе] (?:авиа)?удар|нови[ий] (?:авіа)?удар|غارات جديدة|حمله جدید)/u
-const freshIncident=/\b(?:today|tonight|this morning|just now|hoy|esta madrugada|esta noche|ahora)\b/
-const contextOnly=/\b(?:tras|despues de|apos|apres|witness|recounts?|testimonios?|podcast|commentary|anniversary|recap|critic\w*|celebrat\w*|denounc\w*|investigat\w*|apuestas|solidaridad|rumou?rs?|plans?|prepar\w*|fears?|risk of|no (?:habra|hubo|hay|preparaba)|descarta\w*|denies|niega|unconfirmed|expected)\b/
+// A dateline on an analysis or a meeting is not a time for the attack.
+const freshIncident=/\b(?:launch(?:es|ed)|carries out|carried out|hits?|strikes|attacks|bombs|bombed|struck|attacked|hit by|lanza|lanzo|ataca|ataco|bombardea|bombardeo hoy)\b.{0,60}\b(?:today|tonight|this morning|just now|hoy|esta madrugada|esta noche)\b/
+const contextOnly=/\b(?:tras|despues de|apos|apres|analisis|analyse|posibilidad|possibilite|risque|temor|temen|amenaza|witness|recounts?|testimonios?|podcast|commentary|anniversary|recap|critic\w*|celebrat\w*|denounc\w*|investigat\w*|apuestas|solidaridad|rumou?rs?|plans?|prepar\w*|fears?|risk of|no (?:habra|hubo|hay|preparaba)|descarta\w*|denies|niega|unconfirmed|expected)\b/
 export function openingCoverage(c:Conflict,entry:Entry,extracted?:EventType){
   if(c.id!=='cuba')return false
   const h=fold(entry.title)
