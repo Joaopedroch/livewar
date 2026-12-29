@@ -6,7 +6,17 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 process.env.WRANGLER_SEND_METRICS='false'
-const bin=cmd=>path.resolve('node_modules/.bin/'+cmd)
+// node_modules/.bin holds shell scripts that Windows cannot spawn, so run each CLI with Node.
+const clis={vite:'vite/bin/vite.js',wrangler:'wrangler/bin/wrangler.js'}
+const bin=cmd=>path.resolve('node_modules',clis[cmd])
+const windows=process.platform==='win32'
+// Windows has no process groups: taskkill takes workerd and other grandchildren down too.
+function stop(p){
+  try{
+    if(windows)execFileSync('taskkill',['/pid',String(p.pid),'/t','/f'],{stdio:'ignore'})
+    else process.kill(-p.pid,'SIGTERM')
+  }catch{p.kill('SIGTERM')}
+}
 if(!existsSync('.dev.vars'))writeFileSync('.dev.vars','ALERT_SECRET='+randomBytes(32).toString('hex')+'\n',{mode:0o600,flag:'wx'})
 const feeds=process.env.LIVE_FEEDS!=='false'&&!process.argv.includes('--seed')
 const translate=feeds&&process.argv.includes('--translate')
@@ -16,18 +26,18 @@ function close(code=0){
   if(exiting)return
   exiting=true
   clearTimeout(clock)
-  for(const p of children)if(p.exitCode===null){try{process.kill(-p.pid,'SIGTERM')}catch{p.kill('SIGTERM')}}
+  for(const p of children)if(p.exitCode===null)stop(p)
   process.exitCode=code
 }
 process.on('SIGINT',()=>close())
 process.on('SIGTERM',()=>close())
 function serve(cmd,args){
-  const child=spawn(bin(cmd),args,{stdio:'inherit',detached:true})
+  const child=spawn(process.execPath,[bin(cmd),...args],{stdio:'inherit',detached:!windows})
   children.push(child)
   child.once('exit',code=>{if(!exiting)close(code??1)})
 }
-execFileSync(bin('vite'),['build'],{stdio:['ignore','ignore','inherit']})
-execFileSync(bin('wrangler'),['d1','migrations','apply','livewar','--local'],{stdio:'inherit'})
+execFileSync(process.execPath,[bin('vite'),'build'],{stdio:['ignore','ignore','inherit']})
+execFileSync(process.execPath,[bin('wrangler'),'d1','migrations','apply','livewar','--local'],{stdio:'inherit'})
 const local='http://127.0.0.1:8787'
 serve('wrangler',['dev',...(translate?[]:['--local','--var','TRANSLATION_DAILY_LIMIT:0']),'--port','8787','--ip','127.0.0.1','--var','LOCAL_DEV:true','--var','EMAIL_DELIVERY:local','--var','PUBLIC_ORIGIN:http://127.0.0.1:5173','--var','LIVE_FEEDS:'+String(feeds)])
 async function schedule(){
