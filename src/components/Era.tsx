@@ -17,10 +17,33 @@ const wars=archive.map(c=>({...c,label:c.name+'  '+span(c.start,c.end)}))
 const byId=new Map(archive.map(c=>[c.id,c]))
 const percent=(value:number)=>value*100+'%'
 
+// Keyboard repeat can exceed the browser's history write limit. Keep the
+// globe responsive during a hold, then publish the final day on release.
+function useKeyboardDate(){
+  const pending=useRef(false)
+  const step=(e:KeyboardEvent,day:number|null)=>{
+    e.preventDefault()
+    pending.current=true
+    store().setArchiveDate(day,false)
+  }
+  const commit=()=>{
+    if(!pending.current)return
+    pending.current=false
+    store().setArchiveDate(store().archiveDate)
+  }
+  return {step,onKeyUp:commit,onBlur:commit}
+}
+
 function DateChooser({day,end}:{day:number|null;end:number}){
   const button=useRef<HTMLButtonElement>(null),popup=useRef<HTMLFormElement>(null),field=useRef<HTMLInputElement>(null)
   const [open,setOpen]=useState(false),[error,setError]=useState(false)
   const setDay=useStore(s=>s.setArchiveDate)
+  const {step,...finishKey}=useKeyboardDate()
+  function dayButton(value:number){
+    return {...finishKey,onClick:()=>setDay(value),onKeyDown:(e:KeyboardEvent)=>{
+      if(e.key==='Enter')step(e,value)
+    }}
+  }
   function pick(value:number){
     popup.current?.hidePopover()
     setDay(value)
@@ -59,10 +82,10 @@ function DateChooser({day,end}:{day:number|null;end:number}){
   return <div className="era-actions">
     {day!==null&&<button type="button" className="era-reset" onClick={()=>setDay(null)} title="Show all dates"><RotateCcw size={13}/>All dates</button>}
     <div className="era-picker">
-      {day!==null&&<button aria-label="Previous day" disabled={day<=eraStart} onClick={()=>setDay(day-DAY)}><ChevronLeft size={16}/></button>}
+      {day!==null&&<button aria-label="Previous day" disabled={day<=eraStart} {...dayButton(day-DAY)}><ChevronLeft size={16}/></button>}
       <button ref={button} className="era-date" aria-haspopup="dialog" aria-expanded={open} aria-label="Choose archive date"
         onClick={show}><CalendarDays size={15}/>{day===null?'Pick a date':dateOf(day)}</button>
-      {day!==null&&<button aria-label="Next day" disabled={day>=end} onClick={()=>setDay(day+DAY)}><ChevronRight size={16}/></button>}
+      {day!==null&&<button aria-label="Next day" disabled={day>=end} {...dayButton(day+DAY)}><ChevronRight size={16}/></button>}
     </div>
     <form className="era-popup glass" popover="auto" ref={popup} role="dialog" aria-label="Choose archive date"
       onSubmit={e=>{
@@ -93,6 +116,7 @@ export function Era(){
   const [width,setWidth]=useState(0),[compact,setCompact]=useState(false)
   const [tip,setTip]=useState<number|null>(null)
   const drag=useRef<{id:number;previous:number|null}|null>(null)
+  const {step,...finishKey}=useKeyboardDate()
   useLayoutEffect(()=>{
     const panel=body.current!,el=track.current!
     const measure=()=>{
@@ -151,14 +175,14 @@ export function Era(){
     drag.current=null;setTip(null);setDay(value)
   }
   function key(e:KeyboardEvent<HTMLDivElement>){
-    const current=day??eraStart
+    const current=store().archiveDate??eraStart
     const steps:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1,PageDown:-365,PageUp:365}
-    if(e.key==='Home')setDay(eraStart)
-    else if(e.key==='End')setDay(end)
-    else if(e.key==='Escape')setDay(null)
-    else if(steps[e.key])setDay(clamp(current+steps[e.key]*DAY,eraStart,end))
+    if(e.key==='Home')step(e,eraStart)
+    else if(e.key==='End')step(e,end)
+    else if(e.key==='Escape')step(e,null)
+    else if(steps[e.key])step(e,clamp(current+steps[e.key]*DAY,eraStart,end))
     else return
-    setTip(null);e.preventDefault()
+    setTip(null)
   }
   return <section ref={body} className={'era glass'+(compact?' compact':'')+(day!==null?' dated':'')} aria-label="Wars since 1914">
     <div className="era-head">
@@ -182,7 +206,7 @@ export function Era(){
         })}
       </div>
       <div className="era-axis" ref={axis} tabIndex={0} role="slider" aria-label="Archive date" aria-valuetext={day===null?'All dates':dateOf(day)}
-        aria-valuemin={0} aria-valuemax={(end-eraStart)/DAY} aria-valuenow={((day??eraStart)-eraStart)/DAY} onKeyDown={key}>
+        aria-valuemin={0} aria-valuemax={(end-eraStart)/DAY} aria-valuenow={((day??eraStart)-eraStart)/DAY} onKeyDown={key} {...finishKey}>
         <span data-year="1914" style={{left:0}}>1914</span>
         {eraTicks(eraStart,end,width<330?40:20).filter(t=>t.at*width>52&&(1-t.at)*width>60)
           .map(t=><span data-year={t.label} key={t.label} style={{left:percent(t.at)}}>{t.label}</span>)}

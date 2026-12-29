@@ -103,6 +103,28 @@ test('scrubbing, day steps, gaps and search keep the globe and sidebar in sync',
   await expect(page.locator('[data-pin]')).toHaveCount(await page.locator('.era-war').count())
 })
 
+test('held keys move the globe live and publish one shareable date on release',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('/archive?date=1944-06-06',{waitUntil:'domcontentloaded'})
+  const slider=page.getByRole('slider',{name:'Archive date'})
+  await slider.focus()
+  for(let i=0;i<130;i++)await page.keyboard.down('ArrowLeft')
+  await expect(slider).toHaveAttribute('aria-valuetext','28 Jan 1944')
+  await expect(page).toHaveURL(/date=1944-06-06$/)
+  await page.keyboard.up('ArrowLeft')
+  await expect(page).toHaveURL(/date=1944-01-28$/)
+  await page.getByRole('button',{name:'Next day'}).focus()
+  for(let i=0;i<3;i++)await page.keyboard.down('Enter')
+  await expect(slider).toHaveAttribute('aria-valuetext','31 Jan 1944')
+  await page.keyboard.up('Enter')
+  await expect(page).toHaveURL(/date=1944-01-31$/)
+  await slider.press('Home')
+  await slider.press('ArrowRight')
+  await page.getByRole('button',{name:'Previous day'}).press('Enter')
+  await expect(page).toHaveURL(/date=1914-01-01$/)
+  await expect(page.locator('.archive-empty')).toBeVisible()
+})
+
 test('a shared day includes the tracked periods already underway, without live scores',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/archive?date=1982-05-01',{waitUntil:'domcontentloaded'})
