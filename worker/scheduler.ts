@@ -71,6 +71,11 @@ async function ingest(env:Env,source:Source,tick:number,prev:FeedStatus|null){
     WHERE sources.last_check<=excluded.last_check`,source.id,tick,checkedAt,status,note,unchanged?prev?.etag??null:etag??null,unchanged?prev?.modified??null:modified??null,JSON.stringify(counts),result.latestKey??null,latest??null,checkedAt,checkedAt-at).run()
   return {status,updated:result.conflicts,events:result.ids,articleIds:result.articleIds}
 }
+async function notifyChanges(env:Env,checked:number,ids:string[],articleIds:string[],eventIds:string[]){
+  if(!ids.length)return
+  const keys={articleIds,eventIds}
+  await publish(env,{kind:'data',checked,ids,...(validChanges(keys)?keys:{eventIds:eventIds.slice(0,40)})}).catch(()=>{})
+}
 export async function pollSource(env:Env,id:string,tick:number){
   const source=sourceIndex.get(id)
   if(!source||!enabled(source,env))return
@@ -83,11 +88,7 @@ export async function pollSource(env:Env,id:string,tick:number){
     try{
       const changed=await ingest(env,source,tick,prev)
       status=changed.status
-      if(changed.updated.length){
-        const keys={articleIds:changed.articleIds,eventIds:changed.events}
-        await publish(env,{kind:'data',checked:tick,ids:changed.updated,
-          ...(validChanges(keys)?keys:{eventIds:changed.events.slice(0,40)})}).catch(()=>{})
-      }
+      await notifyChanges(env,tick,changed.updated,changed.articleIds,changed.events)
     }catch(error){
       const reason=error instanceof Error?error.message:''
       if(/D1_|R2_|too many subrequests|internal error/i.test(reason))throw error
@@ -132,7 +133,11 @@ async function handle(env:Env,job:Job){
   if(job.kind==='countries')return refreshCountries(env,Date.now())
   if(job.kind==='review'){
     const source=sourceIndex.get(job.id)
-    if(source?.kind==='rss')await reviewExisting(env,source,Date.now())
+    if(source?.kind==='rss'){
+      const at=Date.now()
+      const result=await reviewExisting(env,source,at)
+      if(result)await notifyChanges(env,at,result.conflicts,result.articleIds,result.ids)
+    }
     return
   }
   if(job.kind==='poll')return pollSource(env,job.id,job.tick)

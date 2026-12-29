@@ -207,5 +207,5 @@ export async function reviewExisting(env:Env,source:Source,now:number){
     const c=catalog.get(a.conflict_id)
     if(c)records.push(await makeCandidate(c,source,{title:a.title,published:a.published,url:a.url,updated:a.revised??undefined,observedUpdate:a.observedUpdate??undefined,description:''},now))
   }
-  if(records.length)await storeCandidates(env,source,records,now,true)
+  if(records.length)return storeCandidates(env,source,records,now,true)
 }
