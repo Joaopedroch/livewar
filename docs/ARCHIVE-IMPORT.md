@@ -1,6 +1,6 @@
 # Expanding the LiveWar archive
 
-**Review 134 UCDP conflict IDs across 178 periods of fighting.** Keep the six existing replays available throughout the expansion. This is a planning inventory. The app does not load it, and generating it sends no alerts or updates to Cloudflare.
+**Review 134 UCDP conflict IDs across 178 periods of fighting.** The app shows only reviewed wars with a closing date. All dates in Archive filter that same collection. The planning inventory and the private research index stay separate from the public map and the alert system.
 
 [1914–1945 candidates](archive-1914-1945.csv) · [1946–2025 episodes](archive-episodes.csv) · [Reproduce the counts](../scripts/archive_audit.py) · [Current sources and clocks](DATA.md)
 
@@ -79,6 +79,14 @@ do
 done
 python3 scripts/archive_audit.py --check --early-dir work/cow
 ```
+
+## Staging the evidence
+
+After both audits pass, run `python3 scripts/archive_stage.py` from the repository root. This checks both inventories, preserves the original GED dates and location precision, and writes a content-addressed gzip file under `work/archive-stage/`. The script runs the migration in memory and inserts the index twice to check that retries are safe.
+
+The first staging release has 154 ended UCDP periods and 103 earlier COW records. It excludes the 24 periods open at the 2025 cutoff. Of the 154 ended periods, 70 overlap GED coverage, with 48,699 records including 17,030 exact-day records tied to a named location. These 257 entries include overlaps with existing replays and each other.
+
+For a production research upload, first apply migration `0010_archive_sources.sql` as described in [Deployment](DEPLOYMENT.md). Run `python3 scripts/archive_stage.py --publish` with Wrangler authenticated. This verifies the production bindings, writes to the private R2 prefix `research/archive/`, reads back the bytes and indexes the verified object in D1's `archive_sources`. A repeat upload for the same indexed file only checks the stored bytes and rows. No public catalog entry, live event or alert is created by staging.
 
 ### Data credits
 
