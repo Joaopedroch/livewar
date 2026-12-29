@@ -11,10 +11,10 @@ const searchText=new Map([...archive,...monitored].map(c=>[
 ]))
 export const matchesConflict=(c:Conflict,query:string)=>searchText.get(c.id)!.includes(query.trim().toLowerCase())
 
-// The undated archive contains completed replays only. A date asks which
-// tracked intervals crossed that day, including those still open today.
+// Picking a date narrows the completed catalog. Active conflicts have their
+// own view, even when they started before the selected day.
 export function archiveRows(day:number|null,query=''){
-  const wars=day===null?archive:[...archive,...monitored].filter(c=>coversDay(c,day))
+  const wars=day===null?archive:archive.filter(c=>coversDay(c,day))
   return query.trim()?wars.filter(c=>matchesConflict(c,query)):wars
 }
 export function useArchiveRows(){
@@ -23,6 +23,5 @@ export function useArchiveRows(){
 }
 export function archivePeriod(c:Conflict){
   if(c.shortOperation)return dateOf(c.start)+' · 1 day'
-  if(!c.end)return (c.precision==='approximate'?'Since ≈ ':'Since ')+dateOf(c.start)
-  return dateOf(c.start)+' – '+dateOf(c.end)
+  return dateOf(c.start)+' – '+dateOf(c.end!)
 }

@@ -14,10 +14,7 @@ function archiveCenter():LonLat{
   const {archiveDate,query}=store()
   const rows=archiveRows(archiveDate,query)
   if(archiveDate===null&&!query.trim()||!rows.length)return [-10,5]
-  // Give an archived campaign the near hemisphere, even when it overlaps
-  // a series on another continent. Keep the whole globe in view.
-  if(rows.length===1||rows[0].mode==='archive')return rows[0].center
-  return [25,22]
+  return rows[0].center
 }
 export function padding(w:number,h:number,selected=store().selected){
   const small=isSmall()

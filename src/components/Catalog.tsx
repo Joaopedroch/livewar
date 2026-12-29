@@ -20,12 +20,10 @@ function navigate(action:()=>void){
 export function Brand(){return <button className="brand" aria-label="LiveWar home" onClick={()=>{store().set({page:'active'});store().select(null);store().action('reset')}}>LiveWar</button>}
 function Item({c}:{c:Conflict}){
   const hover=useStore(s=>s.hovered===c.id),score=useStore(s=>s.readings[c.id]?.score??0)
-  const day=useStore(s=>s.archiveDate)
-  const now=useNow(),active=c.mode==='monitored'&&day===null
+  const now=useNow(),active=c.mode==='monitored'
   const [d,h,m]=elapsed(Date.parse(c.start),now)
   const pending=useStore(s=>c.emerging&&!s.readings[c.id]?.coverage)
-  const href=route(c)+(c.mode==='monitored'&&day!==null?'?t='+Math.max(day,Date.parse(c.start)):'')
-  return <a href={href} className={'conflict-row '+(hover?'focused':'')} onClick={navigate(()=>store().select(c))}
+  return <a href={route(c)} className={'conflict-row '+(hover?'focused':'')} onClick={navigate(()=>store().select(c))}
     onMouseEnter={()=>{if(!isSmall())store().set({hovered:c.id})}} onMouseLeave={()=>store().set({hovered:null})}
     onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}>
     <Flags c={c}/>
@@ -95,11 +93,11 @@ function Catalog(){
       {pending&&<div className="boot-rows" aria-hidden/>}
       {rows.map(c=><Item key={c.id} c={c}/>)}
       {!rows.length&&(!active&&!query.trim()&&day!==null
-        ?<div className="empty archive-empty"><p>No cataloged wars on this date</p><button className="link" onClick={()=>store().setArchiveDate(null)}>Show all archived wars</button></div>
+        ?<div className="empty archive-empty"><p>No archived wars on this date</p><button className="link" onClick={()=>store().setArchiveDate(null)}>Show all archived wars</button></div>
         :<div className="empty"><Search size={22}/><p>No matching conflicts</p><button className="link" onClick={reset}>Clear filters</button></div>)}
-      {!active&&!query&&day===null&&<div className="archive-blurb">Select a date to see which conflicts were underway. Choose a war to open its replay.</div>}
+      {!active&&!query&&day===null&&<div className="archive-blurb">Filter completed wars by date or choose a war to open its replay.</div>}
     </div>
-    <div className="catalog-foot"><a href={route(simulation)} className="demo-link" onClick={navigate(()=>store().select(simulation))}><Mini kind="airforce" size={40}/><span><b>Explore simulation</b><small>Fictional conflict · Orion Strait</small></span><CirclePlay size={22}/></a></div>
+    {active&&<div className="catalog-foot"><a href={route(simulation)} className="demo-link" onClick={navigate(()=>store().select(simulation))}><Mini kind="airforce" size={40}/><span><b>Explore simulation</b><small>Fictional conflict · Orion Strait</small></span><CirclePlay size={22}/></a></div>}
   </>
 }
 export function Sidebar(){

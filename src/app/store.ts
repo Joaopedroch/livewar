@@ -75,10 +75,7 @@ export const useStore=create<Store>((set,get)=>({
   },
   select:(c,at,write=true)=>{
     const s=get()
-    const dated=write&&!s.selected&&s.page==='archive'&&s.archiveDate!==null&&c?.mode==='monitored'
-    // An ongoing series entered from history opens in replay, never in the live feed.
-    if(dated)at=s.archiveDate!
-    const page=c?(c.mode==='archive'||dated?'archive':'active'):s.page
+    const page=c?(c.mode==='archive'?'archive':'active'):s.page
     const archiveDate=write&&page==='archive'?s.archiveDate:null
     const replay=c?.mode==='archive'||at!==undefined
     const now=Date.now(),start=c?Date.parse(c.start):now,finish=c?.end?Date.parse(c.end):now

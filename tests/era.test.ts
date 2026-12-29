@@ -26,14 +26,14 @@ describe('Archive date selection',()=>{
       expect(eraDayAt(eraRatio(date,end),end)).toBe(date)
     }
   })
-  it('covers both end days, single-day windows and still-open intervals',()=>{
+  it('includes both ends of a completed window, including one-day operations, and excludes open intervals',()=>{
     for(const c of archive){
       const start=Date.parse(c.start.slice(0,10)),finish=Date.parse(c.end!.slice(0,10))
       expect(coversDay(c,start-DAY)).toBe(false)
       expect(coversDay(c,start)).toBe(true)
       expect(coversDay(c,finish)).toBe(true)
       expect(coversDay(c,finish+DAY)).toBe(false)
-      expect(coversDay({start:c.start},finish+DAY)).toBe(true)
+      expect(coversDay({start:c.start},finish+DAY)).toBe(false)
     }
   })
 })

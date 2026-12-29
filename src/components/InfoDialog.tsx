@@ -64,7 +64,7 @@ function Methods(){
   return <>
     {browsing&&<section>
       <h3>Historical coverage</h3>
-      <p>All dates shows {campaigns.length} completed replays. Select a UTC date to include ongoing conflicts already underway that day. Both the first and last day count.</p>
+      <p>The archive covers {campaigns.length} completed wars and operations. Select a UTC date to find those underway that day, including their first and last days. Ongoing conflicts appear under Active.</p>
       <p>Each dot represents a conflict area. The dates follow the tracked episode and do not imply fighting every day. The globe uses present-day geography. Coverage is incomplete.</p>
       {campaigns.map(war=><div key={war.id} className="source-row"><External url={war.source}>{war.name}</External><small>{dateOf(war.start)} – {dateOf(war.end!)}</small></div>)}
     </section>}

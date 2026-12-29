@@ -125,23 +125,26 @@ test('held keys move the globe live and publish one shareable date on release',a
   await expect(page.locator('.archive-empty')).toBeVisible()
 })
 
-test('a shared day includes the tracked periods already underway, without live scores',async({page})=>{
+test('a shared day filters completed wars only, even when active conflicts started earlier',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/archive?date=1982-05-01',{waitUntil:'domcontentloaded'})
   await expect(page.locator('.map')).toHaveAttribute('data-idle','yes')
   await expect(page.locator('[data-pin=falklands] button')).toBeVisible()
-  await expect(page.locator('[data-pin=colombia] button')).toBeVisible()
-  await expect(page.locator('[data-pin=ukraine],.conflict-row .score')).toHaveCount(0)
-  const item=page.locator('a.conflict-row[href^="/colombia-"]')
-  const at=Date.parse('1982-05-01')
-  await expect(item).toHaveAttribute('href',new RegExp('t='+at+'$'))
-  await item.click()
-  await expect(page).toHaveURL(new RegExp('t='+at+'$'))
-  await expect(page.locator('.timeline')).toContainText('1 May 1982')
+  await expect(page.locator('[data-pin=colombia],[data-pin=ukraine],.conflict-row .score,.demo-link')).toHaveCount(0)
+  await expect(page.locator('a.conflict-row[href^="/colombia-"]')).toHaveCount(0)
+  await page.locator('[data-pin=falklands] button').click()
+  await expect(page).toHaveURL(/\/falklands-malvinas-203$/)
+  await expect(page.locator('.timeline')).toContainText('2 Apr 1982')
   await page.locator('.back').click()
   await expect(page).toHaveURL(/\/archive\?date=1982-05-01$/)
   await page.reload({waitUntil:'domcontentloaded'})
   await expect(page.locator('h1')).toContainText('1 May 1982')
+  await expect(page.locator('[data-pin=colombia]')).toHaveCount(0)
+  await page.getByRole('slider',{name:'Archive date'}).press('End')
+  await expect(page.locator('[data-pin=ukraine],[data-pin=colombia]')).toHaveCount(0)
+  await page.getByRole('link',{name:'Active',exact:true}).click()
+  await expect(page.locator('[data-pin=colombia]')).toHaveCount(1)
+  await expect(page.locator('[data-pin=falklands]')).toHaveCount(0)
 })
 
 test('distant markers can be revealed without activating a replay',async({page})=>{
@@ -166,8 +169,9 @@ test('the timeline and map controls leave visible archive dots clickable',async(
   for(const [width,height] of [[844,390],[761,580],[667,375],[390,844],[320,568]]){
     await page.setViewportSize({width,height})
     const axis=page.getByRole('slider',{name:'Archive date'})
-    for(const key of ['Escape','End']){
+    for(const key of ['Escape','Home']){
       await axis.press(key)
+      if(key==='Home')await axis.press('PageUp')
       await expect(axis).toBeInViewport()
       await expect.poll(()=>page.locator('.pin:not([hidden]) button').evaluateAll(buttons=>{
         if(!buttons.length)return ['missing pins']
