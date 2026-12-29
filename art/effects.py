@@ -1,5 +1,7 @@
 def strike():
     sc.view_settings.exposure=-.87
+    # Fire keeps a warmer red than the muted field palette, without the old saturation.
+    red,orange,glow,gold,sun=satin('a8402e'),satin('b45530'),satin('c45a2c',.22,glow=1.0),satin('b07a40'),satin('d49a55',.04,glow=1.0)
     rng=random.Random(8317)
     for i in range(2):
         shock=torus((0,0,-.469),1.159,.032,orange if i==0 else gold)

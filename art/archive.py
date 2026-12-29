@@ -6,17 +6,17 @@ def vintage_airframe(twin):
     bodycolor=red if twin else olive
     trim=sand if twin else silver
     # Tapered hull with a raised cockpit and a spinning propeller.
-    tube((-1.29,0,.065),(.27,0,0),.071,bodycolor,top=.221,n=20)
-    tube((.24,0,0),(.849,0,0),.222,bodycolor,top=.205,n=20)
-    tube((.68,0,0),(.883,0,0),.234,silver if twin else gold,n=22)
-    tube((.852,0,0),(.921,0,0),.182,iron,n=22)
+    tube((-1.29,0,.065),(.27,0,0),.06,bodycolor,top=.172,n=20)
+    tube((.24,0,0),(.849,0,0),.172,bodycolor,top=.158,n=20)
+    tube((.68,0,0),(.883,0,0),.182,silver if twin else gold,n=22)
+    tube((.852,0,0),(.921,0,0),.14,iron,n=22)
     axis=group('Propeller',(.969,0,0),whole)
     for k in range(2 if twin else 3):
         spoke=group('Blade',near,axis)
         spoke.rotation_euler=(k*tau/(2 if twin else 3),0,0)
-        ball((0,0,.336),(.037,.069,.352),xtra if twin else black,spoke,rot=(0,.03,.31))
+        ball((0,0,.336),(.026,.052,.352),xtra if twin else black,spoke,rot=(0,.03,.31))
         ball((.009,0,.628),(.031,.041,.067),sand if twin else gold,spoke)
-    ball((.991,0,0),(.165,.102,.102),gold if twin else white,n=20)
+    ball((.991,0,0),(.12,.07,.07),gold if twin else white,n=20)
     animate(axis,lambda o,t:setattr(o,'rotation_euler',(4*t,0,0)))
     if twin:
         ball((-.041,0,.192),(.191,.137,.071),xtra)
@@ -70,23 +70,25 @@ def landship():
                 box((px+(qx-px)*u,.517*s,pz+(qz-pz)*u),(.098,.316,.044),iron,.009,(0,-math.atan2(qz-pz,qx-px),0))
             ball((px*.85,.725*s,pz*.598),(.031,.018,.031),sand)
         box((-.046,.741*s,-.012),(.923,.405,.498),sage,.056)
-        tube((.296,.827*s,-.011),(.837,.827*s,.043),.084,moss,top=.052)
-        tube((.817,.827*s,.041),(.86,.827*s,.043),.051,iron)
+        tube((.296,.827*s,-.011),(.837,.827*s,.043),.056,moss,top=.036)
+        tube((.817,.827*s,.041),(.86,.827*s,.043),.035,iron)
         box((.758,.724*s,.212),(.14,.02,.254),white,.008)
     for j in range(5):box((-.671+.13*j,0,.303),(.061,.48,.036),moss,.008)
     animate(whole,lambda o,t:(setattr(o,'rotation_euler',(0,.021*cos(t*2),0)),setattr(o,'location',(0,0,.018*sin(3*t)))))
 
 def medium():
     chassis()
+    whole.scale=(1.04,.93,.88)
     turn=group('Cast turret',(-.082,0,.171),whole)
+    turn.scale=(.94,.9,.76)
     tube((0,0,0),(0,0,.401),.511,olive,turn,top=.413,n=16)
     ball((-.07,0,.335),(.496,.425,.174),sage,turn)
     box((-.42,0,.236),(.482,.706,.298),olive,.089,parent=turn)
     tube((-.13,.022,.456),(-.13,.022,.579),.212,moss,turn,n=18)
     tube((-.13,.022,.543),(-.13,.022,.591),.196,sage,turn,n=18)
     box((.412,0,.239),(.293,.447,.331),moss,.096,parent=turn)
-    tube((.436,0,.243),(1.48,0,.354),.082,olive,turn,top=.065)
-    tube((1.452,0,.353),(1.495,0,.356),.061,black,turn)
+    tube((.436,0,.243),(1.82,0,.389),.056,olive,turn,top=.046)
+    tube((1.8,0,.387),(1.843,0,.391),.042,black,turn)
     for s in [-1,1]:
         box((-.427,.38*s,.227),(.107,.036,.186),white,.007,parent=turn)
     animate(turn,lambda o,t:setattr(o,'rotation_euler',(0,0,.229*sin(t))))
@@ -114,7 +116,7 @@ def battleship():
             turret=group('Twin guns',(x,0,z),whole)
             box(near,(.379,.356,.177),silver,.069,parent=turret)
             for y in [-.074,.074]:
-                tube((.13*s,y,.005),(.56*s,y,.089),.038,iron,turret,top=.029)
+                tube((.13*s,y,.005),(.66*s,y,.103),.029,iron,turret,top=.022)
             animate(turret,lambda o,t,i=s:setattr(o,'rotation_euler',(0,0,i*(.182+.19*cos(t)))))
     box((.339,0,.368),(.279,.427,.25),silver,.054)
     box((.361,0,.441),(.253,.45,.069),navy,.018)

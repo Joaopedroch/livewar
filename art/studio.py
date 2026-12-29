@@ -15,14 +15,15 @@ res = int(args[2])
 near = (0,0,0)
 def rgb(value):
     return tuple(((int(value[i:i+2],16)/255+.055)/1.055)**2.4 for i in [0,2,4])
-def satin(color,metal=.24,rough=.27,glow=.18):
+# Muted field palette: opaque, matte metal. Only fire and signal lamps emit light.
+def satin(color,metal=.24,rough=.62,glow=0):
     m=bpy.data.materials.new('Satin '+color)
     m.use_nodes=True
     p=m.node_tree.nodes.get('Principled BSDF')
     p.inputs['Base Color'].default_value=(*rgb(color),1)
     p.inputs['Emission Color'].default_value=(*rgb(color),1)
     p.inputs['Emission Strength'].default_value=glow
-    p.inputs['Metallic'].default_value=metal
+    p.inputs['Metallic'].default_value=min(metal,.3)
     p.inputs['Roughness'].default_value=rough
     p.inputs['Specular IOR Level'].default_value=.31
     m.diffuse_color=(*rgb(color),1)
@@ -45,14 +46,14 @@ def studio(key):
     sc.frame_end=37
     sc.render.fps=24
     sc.view_settings.view_transform='Standard'
-    sc.view_settings.exposure=-.25
+    sc.view_settings.exposure=.15
     sc.render.use_persistent_data=True
     sc.world=bpy.data.worlds.new("Fill")
-    sc.world.color=(.56,.60,.69)
+    sc.world.color=(.42,.43,.44)
     cam=bpy.data.objects.new('Icon',bpy.data.cameras.new('Studio'))
     sc.collection.objects.link(cam)
     cam.data.type='ORTHO'
-    cam.data.ortho_scale={'airforce':3.3,'fighter':3.45,'glide':2.65,'helicopter':3.69,'naval':3.64,'carrier':3.63,'armor':3.57,'base':3.33,'infantry':2.46,'artillery':3.81,'drone':3.5,'strike':3.43,'biplane':3.58,'propeller':3.54,'landship':3.56,'medium':3.48,'battleship':3.64,'rifleman':2.48}.get(key,3)
+    cam.data.ortho_scale={'airforce':3.3,'fighter':3.45,'glide':2.65,'helicopter':3.84,'naval':3.64,'carrier':3.63,'armor':3.85,'base':3.33,'infantry':2.62,'artillery':4.3,'drone':3.5,'strike':3.43,'biplane':3.58,'propeller':3.54,'landship':3.56,'medium':3.55,'battleship':3.64,'rifleman':2.64}.get(key,3)
     cam.location=({'fighter':(4.2,-6.8,11.0),'glide':(5,-9,10),'airforce':(-4.2,-6.8,8.0),'biplane':(6,-8,5.3),'propeller':(5,-7,8),'rifleman':(4,-10,2.1),'landship':(6,-10,4.2),'helicopter':(5,-9,4.2),'drone':(-6,-8,6.7),'naval':(5,-10,5.9),'infantry':(4.0,-10,2.1),'base':(5,-9,6.1)}.get(key,(5.6,-9,5.2)))
     cam.rotation_euler=(-Vector(cam.location)).to_track_quat('-Z','Y').to_euler()
     sc.camera=cam
@@ -67,27 +68,27 @@ def studio(key):
         sc.collection.objects.link(a)
         a.location=pos
         a.rotation_euler=(-Vector(pos)).to_track_quat('-Z','Y').to_euler()
-    white=satin('eff8ff')
-    silver=satin('a5bacd',.38)
-    steel=satin('61748f',.42)
-    iron=satin('354660',.46)
-    black=satin('152232',.14,.36)
-    coal=satin('293442',.18,.36)
-    sky=satin('63ceff',.26,.16)
-    navy=satin('11428a',.51,.19)
-    azure=satin('186ceb',.18)
-    teal=satin('0fb2ac',.28)
-    ice=satin('26e0ff',.14,.19,.53)
-    glow=satin('ff7618',.22,.15,1.22)
-    gold=satin('ffa717',.27)
-    orange=satin('ff561c',.16)
-    red=satin('de2636',.18)
-    sun=satin('ffdc50',.04,.21,1.45)
-    sage=satin('a3b765',.16)
-    olive=satin('627c42',.23)
-    moss=satin('31492f',.18)
-    sand=satin('cdad70',.14)
-    xtra=satin('543a29',.11,.48)
+    white=satin('c4c2b8')
+    silver=satin('8d918e',.38)
+    steel=satin('5a615e',.42)
+    iron=satin('3a3f3d',.46)
+    black=satin('1f2221',.14)
+    coal=satin('2d312f',.18)
+    sky=satin('6c848d',.26)
+    navy=satin('3f4b55',.51)
+    azure=satin('4e6373',.18)
+    teal=satin('577872',.28)
+    ice=satin('9fb7b6',.14,glow=.9)
+    glow=satin('c4652c',.22,glow=.9)
+    gold=satin('a3864a',.27)
+    orange=satin('a15a36',.16)
+    red=satin('8b3b33',.18)
+    sun=satin('d4b46e',.04,glow=.9)
+    sage=satin('7b8059',.16)
+    olive=satin('5a6140',.23)
+    moss=satin('3b4231',.18)
+    sand=satin('a69871',.14)
+    xtra=satin('4b3d31',.11)
     motions=[]
     whole=group('Display motion')
 
@@ -113,7 +114,9 @@ def part(bm,m,p,r,parent,name):
     o.rotation_euler=r
     return o
 
-def bevel(bm,r,segments=3):
+# Tight bevels keep edges crisp instead of toy-like.
+def bevel(bm,r,segments=2):
+    r*=.4
     if r:
         bmesh.ops.bevel(bm,geom=list(bm.edges),offset=r,segments=segments,affect='EDGES',clamp_overlap=True)
         for f in bm.faces:

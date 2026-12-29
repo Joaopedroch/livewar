@@ -2,13 +2,13 @@ def chassis():
     box((-.18,0,-.167),(1.857,1.116,.476),moss,.158)
     for s in (-1,1):
         box((-.197,.579*s,-.257),(1.984,.378,.595),black,.188)
-        for i in range(5):
-            x=-.945+i*.378
-            tube((x,.714*s,-.27),(x,.788*s,-.27),.177,iron,n=16)
-            tube((x,.767*s,-.27),(x,.799*s,-.27),.129,olive)
-            tube((x,.793*s,-.27),(x,.812*s,-.27),.064,sage)
-            hub=group("Wheel", (x,s*.814,-.27),whole)
-            box((.048,0,0),(.049,.018,.036),sand,.005,parent=hub)
+        for i in range(6):
+            x=-.955+i*.308
+            tube((x,.714*s,-.3),(x,.788*s,-.3),.142,iron,n=16)
+            tube((x,.767*s,-.3),(x,.799*s,-.3),.102,olive)
+            tube((x,.793*s,-.3),(x,.812*s,-.3),.042,moss)
+            hub=group("Wheel", (x,s*.814,-.3),whole)
+            box((.036,0,0),(.038,.018,.028),sand,.005,parent=hub)
             animate(hub,lambda o,t:setattr(o,'rotation_euler',(0,t,0)))
         for i in range(11):
             x=-1.058+i*.175
@@ -17,13 +17,15 @@ def chassis():
             for z in (-.354,-.217):box((x,.591*s,z),(.078,.376,.052),iron,.016)
         box((-.206,.583*s,.041),(2.042,.432,.169),olive,.038)
         for i in range(4):box((-.92+.479*i,.789*s,.035),(.437,.065,.179),sage if i%2 else olive,.011)
-        box((.8,.529*s,.062),(.101,.158,.099),sun,.029)
+        box((.8,.529*s,.062),(.05,.08,.05),sand,.012)
     box((-.185,0,.097),(1.899,1.159,.253),olive,.11)
     for i in range(5):box((-1.064+i*.085,0,.225),(.042,.71,.034),moss,.01)
 
 def armor():
     chassis()
+    whole.scale=(1.05,.93,.86)
     turn=group('Moving turret',(-.056,0,.189),whole)
+    turn.scale=(.93,.86,.7)
     tube((0,0,0),(0,0,.133),.474,moss,turn,n=24)
     box((-.073,0,.251),(1.244,.986,.443),sage,.179,parent=turn)
     box((-.468,0,.193),(.56,1.063,.33),olive,.062,parent=turn)
@@ -35,9 +37,9 @@ def armor():
     box((.12,-.128,.515),(.213,.29,.098),iron,.036,parent=turn)
     box((.23,-.128,.513),(.025,.219,.055),ice,.015,parent=turn)
     box((.469,0,.254),(.366,.386,.283),moss,.076,parent=turn)
-    tube((.504,0,.254),(1.749,0,.41),.104,olive,turn,top=.083)
-    tube((1.473,0,.375),(1.796,0,.417),.126,iron,turn)
-    tube((1.792,0,.417),(1.804,0,.418),.091,black,turn)
+    tube((.504,0,.254),(2.1,0,.34),.064,olive,turn,top=.052)
+    tube((1.45,0,.305),(1.66,0,.316),.082,iron,turn)
+    tube((2.098,0,.34),(2.112,0,.341),.046,black,turn)
     tube((-.643,.321,.353),(-.715,.321,1.002),.017,iron,turn)
     ball((-.715,.321,1.002),(.024,.024,.024),orange,turn)
     animate(turn,lambda o,t:setattr(o,'rotation_euler',(0,0,.197*sin(t))))
@@ -46,7 +48,9 @@ def armor():
 def infantry(vintage=False):
     # A marching scout. Articulated thighs, knees, lower legs, boots and shoulders.
     skin=satin('b67b50',.03,.47)
+    whole.location=(0,0,.13)
     body=group('Torso',(0,0,.038),whole)
+    body.scale=(.9,.9,.96)
     box((-.175,.18,.11),(.65,.347,.71),moss,.117,parent=body)
     box((-.183,.345,.216),(.614,.114,.34),sage,.057,parent=body)
     box((0,0,.067),(.546,.44,.667),olive,.134,parent=body)
@@ -57,7 +61,8 @@ def infantry(vintage=False):
     box((0,0,-.165),(.566,.465,.126),coal,.04,parent=body)
     box((.035,-.229,-.16),(.153,.061,.092),gold,.024,parent=body)
     tube((0,0,.325),(0,0,.521),.126,skin,body)
-    head=group('Helmet',(.056,-.015,.616),body)
+    head=group('Helmet',(.03,-.015,.575),body)
+    head.scale=(.66,.66,.66)
     ball((.022,-.011,0),(.254,.242,.294),skin,head,n=20)
     ball((0,0,.144),(.318,.31,.267),olive,head,n=22)
     tube((.019,-.017,.064),(.019,-.017,.126),.347,sage,head,top=.322,n=24)
@@ -79,6 +84,7 @@ def infantry(vintage=False):
     animate(head,lambda o,t:setattr(o,'rotation_euler',(.044*sin(2*t),.03,.32+.1*sin(t))))
     for s in (-1,1):
         leg=group('Hip',(.151*s,0,-.188),body)
+        leg.scale=(.9,.9,1.34)
         tube((0,0,0),(0,-.013,-.349),.127,olive,leg,top=.107)
         box((s*.092,.009,-.154),(.095,.186,.206),sage,.026,parent=leg)
         shin=group('Knee',(0,-.01,-.342),leg)
@@ -102,19 +108,19 @@ def artillery():
     for s in (-1,1):
         tube((-.189,0,-.133),(-1.32,.642*s,-.628),.091,olive)
         box((-1.32,.642*s,-.646),(.313,.256,.126),iron,.033)
-        torus((-.13,s*.564,-.308),.287,.118,black,rot=(pi/2,0,0))
-        tube((-.13,s*.495,-.308),(-.13,s*.662,-.308),.23,sage)
+        torus((-.13,s*.564,-.308),.34,.082,black,rot=(pi/2,0,0))
+        tube((-.13,s*.495,-.308),(-.13,s*.662,-.308),.27,olive)
         tube((-.13,s*.658,-.308),(-.13,s*.699,-.308),.094,moss)
-        box((-.066,s*.349,.205),(.124,.512,.64),olive,.045,(0,.27,0))
+        box((-.066,s*.349,.205),(.07,.5,.46),olive,.045,(0,.27,0))
     barrel=group('Recoil',(-.175,0,.235),whole)
-    tube((-.487,0,0),(.441,0,0),.177,moss,barrel)
-    box((-.431,0,0),(.362,.413,.382),sage,.065,parent=barrel)
-    tube((.21,0,0),(1.824,0,0),.127,sage,barrel,top=.081)
-    tube((1.561,0,0),(1.893,0,0),.114,iron,barrel)
-    tube((1.891,0,0),(1.901,0,0),.082,black,barrel)
+    tube((-.487,0,0),(.441,0,0),.135,moss,barrel)
+    box((-.431,0,0),(.36,.3,.28),sage,.065,parent=barrel)
+    tube((.21,0,0),(2.2,0,0),.078,sage,barrel,top=.054)
+    tube((2.05,0,0),(2.27,0,0),.074,iron,barrel)
+    tube((2.268,0,0),(2.278,0,0),.05,black,barrel)
     barrel.rotation_euler[1]=-.477
     animate(barrel,lambda o,t:setattr(o,'location',(-.175-.167*max(0,cos(t-2))**16,0,.235-.081*max(0,cos(t-2))**16)))
-    flash=ball((1.516,0,1.108),(.24,.125,.133),sun,rot=(0,-.477,0))
+    flash=ball((1.842,0,1.277),(.24,.125,.133),sun,rot=(0,-.477,0))
     animate(flash,lambda o,t:setattr(o,'scale',(.0005+.94*max(0,cos(t-2))**66,)*3))
 
 def base():
@@ -132,6 +138,7 @@ def base():
     # Tilted parabolic reflector.
     disc=group('Dish',(0,0,0),head)
     disc.rotation_euler[0]=.89
+    disc.scale=(.84,.84,.84)
     ball((0,0,0),(.635,.635,.172),white,disc,n=24)
     torus((0,0,.035),.614,.037,sky,disc)
     for i in range(4):
