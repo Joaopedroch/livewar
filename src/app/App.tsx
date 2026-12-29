@@ -1,4 +1,5 @@
 import {formPaths,pageInfo,route} from '../../shared/routes'
+import {archivePath} from '../../shared/era'
 import {useLive} from './live'
 import {useTheater} from '../simulation/hooks'
 import {useEffect} from 'react'
@@ -21,7 +22,7 @@ export function App(){
       let path=chosen?route(chosen):page==='archive'?'/archive':'/'
       if(formPaths.includes(location.pathname)){
         if(store().section)path=location.pathname
-        else history.replaceState(null,'',path)
+        else history.replaceState(null,'',path==='/archive'?archivePath(store().archiveDate):path)
       }
       const {title,address,desc,image}=pageInfo(path)
       document.title=title
@@ -40,7 +41,8 @@ export function App(){
   },[chosen,page,section])
   useEffect(()=>{
     const escape=(e:KeyboardEvent)=>{
-      if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||document.querySelector('.layers,.filter-menu,.pick-popup'))return
+      if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||
+        e.target instanceof Element&&e.target.closest('.era-popup,.era-axis')||document.querySelector('.layers,.filter-menu,.pick-popup'))return
       const s=store()
       if(s.section)s.set({section:null})
       else if(s.clip)s.endClip()
@@ -53,7 +55,7 @@ export function App(){
     window.addEventListener('popstate',openRoute);window.addEventListener('keydown',escape,true)
     return ()=>{window.removeEventListener('popstate',openRoute);window.removeEventListener('keydown',escape,true)}
   },[])
-  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')}>
+  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')}>
     <Globe/><Controls/><Sidebar/>
     {chosen&&<><MapContext c={chosen}/><Timeline key={chosen.id} c={chosen}/></>}
     {!chosen&&page==='archive'&&<Era/>}

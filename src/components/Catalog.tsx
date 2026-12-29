@@ -1,7 +1,8 @@
 import {Search,SlidersHorizontal,Bell,Archive,PanelLeftClose,PanelLeftOpen,ChevronRight,CirclePlay,X,Check,Globe2,ChevronDown,ChevronUp} from 'lucide-react'
 import {route} from '../../shared/routes'
 import {useEffect,useRef,useState,type MouseEvent} from 'react'
-import {archive,monitored,simulation} from '../../shared/catalog'
+import {monitored,simulation} from '../../shared/catalog'
+import {archivePeriod,matchesConflict,useArchiveRows} from '../app/archive'
 import {store,useStore,isSmall,archiveDrawer,resizePanel,type Page} from '../app/store'
 import {Flags,Mini,Spark,Score} from './Shared'
 import {dateOf,elapsed} from '../../shared/time'
@@ -19,15 +20,17 @@ function navigate(action:()=>void){
 export function Brand(){return <button className="brand" aria-label="LiveWar home" onClick={()=>{store().set({page:'active'});store().select(null);store().action('reset')}}>LiveWar</button>}
 function Item({c}:{c:Conflict}){
   const hover=useStore(s=>s.hovered===c.id),score=useStore(s=>s.readings[c.id]?.score??0)
-  const now=useNow(),active=c.mode==='monitored'
+  const day=useStore(s=>s.archiveDate)
+  const now=useNow(),active=c.mode==='monitored'&&day===null
   const [d,h,m]=elapsed(Date.parse(c.start),now)
   const pending=useStore(s=>c.emerging&&!s.readings[c.id]?.coverage)
-  return <a href={route(c)} className={'conflict-row '+(hover?'focused':'')} onClick={navigate(()=>store().select(c))}
+  const href=route(c)+(c.mode==='monitored'&&day!==null?'?t='+Math.max(day,Date.parse(c.start)):'')
+  return <a href={href} className={'conflict-row '+(hover?'focused':'')} onClick={navigate(()=>store().select(c))}
     onMouseEnter={()=>{if(!isSmall())store().set({hovered:c.id})}} onMouseLeave={()=>store().set({hovered:null})}
     onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}>
     <Flags c={c}/>
     <span className="item-text"><b>{c.name}</b>
-      <span title={active?c.basis+' · '+dateOf(c.start):undefined}>{active?<>{c.precision==='approximate'?'≈ ':''}{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:c.shortOperation?<>{dateOf(c.start)} · 1 day</>:<>{dateOf(c.start)} – {dateOf(c.end!)}</>}</span></span>
+      <span title={active?c.basis+' · '+dateOf(c.start):undefined}>{active?<>{c.precision==='approximate'?'≈ ':''}{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:archivePeriod(c)}</span></span>
     {active&&c.emerging?<span className="item-viz"><span className="developing">Developing</span>{!pending&&<Score value={score}/>}</span>:active?<span className="item-viz" title={'Escalation '+score+' / 100 · '+level(score).name+' · 30-day UCDP activity through '+dateOf(c.asOf)}><Spark values={c.trend} score={score}/><Score value={score}/></span>:<ChevronRight size={16}/>}
   </a>
 }
@@ -35,6 +38,7 @@ function Catalog(){
   const page=useStore(s=>s.page),query=useStore(s=>s.query),readings=useStore(s=>s.readings)
   const [filter,setFilter]=useState(false),[region,setRegion]=useState('All regions'),[band,setBand]=useState('All levels'),[sort,setSort]=useState('Escalation')
   const active=page==='active'
+  const day=useStore(s=>s.archiveDate),historical=useArchiveRows()
   // Load flags and rankings in parallel. Don't briefly offer rows that move
   // under the pointer when the first server scores replace the local defaults.
   const connecting=useStore(s=>!s.service&&s.stream==='connecting')
@@ -49,21 +53,20 @@ function Catalog(){
   const inputRef=useRef<HTMLDivElement>(null)
   const regions=['All regions',...new Set(monitored.map(c=>c.region).sort())]
   const change=(page:Page)=>{
-    store().set({page,query:'',hovered:null,expanded:true});setFilter(false)
+    store().set({page,archiveDate:null,query:'',hovered:null,expanded:page==='active'});setFilter(false)
     history.pushState(null,'',page==='archive'?'/archive':'/')
   }
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
-      if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!store().section){e.preventDefault();store().set({expanded:true});field.current?.focus()}
+      if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!store().section&&!(e.target instanceof HTMLInputElement)){e.preventDefault();store().set({expanded:true});field.current?.focus()}
       if(e.key==='Escape'){setFilter(false);field.current?.blur()}
     }
     const hide=(e:PointerEvent)=>{if(!inputRef.current?.contains(e.target as Node))setFilter(false)}
     window.addEventListener('keydown',key);window.addEventListener('pointerdown',hide)
     return ()=>{window.removeEventListener('keydown',key);window.removeEventListener('pointerdown',hide)}
   },[])
-  useEffect(()=>{list.current?.scrollTo(0,0)},[region,band,sort,query,page])
-  const matches=(c:Conflict)=>[c.name,c.label,c.region,...c.parties,...c.keywords, ...c.flags.map(f=>new Intl.DisplayNames(['en'],{type:'region'}).of(f.toUpperCase()))].join(' ').toLowerCase().includes(query.trim().toLowerCase())
-  const rows=(active?monitored:archive).filter(c=>(!query||matches(c))&&(!active||((region==='All regions'||c.region===region)&&(band==='All levels'||level(readings[c.id].score).name===band))))
+  useEffect(()=>{list.current?.scrollTo(0,0)},[region,band,sort,query,page,day])
+  const rows=active?monitored.filter(c=>matchesConflict(c,query)&&(region==='All regions'||c.region===region)&&(band==='All levels'||level(readings[c.id].score).name===band)):historical
   if(active)rows.sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Duration'?a.start.localeCompare(b.start):(Number(!!b.emerging)-Number(!!a.emerging))||readings[b.id].score-readings[a.id].score)
   const altered=region!=='All regions'||band!=='All levels'||sort!=='Escalation'
   const pending=active&&connecting&&waitForScores&&!query&&!altered
@@ -85,13 +88,16 @@ function Catalog(){
         <button className="solid" onClick={()=>setFilter(false)}>Show {rows.length} {rows.length===1?'conflict':'conflicts'}</button>
       </div>}
     </div>
-    <div className="catalog-title"><h1>{active?'Active conflicts':'Historical wars'}</h1>
+    <div className="catalog-title"><h1 aria-live="polite">{active?'Active conflicts':day===null?'Historical wars':'Wars on '+dateOf(day)}</h1>
+      {!active&&<button className="sort-caption" onClick={()=>store().set({section:'sources'})}>Coverage</button>}
       {active&&<button onClick={()=>store().set({section:'sources'})} title="How escalation is calculated" className="sort-caption">Escalation</button>}</div>
     <div className="catalog-list" ref={list} aria-busy={pending}>
       {pending&&<div className="boot-rows" aria-hidden/>}
       {rows.map(c=><Item key={c.id} c={c}/>)}
-      {!rows.length&&<div className="empty"><Search size={22}/><p>No matching conflicts</p><button className="link" onClick={reset}>Clear filters</button></div>}
-      {!active&&!query&&<div className="archive-blurb">Choose a campaign to replay its major events. Territorial changes appear where historical maps are available.</div>}
+      {!rows.length&&(!active&&!query.trim()&&day!==null
+        ?<div className="empty archive-empty"><p>No cataloged wars on this date</p><button className="link" onClick={()=>store().setArchiveDate(null)}>Show all archived wars</button></div>
+        :<div className="empty"><Search size={22}/><p>No matching conflicts</p><button className="link" onClick={reset}>Clear filters</button></div>)}
+      {!active&&!query&&day===null&&<div className="archive-blurb">Select a date to see which conflicts were underway. Choose a war to open its replay.</div>}
     </div>
     <div className="catalog-foot"><a href={route(simulation)} className="demo-link" onClick={navigate(()=>store().select(simulation))}><Mini kind="airforce" size={40}/><span><b>Explore simulation</b><small>Fictional conflict · Orion Strait</small></span><CirclePlay size={22}/></a></div>
   </>

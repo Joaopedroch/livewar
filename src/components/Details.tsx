@@ -237,6 +237,7 @@ function Scenarios({live}:{live?:LiveState}){
   </section>
 }
 export function Details({c}:{c:Conflict}){
+  const backToArchive=useStore(s=>s.page==='archive')
   const now=useNow(),replay=useStore(s=>s.replay)
   const cursor=useStore(s=>s.time)
   const time=replay?cursor:now
@@ -259,7 +260,7 @@ export function Details({c}:{c:Conflict}){
   const header=c.shortOperation?dateOf(c.start)+' · 1 day':c.emerging?dateOf(c.start)+(c.id==='cuba'?' · Strike order ':' · Reported start ')+atUTC(Date.parse(c.start))+' UTC':archive?dateOf(c.start)+' – '+dateOf(c.end!):sim?'Fictional conflict · '+dateOf(c.start):anchor+(c.precision==='approximate'?'≈ ':'')+dateOf(c.start)
   return <>
     <div className="detail-top row-between">
-      <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{archive?'Archive':'All conflicts'}</button>
+      <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{backToArchive?'Archive':'All conflicts'}</button>
       <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true,expanded:false})}><PanelLeftClose size={18}/></button>
     </div>
     <div className="identity"><Flags c={c}/><div><h1>{c.name}</h1><p>{c.history?.regional&&replay?'Armed groups and state forces':c.parties.join(' · ')}</p></div></div>

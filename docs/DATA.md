@@ -22,6 +22,8 @@ Run `python3 scripts/colombia.py` to refresh the regional section of the existin
 
 ## Historical maps
 
+The [archive expansion plan](ARCHIVE-IMPORT.md) lists potential additions and their source coverage separately from the published replays.
+
 Each event includes its references. The date for a battle or political decision follows its source's calendar. Local dates can differ across the international date line. The archive highlights milestones. Event counts measure selected records.
 
 | Replay | Clock and coverage | References |

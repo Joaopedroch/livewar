@@ -4,15 +4,31 @@ import bbox from '@turf/bbox'
 import {clamp} from '../../shared/time'
 import {openingPhase,havana} from '../simulation/airOpening'
 import {store,isSmall} from '../app/store'
+import {archiveRows} from '../app/archive'
 import {landmark,type Bounds} from '../simulation/comparison'
 import {mapsAt} from '../../shared/territory'
 import places from '../../data/historical/places.json'
 export const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
 export const HOME:LonLat=[-24,26.5]
+function archiveCenter():LonLat{
+  const {archiveDate,query}=store()
+  const rows=archiveRows(archiveDate,query)
+  if(archiveDate===null&&!query.trim()||!rows.length)return [-10,5]
+  // Give an archived campaign the near hemisphere, even when it overlaps
+  // a series on another continent. Keep the whole globe in view.
+  if(rows.length===1||rows[0].mode==='archive')return rows[0].center
+  return [25,22]
+}
 export function padding(w:number,h:number,selected=store().selected){
   const small=isSmall()
   const left=small||store().collapsed?0:Math.round(clamp(w*.256,318,370))+36
   const focused=store().focus
+  if(!selected&&store().page==='archive'){
+    const side=small&&w>=555&&h<=520
+    const sheet=small&&!store().collapsed&&!side?Math.min(h*.45,376):0
+    const bottom=Math.min(Math.max(0,h-110),Math.round(sheet+store().eraHeight+(small?13:22)))
+    return {left:side&&!store().collapsed?274:Math.min(left,Math.max(0,w-74)),right:small&&!side?0:56,top:Math.min(small?46:50,Math.max(0,h-bottom-90)),bottom}
+  }
   if(store().clip){
     const base=small||store().collapsed?0:left
     const right=small?30:62
@@ -50,7 +66,8 @@ export function earthZoom(w:number,h:number,lat=HOME[1]){
   const p=padding(w,h,null)
   const r=Math.min((w-p.left-p.right)*(isSmall()?.466:.432),(h-p.bottom-p.top)*(isSmall()?.47:.414))
   const v=r/(1.5*Math.max(1,h))
-  return Math.log2(Math.max(100,r*(v+Math.sqrt(1+v*v)))*Math.cos(lat*Math.PI/180)*2*Math.PI/512)
+  const min=store().page==='archive'?38:100
+  return Math.log2(Math.max(min,r*(v+Math.sqrt(1+v*v)))*Math.cos(lat*Math.PI/180)*2*Math.PI/512)
 }
 export function theaterZoom(w:number,h:number,c:Conflict,zoom?:number){
   const pad=padding(w,h)
@@ -111,7 +128,8 @@ export function cameraTarget(w:number,h:number,c:Conflict|null,jump:Jump){
   }
   const view=c?.views?.find(v=>v.id===store().view)
   const area=jump&&c?.views?campaignTarget(c,jump==='campaign'):undefined
-  return {center:area?.center??view?.center??c?.center??HOME,zoom:c?theaterZoom(w,h,c,area?.zoom):earthZoom(w,h),pitch:c?.views?12:c?(isSmall()?26:35):0,bearing:0,padding:padding(w,h,c)}
+  const center=area?.center??view?.center??c?.center??(store().page==='archive'?archiveCenter():HOME)
+  return {center,zoom:c?theaterZoom(w,h,c,area?.zoom):earthZoom(w,h,center[1]),pitch:c?.views?12:c?(isSmall()?26:35):0,bearing:0,padding:padding(w,h,c)}
 }
 export function home(map:MapGL,c:Conflict|null,ms=1550,jump:Jump=null){
   const target=cameraTarget(map.getContainer().clientWidth,map.getContainer().clientHeight,c,jump)
