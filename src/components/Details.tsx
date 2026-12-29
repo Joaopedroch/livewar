@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Map as MapIcon, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
+import {Code2,ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Map as MapIcon, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
 import {claimTabs,conciseHeadline,sourceFigures,groupedReports,reportKey,commonHeadline,reportLabel} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
@@ -14,6 +14,7 @@ import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
 import {havana,openingPhase} from '../simulation/airOpening'
 import {Countries} from './Countries'
+import {EmbedSheet} from './Embed'
 import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
@@ -284,7 +285,7 @@ export function Details({c}:{c:Conflict}){
     const reading=measure(c,records,articles,currentTick)
     return {events:records.slice(-72),articles:articles.slice(0,144),reading,lastCheck:currentTick,seq:currentTick,outlook:weightedOutlook(c,reading,records,articles,currentTick)??undefined}
   },[sim,c,currentTick,logged])
-  const panel=useStore(s=>s.panel)
+  const panel=useStore(s=>s.panel),[embedding,setEmbedding]=useState(false)
   const content=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(c.mode!=='archive')content.current?.scrollTo(0,0)},[panel,replay,c])
   const anchor=c.history?.regional?'Marquetalia · ':c.history||c.basis==='UCDP episode threshold'?'Tracked episode · ':'Since '
@@ -292,8 +293,10 @@ export function Details({c}:{c:Conflict}){
   return <>
     <div className="detail-top row-between">
       <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{backToArchive?'Archive':'All conflicts'}</button>
-      <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true,expanded:false})}><PanelLeftClose size={18}/></button>
+      <span className="detail-actions">{!sim&&<button className="plain-btn" title="Embed this map on another site" aria-label="Embed this map" onClick={()=>setEmbedding(true)}><Code2 size={18}/></button>}
+      <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true,expanded:false})}><PanelLeftClose size={18}/></button></span>
     </div>
+    {embedding&&<EmbedSheet c={c} close={()=>setEmbedding(false)}/>}
     <div className="identity"><Flags c={c}/><div><h1>{c.name}</h1><p>{c.history?.regional&&replay?'Armed groups and state forces':c.parties.join(' · ')}</p></div></div>
     <div className="clock-area">
       <button className="anchor" onClick={()=>store().set({section:'sources'})} title={c.basis+' · See date precision'}>{replay&&!archive?<><History size={13}/>Replay · {dateOf(time)}</>:header}<Info size={13}/></button>

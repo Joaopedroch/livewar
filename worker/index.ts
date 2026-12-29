@@ -1,5 +1,5 @@
 import {presentEnglish} from './translation/display'
-import {formPaths,lookup,paths,route} from '../shared/routes'
+import {embedded,formPaths,lookup,paths,route} from '../shared/routes'
 import {renderPage,sitemap,robots} from '../shared/pages'
 import {releaseAsset} from '../shared/release'
 import type {WarEvent} from '../shared/types'
@@ -39,6 +39,14 @@ app.get('*',async c=>{
   const url=new URL(c.req.url)
   if(url.pathname.startsWith('/api/'))return json({error:'Unknown route'},404)
   const path=url.pathname.replace(/\/+$/,'')||'/'
+  const framed=embedded(path)
+  if(framed){
+    const shell=await c.env.ASSETS.fetch(new URL('/',url))
+    if(!shell.ok)return shell
+    // Any site may frame the embed. The canonical link points at the full page.
+    return c.html(renderPage(await shell.text(),route(framed)),200,{'Cache-Control':'no-cache,must-revalidate',
+      'X-Robots-Tag':'noindex','Content-Security-Policy':'frame-ancestors *','Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff'})
+  }
   const conflict=lookup(path)
   const canonical=conflict?route(conflict):path==='/index.html'?'/':path
   if(!paths.includes(canonical)&&!formPaths.includes(canonical)){

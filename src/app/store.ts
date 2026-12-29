@@ -1,7 +1,7 @@
 import {create} from 'zustand'
 import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
 import {havana,openingEvent} from '../simulation/airOpening'
-import {lookup,route,formPaths} from '../../shared/routes'
+import {lookup,route,formPaths,embedded} from '../../shared/routes'
 import {parseBlocs,pickBloc} from '../../shared/blocs'
 import {archive,monitored} from '../../shared/catalog'
 import {archivePath,parseEraDate} from '../../shared/era'
@@ -26,7 +26,7 @@ type Action='zoomIn'|'zoomOut'|'campaign'|'locate'|'home'|'north'|'focus'|'clip'
 interface Store{
   selected:Conflict|null; page:Page; panel:Panel; collapsed:boolean; expanded:boolean; hovered:string|null; query:string
   archiveDate:number|null; setArchiveDate:(day:number|null,write?:boolean)=>void; eraHeight:number
-  hide:StatusKind[]; period:Period
+  hide:StatusKind[]; period:Period; embed:boolean
   section:Section; blocs:string[]; toggleBloc:(id:string)=>void; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   atlas:ReplayAtlas|null; comparison:Comparison|null; compareMaps:(id:string|null,time?:number,write?:boolean)=>void
   view:string; switchView:(id:string,at?:number)=>void
@@ -37,7 +37,7 @@ interface Store{
   seek:(t:number,play?:boolean)=>void; goLive:()=>void; action:(what:Action)=>void; showEvent:(e:WarEvent)=>void
 }
 export const useStore=create<Store>((set,get)=>({
-  selected:null,hide:[],period:'all',page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
+  selected:null,hide:[],period:'all',embed:false,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   archiveDate:null,eraHeight:0,
@@ -135,6 +135,13 @@ export const store=useStore.getState
 export function openRoute(){
   const legacy=location.hash.startsWith('#/')
   const url=legacy?new URL(location.hash.slice(1),location.origin):new URL(location.href)
+  const framed=embedded(url.pathname.replace(/\/+$/,''))
+  if(framed){
+    // The embed keeps its own address. The page around it owns the history.
+    store().select(framed,undefined,false)
+    store().set({embed:true,collapsed:true})
+    return
+  }
   const path=url.pathname.replace(/\/+$/,'')||'/'
   const c=lookup(path)??null
   const archiveDate=path==='/archive'?parseEraDate(url.searchParams.get('date')):null
