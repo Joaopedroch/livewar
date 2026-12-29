@@ -22,12 +22,18 @@ export function paintTheme(map:MapGL,lights=true){
   for(const id of ['countries','city-names','replay-names']){
     set(id,'text-color',id==='countries'?muted:text);set(id,'text-halo-color',halo)
   }
-  // Street level is drawn for the dark theme; the light theme recolors the large areas.
-  set('street-base','background-color',day?'#e9ebe6':'#1f2224')
+  // Street level uses the same neutral land, with areas only a step apart.
+  set('street-base','background-color',token('land'))
   set('street-water','fill-color',token('ocean'));set('street-shore','line-color',token('coast'))
-  set('street-river','line-color',token('low'));set('street-borders','line-color',token('border'))
-  set('street-buildings','fill-extrusion-color',day?'#c3c6c0':'#55585a')
-  for(const id of ['street-cover','street-landuse','street-park'])set(id,'fill-opacity',day?.12:.28)
+  set('street-river','line-color',token('ocean'));set('street-borders','line-color',token('border'))
+  set('street-buildings','fill-extrusion-color',day?'#d6d8d3':'#46494b')
+  set('street-cover','fill-color',day?'#e2e4df':'#303234')
+  set('street-landuse','fill-color',day?'#e6e7e3':'#3a3c3e')
+  set('street-park','fill-color',day?'#dcdfd9':'#2e3231')
+  for(const id of ['street-cover','street-landuse','street-park'])set(id,'fill-opacity',.7)
+  const roads:[string,string,string][]=[['path','#c4c7c2','#4a4d4f'],['local','#b5b8b3','#56595b'],['primary','#9a9e99','#6d7072'],['highway','#7f837f','#8a8d8c']]
+  for(const [id,lit,dim] of roads){set('street-'+id,'line-color',day?lit:dim);set('street-'+id+'-edge','line-color',token('land'))}
+  set('street-rail','line-color',token('coast'))
   for(const {id,type} of map.getStyle().layers)if(id.startsWith('street-')&&type==='symbol'){
     set(id,'text-color',text);set(id,'text-halo-color',halo)
   }

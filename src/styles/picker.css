@@ -39,7 +39,7 @@
 .current .pick-detail{color:var(--text)}
 .pick-flags{display:flex;width:27px;align-items:center;flex:none}
 .pick-flags img{border-radius:50%;width:20px;height:20px;object-fit:cover;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 8%,transparent)}
-.pick-flags img+img{width:14px;height:14px;margin:6px 0 0 -7px;box-shadow:0 0 0 1px #151e2f}
+.pick-flags img+img{width:14px;height:14px;margin:6px 0 0 -7px;box-shadow:0 0 0 1px var(--line)}
 .pick-empty{padding:18px 14px;text-align:center;color:var(--muted);font-size:13px}
 @media(max-width:760px),(pointer:coarse){
   .pick-popup .pick-query input{font-size:16px}

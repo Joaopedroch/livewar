@@ -1,4 +1,4 @@
-.detail{--sub:#a4b0c1}
+.detail{--sub:var(--muted)}
 .detail-top{padding:14px var(--pad) 0}
 .back{font-size:13px;font-weight:510;color:var(--muted);gap:4px;padding-block:6px;margin-left:-4px}
 .back:hover{color:var(--text)}
