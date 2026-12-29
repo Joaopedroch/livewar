@@ -9,6 +9,7 @@ import {dateOf,elapsed} from '../../shared/time'
 import {level,levels} from '../../worker/intelligence/escalation'
 import {useNow} from '../app/clock'
 import type {Conflict} from '../../shared/types'
+import {PanelGrip} from './PanelGrip'
 import {Details} from './Details'
 import {SearchSelect,optionsOf} from './SearchSelect'
 function navigate(action:()=>void){
@@ -102,12 +103,10 @@ function Catalog(){
 }
 export function Sidebar(){
   const sel=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed),expanded=useStore(s=>s.expanded)
-  const swipe=useRef(0)
   return <>
     {collapsed?<button title="Open panel" aria-label="Open panel" className="glass reopen" onClick={()=>store().set({collapsed:false,expanded:archiveDrawer()})}><PanelLeftOpen size={19}/>{sel?.mode==='archive'&&<span>{sel.name}</span>}</button>:
     <aside className={'rail glass '+(sel?'detail':'')+(expanded?' expanded':'')} aria-label={sel?'Conflict analysis':'Browse conflicts'}>
-      <button className="mobile grip" aria-label={expanded?'Reduce panel':'Expand panel'} onClick={()=>resizePanel(!expanded)}
-        onTouchStart={e=>swipe.current=e.touches[0].clientY} onTouchEnd={e=>{const dy=e.changedTouches[0].clientY-swipe.current;if(Math.abs(dy)>18)resizePanel(dy<0)}}><span/></button>
+      <PanelGrip expanded={expanded}/>
       {!sel&&<div className="rail-head"><Brand/><button title="Collapse panel" aria-label="Collapse panel" className="plain-btn" onClick={()=>store().set({collapsed:true,hovered:null})}><PanelLeftClose size={18}/></button></div>}
       {sel?<Details key={sel.id} c={sel}/>:<Catalog/>}
       <footer><a className="creator" href="https://tokens4humanity.com/" target="_blank" rel="noopener noreferrer" aria-label="Created by Tokens4Humanity">Created by <span><img src="/tokens.webp" alt="Tokens4Humanity"/></span></a><button onClick={()=>store().set({section:'alerts'})}><Bell size={14}/>Alert me</button></footer>
