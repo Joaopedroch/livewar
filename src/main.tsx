@@ -8,6 +8,7 @@ import './styles/detail.css'
 import './styles/timeline.css'
 import './styles/archive.css'
 import './styles/era.css'
+import './styles/insight.css'
 // Preserve a deliberate switch to text while the entry module was downloading.
 if(!document.documentElement.hasAttribute('data-text-view')){
   // Resolve deep links before the first React frame and the first map request.

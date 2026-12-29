@@ -15,6 +15,8 @@ import {countryName} from './Blocs'
 import {blocColors} from '../globe/layers/blocs'
 import {partyTo,blocById} from '../../shared/blocs'
 import {SearchSelect,optionsOf} from './SearchSelect'
+import {SinceVisit,TrendTabs,TrendTag,type TrendFilter} from './Insights'
+import {trendOf} from '../../shared/insight'
 function navigate(action:()=>void){
   return (e:MouseEvent<HTMLAnchorElement>)=>{
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return
@@ -35,14 +37,14 @@ function Item({c}:{c:Conflict}){
     onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}>
     <Flags c={c}/>
     <span className="item-text"><b>{c.name}</b>
-      <span title={active?c.basis+' · '+dateOf(c.start):undefined}>{active?<>{c.precision==='approximate'?'≈ ':''}{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:archivePeriod(c)}</span>
+      <span title={active?c.basis+' · '+dateOf(c.start):undefined}>{active?<>{c.precision==='approximate'?'≈ ':''}{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:archivePeriod(c)}{active&&!c.emerging&&<TrendTag values={c.trend}/>}</span>
       {ties.map(t=><span key={t.bloc} className="bloc-tag"><i style={{background:blocColors[chosen.indexOf(t.bloc)]}}/>{t.codes.map(countryName).join(', ')} {t.codes.length>1?'are parties':'is a party'}</span>)}</span>
     {active&&c.emerging?<span className="item-viz"><span className="developing">Developing</span>{!pending&&<Score value={score}/>}</span>:active?<span className="item-viz" title={'Escalation '+score+' / 100 · '+level(score).name+' · 30-day UCDP activity through '+dateOf(c.asOf)}><Spark values={c.trend} score={score}/><Score value={score}/></span>:<ChevronRight size={16}/>}
   </a>
 }
 function Catalog(){
   const page=useStore(s=>s.page),query=useStore(s=>s.query),readings=useStore(s=>s.readings)
-  const [filter,setFilter]=useState(false),[region,setRegion]=useState('All regions'),[band,setBand]=useState('All levels'),[sort,setSort]=useState('Escalation')
+  const [filter,setFilter]=useState(false),[region,setRegion]=useState('All regions'),[band,setBand]=useState('All levels'),[sort,setSort]=useState('Escalation'),[trend,setTrend]=useState<TrendFilter>('all')
   const active=page==='active'
   const day=useStore(s=>s.archiveDate),historical=useArchiveRows()
   // Load flags and rankings in parallel. Don't briefly offer rows that move
@@ -71,12 +73,12 @@ function Catalog(){
     window.addEventListener('keydown',key);window.addEventListener('pointerdown',hide)
     return ()=>{window.removeEventListener('keydown',key);window.removeEventListener('pointerdown',hide)}
   },[])
-  useEffect(()=>{list.current?.scrollTo(0,0)},[region,band,sort,query,page,day])
-  const rows=active?monitored.filter(c=>matchesConflict(c,query)&&(region==='All regions'||c.region===region)&&(band==='All levels'||level(readings[c.id].score).name===band)):historical
+  useEffect(()=>{list.current?.scrollTo(0,0)},[region,band,sort,query,page,day,trend])
+  const rows=active?monitored.filter(c=>matchesConflict(c,query)&&(region==='All regions'||c.region===region)&&(band==='All levels'||level(readings[c.id].score).name===band)&&(trend==='all'||trendOf(c.trend).kind===trend)):historical
   if(active)rows.sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Duration'?a.start.localeCompare(b.start):(Number(!!b.emerging)-Number(!!a.emerging))||readings[b.id].score-readings[a.id].score)
-  const altered=region!=='All regions'||band!=='All levels'||sort!=='Escalation'
+  const altered=region!=='All regions'||band!=='All levels'||sort!=='Escalation'||trend!=='all'
   const pending=active&&connecting&&waitForScores&&!query&&!altered
-  const reset=()=>{setRegion('All regions');setBand('All levels');setSort('Escalation');store().set({query:''});setFilter(false)}
+  const reset=()=>{setTrend('all');setRegion('All regions');setBand('All levels');setSort('Escalation');store().set({query:''});setFilter(false)}
   return <>
     <div className="tabs" role="group" aria-label="Map views">
       <a href="/" aria-current={active?'page':undefined} onClick={navigate(()=>change('active'))}><Globe2/>Active</a>
@@ -97,7 +99,9 @@ function Catalog(){
     <div className="catalog-title"><h1 aria-live="polite">{active?'Active conflicts':day===null?'Historical wars':'Wars on '+dateOf(day)}</h1>
       {!active&&<button className="sort-caption" onClick={()=>store().set({section:'coverage'})}>Coverage</button>}
       {active&&<button onClick={()=>store().set({section:'sources'})} title="How escalation is calculated" className="sort-caption">Escalation</button>}</div>
+    {active&&<TrendTabs value={trend} onChange={setTrend}/>}
     <div className="catalog-list" ref={list} aria-busy={pending}>
+      {active&&!query&&!altered&&<SinceVisit/>}
       {pending&&<div className="boot-rows" aria-hidden/>}
       {rows.map(c=><Item key={c.id} c={c}/>)}
       {!rows.length&&(!active&&!query.trim()&&day!==null

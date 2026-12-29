@@ -8,6 +8,7 @@ import {archivePath,parseEraDate} from '../../shared/era'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
 import {baseline} from '../../worker/intelligence/escalation'
 import {clamp} from '../../shared/time'
+import type {StatusKind,Period} from '../../shared/insight'
 import {pairForMap,replayPath,type ReplayAtlas,type Comparison} from '../simulation/comparison'
 export const isSmall=()=>window.matchMedia('(max-width: 760px)').matches
 const shortScreen=()=>window.matchMedia('(max-height: 590px)').matches
@@ -25,6 +26,7 @@ type Action='zoomIn'|'zoomOut'|'campaign'|'locate'|'home'|'north'|'focus'|'clip'
 interface Store{
   selected:Conflict|null; page:Page; panel:Panel; collapsed:boolean; expanded:boolean; hovered:string|null; query:string
   archiveDate:number|null; setArchiveDate:(day:number|null,write?:boolean)=>void; eraHeight:number
+  hide:StatusKind[]; period:Period
   section:Section; blocs:string[]; toggleBloc:(id:string)=>void; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   atlas:ReplayAtlas|null; comparison:Comparison|null; compareMaps:(id:string|null,time?:number,write?:boolean)=>void
   view:string; switchView:(id:string,at?:number)=>void
@@ -35,7 +37,7 @@ interface Store{
   seek:(t:number,play?:boolean)=>void; goLive:()=>void; action:(what:Action)=>void; showEvent:(e:WarEvent)=>void
 }
 export const useStore=create<Store>((set,get)=>({
-  selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
+  selected:null,hide:[],period:'all',page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   archiveDate:null,eraHeight:0,
@@ -86,7 +88,7 @@ export const useStore=create<Store>((set,get)=>({
     const now=Date.now(),start=c?Date.parse(c.start):now,finish=c?.end?Date.parse(c.end):now
     const time=replay?clamp(at??start,start,finish):now
     const view=write?'all':c?.views?.find(v=>v.id===new URLSearchParams(location.search).get('view'))?.id??'all'
-    set({selected:c,page,view,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
+    set({selected:c,hide:[],period:'all',page,view,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
       archiveDate,query:write&&page==='archive'?s.query:'',focus:null,clip:null,playing:playDemo,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
     if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?archivePath(archiveDate):'/')
   },

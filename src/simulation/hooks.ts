@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef} from 'react'
+import type {StatusKind} from '../../shared/insight'
 import {useStore,store} from '../app/store'
 import {havana,openingEvent,reconcileOpening} from './airOpening'
 import {droneEvent} from './eventReplay'
@@ -32,13 +33,15 @@ export function useTheater(){
   },[c,ready,events,updates])
   useEffect(()=>advanceRealOrReplay(),[])
 }
-export function useEvents(){
-  const events=useStore(s=>s.events),view=useStore(s=>s.view)
+export function useEvents(all=false){
+  const events=useStore(s=>s.events),view=useStore(s=>s.view),hide=useStore(s=>s.hide)
   // A stale Worker or an old D1 sample cannot introduce a second storyline.
   const updates=useStore(s=>s.selected&&s.selected.mode!=='simulation'?s.live[s.selected.id]?.events:undefined)
   return useMemo(()=>{
     const combined=merged(events,updates)
     const list=combined[0]?.conflictId==='cuba'?reconcileOpening(combined):combined
-    return view==='all'?list:list.filter(e=>!e.theater||e.theater===view)
-  },[events,updates,view])
+    // Status chips hide claims of that status everywhere: list, map and timeline.
+    const shown=hide.length&&!all?list.filter(e=>!hide.includes(e.status as StatusKind)):list
+    return view==='all'?shown:shown.filter(e=>!e.theater||e.theater===view)
+  },[events,updates,view,hide,all])
 }
