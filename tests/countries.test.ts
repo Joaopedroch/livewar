@@ -86,6 +86,28 @@ it('names a head of state only when the name resolves and the term is current',(
   expect(heads(holder('UA','Former',{until:term('2019-05-20T00:00:00Z')}),holder('UA','Current',{until:term('2029-05-20T00:00:00Z')})))
     .toMatchObject([{value:'Current'}])
 })
+it('withdraws a governing council when it dissolves even if the term has no end date',async()=>{
+  const {env}=await fixture()
+  const at=Date.parse('2026-02-07T00:00:00Z')
+  const council=holder('HT','Transitional Presidential Council',{
+    since:term('2024-04-25T00:00:00Z'),dissolved:term(new Date(at).toISOString())
+  })
+  const load=async(url:string)=>{
+    if(!url.includes('wikidata.org'))return sources(url)
+    const query=new URL(url).searchParams.get('query')??''
+    const included=query.split('WHERE')[0].includes('?dissolved')&&query.includes('wdt:P576 ?dissolved')
+    return Response.json({results:{bindings:[included?council:{...council,dissolved:undefined}]}})
+  }
+  const read=async()=>{
+    const res=await worker.fetch(new Request('https://livewar.org/api/countries?codes=ht'),env,{} as ExecutionContext)
+    const body=await res.json() as {countries:{facts:Record<string,unknown>}[]}
+    return body.countries[0].facts.head
+  }
+  await refreshCountries(env,at-1,load)
+  expect(await read()).toMatchObject({value:'Transitional Presidential Council'})
+  await refreshCountries(env,at,load)
+  expect(await read()).toBeUndefined()
+})
 it('drops a stored head of state that can no longer be verified',async()=>{
   const {env}=await fixture()
   await refreshCountries(env,1000,async url=>sources(url))

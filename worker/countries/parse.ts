@@ -34,6 +34,7 @@ export function parseWikidata(body:any,now:number):Reading[]{
     if(!r)rows.set(code,r={url:String(b.c.value).replace('http://www.wikidata.org/entity/','https://www.wikidata.org/wiki/'),capital:new Set(),head:new Map(),established:[]})
     if(b.capitalLabel)r.capital.add(b.capitalLabel.value)
     const current=!b.died&&!(Date.parse(b.since?.value)>now)&&!(Date.parse(b.until?.value)<=now)
+      &&!(Date.parse(b.dissolved?.value)<=now)
     if(b.headLabel&&current)r.head.set(b.headLabel.value,b.since?Number(b.since.value.slice(0,4)):undefined)
     if(b.inception){
       const event=[b.subjectLabel,b.contextLabel,b.causeLabel].map(l=>l?.value).find(l=>l&&named(l))

@@ -6,14 +6,15 @@ type Get=(url:string)=>Promise<Response>
 const get:Get=url=>fetch(url,{headers:{Accept:'application/json','User-Agent':'LiveWar/0.1 (https://livewar.org)'},signal:AbortSignal.timeout(45000)})
 const codes=Object.keys(countries)
 // Many names on Wikidata exist only under the multilingual "mul" label.
-const query=`SELECT ?code ?c ?capitalLabel ?inception ?subjectLabel ?contextLabel ?causeLabel ?headLabel ?since ?until ?died WHERE {
+const query=`SELECT ?code ?c ?capitalLabel ?inception ?subjectLabel ?contextLabel ?causeLabel ?headLabel ?since ?until ?died ?dissolved WHERE {
   VALUES ?code {${codes.map(c=>'"'+c.toUpperCase()+'"').join(' ')}}
   ?c wdt:P297 ?code .
   OPTIONAL{?c wdt:P36 ?capital}
   OPTIONAL{?c p:P571 ?i . ?i ps:P571 ?inception; a wikibase:BestRank .
     OPTIONAL{?i pq:P805 ?subject} OPTIONAL{?i pq:P4649 ?context} OPTIONAL{?i pq:P1478 ?cause}}
   OPTIONAL{?c p:P35 ?s . ?s ps:P35 ?head; a wikibase:BestRank .
-    OPTIONAL{?s pq:P580 ?since} OPTIONAL{?s pq:P582 ?until} OPTIONAL{?head wdt:P570 ?died}}
+    OPTIONAL{?s pq:P580 ?since} OPTIONAL{?s pq:P582 ?until} OPTIONAL{?head wdt:P570 ?died}
+    OPTIONAL{?head wdt:P576 ?dissolved}}
   SERVICE wikibase:label{bd:serviceParam wikibase:language "en,mul".}
 }`
 function requests(now:number){

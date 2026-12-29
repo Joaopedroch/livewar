@@ -121,7 +121,7 @@ The [Tokens4Humanity](https://tokens4humanity.com/) wordmark in `public/tokens.w
 
 ## Country cards
 
-The Countries tab of a monitored conflict shows facts collected once a day by the Worker and kept in D1. Each value shows its source and the date it was checked, and a source that fails keeps its last value and check date. A head of state is shown only when the name resolves, the term has not ended and the person is not recorded as dead; a value Wikidata can no longer confirm is withdrawn. Zero values are treated as missing.
+The Countries tab of a monitored conflict shows facts collected once a day by the Worker and kept in D1. Each value shows its source and the date it was checked, and a source that fails keeps its last value and check date. The card withdraws an officeholder when Wikidata reports an unresolved name, a future or ended term, a death or a dissolved governing body. Zero values are treated as missing.
 
 | Fact | Source | Terms |
 | --- | --- | --- |
