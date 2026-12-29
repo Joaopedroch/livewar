@@ -18,7 +18,8 @@ export const slugs:Record<string,string>={
   kashmir:'kashmir-132',kenya:'north-east-kenya-133',car:'central-african-republic-134',
   benin:'northern-benin-135',mexico:'mexico-cartels-136',ecuador:'ecuador-137',
   venezuela:'usa-venezuela-201',gulf:'gulf-war-202',falklands:'falklands-malvinas-203',
-  ww1:'world-war-i-204',ww2:'world-war-ii-205',vietnam:'vietnam-war-206',strait:'orion-strait-simulation'
+  ww1:'world-war-i-204',ww2:'world-war-ii-205',vietnam:'vietnam-war-206',
+  korea:'korean-war-207',angola:'angolan-civil-war-208',bosnia:'bosnian-war-209',strait:'orion-strait-simulation'
 }
 export const site='https://livewar.org'
 export const route=(c:Conflict|string)=>'/'+slugs[typeof c==='string'?c:c.id]

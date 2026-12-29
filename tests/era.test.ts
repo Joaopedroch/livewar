@@ -33,7 +33,9 @@ describe('Archive date selection',()=>{
       expect(coversDay(c,start)).toBe(true)
       expect(coversDay(c,finish)).toBe(true)
       expect(coversDay(c,finish+DAY)).toBe(false)
-      expect(coversDay({start:c.start},finish+DAY)).toBe(false)
+      expect(coversDay({start:c.start,mode:'archive'},finish+DAY)).toBe(false)
+      expect(coversDay({...c,mode:'monitored'},start)).toBe(false)
+      expect(coversDay({...c,mode:'simulation'},start)).toBe(false)
     }
   })
 })

@@ -2,7 +2,7 @@ import {formPaths,pageInfo,route} from '../../shared/routes'
 import {archivePath} from '../../shared/era'
 import {useLive} from './live'
 import {useTheater} from '../simulation/hooks'
-import {useEffect} from 'react'
+import {useEffect,type CSSProperties} from 'react'
 import {Globe} from '../globe/Globe'
 import {Controls} from '../components/Controls'
 import {Timeline} from '../components/Timeline'
@@ -17,6 +17,7 @@ export function App(){
   const collapsed=useStore(s=>s.collapsed),chosen=useStore(s=>s.selected),replay=useStore(s=>s.replay)
   const inClip=useStore(s=>!!s.clip)
   const page=useStore(s=>s.page),section=useStore(s=>s.section)
+  const eraHeight=useStore(s=>s.page==='archive'&&!s.selected?s.eraHeight:0)
   useEffect(()=>{
     const update=()=>{
       let path=chosen?route(chosen):page==='archive'?'/archive':'/'
@@ -55,7 +56,8 @@ export function App(){
     window.addEventListener('popstate',openRoute);window.addEventListener('keydown',escape,true)
     return ()=>{window.removeEventListener('popstate',openRoute);window.removeEventListener('keydown',escape,true)}
   },[])
-  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')}>
+  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')}
+    style={eraHeight?{'--era-height':eraHeight+'px'} as CSSProperties:undefined}>
     <Globe/><Controls/><Sidebar/>
     {chosen&&<><MapContext c={chosen}/><Timeline key={chosen.id} c={chosen}/></>}
     {!chosen&&page==='archive'&&<Era/>}

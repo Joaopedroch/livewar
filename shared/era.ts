@@ -10,8 +10,8 @@ export function parseEraDate(value:string|null,now=Date.now()){
   const day=Date.parse(value)
   return day>=eraStart&&day<=dayFloor(now)&&eraDate(day)===value?day:null
 }
-export function coversDay(c:Pick<Conflict,'start'|'end'>,day:number){
-  return !!c.end&&Date.parse(c.start)<day+DAY&&Date.parse(c.end)>=day
+export function coversDay(c:Pick<Conflict,'start'|'end'|'mode'>,day:number){
+  return c.mode==='archive'&&!!c.end&&Date.parse(c.start)<day+DAY&&Date.parse(c.end)>=day
 }
 export function eraDayAt(fraction:number,end:number){
   return eraStart+Math.round(clamp(fraction)*(dayFloor(end)-eraStart)/DAY)*DAY

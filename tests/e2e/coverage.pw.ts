@@ -23,3 +23,14 @@ test('unrecorded intervals retain elapsed time and link directly to the next rec
   await page.locator('.track-ends .gap').click()
   await expect(page.locator('.timeline-date')).toContainText('18 Jan 2019')
 })
+
+test('a sparse archive keeps its original dates and links to the next milestone',async({page})=>{
+  await page.goto('/angolan-civil-war-208?t='+Date.parse('1985-01-01'),{waitUntil:'domcontentloaded'})
+  await expect(page.locator('.timeline-date')).toContainText('1 Jan 1985')
+  await expect(page.locator('.track-ends')).toContainText('11 Nov 1975')
+  await expect(page.locator('.track-ends .gap')).toContainText('3 Oct 1987')
+  await page.locator('.track-ends .gap').click()
+  await expect(page.locator('.timeline-date')).toContainText('3 Oct 1987')
+  await expect(page.locator('.event-row.current')).toContainText('Lomba River')
+  await expect(page.locator('.track-ends .gap')).toHaveCount(0)
+})

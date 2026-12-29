@@ -24,7 +24,13 @@ function Compare({e}:{e:WarEvent}){
 }
 function sourceName(u:string){
   const name=new URL(u).hostname.replace(/^www\./,'')
-  const sources:Record<string,string>={'airandspaceforces.com':'Air & Space Forces Magazine','straitstimes.com':'The Straits Times','swissinfo.ch':'EFE via SWI swissinfo.ch','cbsnews.com':'CBS News','canalcaribe.icrt.cu':'Canal Caribe','apnews.com':'Associated Press','diariodecuba.com':'Diario de Cuba','aljazeera.com':'Al Jazeera','theguardian.com':'The Guardian','nyt.com':'The New York Times','nytimes.com':'The New York Times','dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio','tn.com.ar':'Todo Noticias','abcnews.com':'ABC News'}
+  const sources:Record<string,string>={'airandspaceforces.com':'Air & Space Forces Magazine','straitstimes.com':'The Straits Times','swissinfo.ch':'EFE via SWI swissinfo.ch','cbsnews.com':'CBS News','canalcaribe.icrt.cu':'Canal Caribe','apnews.com':'Associated Press','diariodecuba.com':'Diario de Cuba','aljazeera.com':'Al Jazeera','theguardian.com':'The Guardian','nyt.com':'The New York Times','nytimes.com':'The New York Times','dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio','tn.com.ar':'Todo Noticias','abcnews.com':'ABC News',
+    'anzacportal.dva.gov.au':'Australian Department of Veterans’ Affairs','army.mil':'US Army','history.navy.mil':'US Naval History and Heritage Command',
+    'govinfo.gov':'US Government Publishing Office','digitallibrary.un.org':'UN Digital Library','unhcr.org':'UN Refugee Agency','peacemaker.un.org':'UN Peacemaker',
+    'peacekeeping.un.org':'UN Peacekeeping','sahistory.org.za':'South African History Online','scientiamilitaria.journals.ac.za':'Scientia Militaria',
+    'hrw.org':'Human Rights Watch','icty.org':'International Criminal Tribunal for the former Yugoslavia','ohr.int':'Office of the High Representative',
+    'the-independent.com':'The Independent','nato.int':'NATO'}
+  if(u.includes('Western_Bosnia,'))return 'Balkan Battlegrounds · Map 51'
   return sources[name]??name
 }
 function ExtraReports({e,seen}:{e:WarEvent;seen:Set<string>}){

@@ -81,12 +81,25 @@ describe('Historical map comparisons',()=>{
     ['ww1','marne','Château-Thierry','Paris'],
     ['ww1','amiens','Péronne','Amiens'],
     ['ww2','paris','Beauvais','Paris'],
-    ['ww2','normandy','Cherbourg','Le Havre']
+    ['ww2','normandy','Cherbourg','Le Havre'],
+    ['bosnia','jajce','Jajce','Banja Luka'],
+    ['angola','huambo','Huambo','Kuito']
   ])('locates the change at %s / %s without filling the whole theater',(id,key,gained,outside)=>{
     const pair=atlas(id).pairs.find(p=>p.id===key)!
     const affected=(name:string)=>pair.change!.features.some(f=>inside(towns[id][name],f))
     expect(affected(gained)).toBe(true)
     expect(affected(outside)).toBe(false)
+  })
+
+  it.each([
+    ['korea','south','1950-09-16'],
+    ['korea','central','1951-11-01'],
+    ['angola','central','1994-12-01'],
+    ['bosnia','west','1995-09-08']
+  ])('stops showing unsupported positions for %s / %s on %s',(id,theater,date)=>{
+    const maps=frames(id),end=Date.parse(date)
+    expect(mapsAt(maps,end-1,theater)).toHaveLength(1)
+    expect(mapsAt(maps,end,theater)).toHaveLength(0)
   })
 
   it('omits a comparison when one dated map is unavailable or from another front',()=>{

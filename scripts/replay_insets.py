@@ -81,6 +81,15 @@ def build():
     locator('okinawa', 'Okinawa', max(parts(clip((127.4, 25.9, 128.5, 27.1))), key=lambda p: p.area))
     locator('islands', 'Falklands / Malvinas', clip((-62.25, -53.1, -57.2, -50.6)))
 
+    # Use one peninsula outline. Today's demarcation would misrepresent 1950.
+    for key, title, codes in [('korea', 'Korea', ['PRK', 'KOR']),
+                              ('angola', 'Angola', ['AGO']), ('bosnia', 'Bosnia', ['BIH'])]:
+        outline = sh.union_all(countries[countries.ADM0_A3.isin(codes)].geometry.values)
+        locator(key, title, outline)
+        layer = dict(type='Feature', properties={'name': title},
+                     geometry=json.loads(sh.to_geojson(sh.set_precision(outline.simplify(.003), .0001))))
+        (HISTORY / (key+'.geojson')).write_text(json.dumps(layer, separators=(',', ':'))+'\n')
+
     for (war, _, _), note in NOTES.items():
         data = outlines[note['inset']]
         x, y = PLACES[war][note['place']]

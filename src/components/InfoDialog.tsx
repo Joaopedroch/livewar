@@ -5,6 +5,7 @@ import type {Conflict,Snapshot} from '../../shared/types'
 import {useEffect,useRef,useState} from 'react'
 import {X,ArrowLeft,ChevronRight,Download} from 'lucide-react'
 import {store,useStore,type Section} from '../app/store'
+import {archivePeriod,useArchiveRows} from '../app/archive'
 import {archive as campaigns,monitored,datasetDate} from '../../shared/catalog'
 import {dateOf,atUTC} from '../../shared/time'
 import {External} from './Shared'
@@ -23,7 +24,7 @@ function ComparisonSources({pair,frames}:{pair:Comparison;frames:Snapshot[]}){
         {f&&<External url={f.url}>{f.source}</External>}
       </div>
     })}
-    {pair.change&&<p>{pair.oneSided?'Stripes mark areas added on the later map. The earlier map leaves their control unresolved.':'Stripes mark the approximate ground between the two positions. Switch dates to see which side held it on each map.'}</p>}
+    {pair.change&&pair.id!=='huambo'&&<p>{pair.oneSided?'Stripes mark areas added on the later map. The earlier map leaves their control unresolved.':'Stripes mark the approximate ground between the two positions. Switch dates to see which side held it on each map.'}</p>}
     {pair.detail&&<p>{pair.detail}</p>}
     {pair.source&&<p><External url={pair.source[1]}>{pair.source[0]}</External></p>}
   </div>
@@ -46,9 +47,10 @@ function ArchiveMaps({c,frames}:{c:Conflict;frames:Snapshot[]}){
       {list(frames,true)}
     </details>
     <details className="method"><summary>How to read the map</summary>
-      <p>{c.id==='vietnam'?'The first map shows military zones. Later maps cover specific fronts and documented areas of control.':year?'The gold line follows a dated front or reference boundary. Blue and red indicate the opposing sides near it. The outer fades are visual guides.':'The colored areas show broad phases of the campaign. The gold line marks an approximate front.'} Unshaded areas have no control estimate.</p>
+      <p>{c.id==='vietnam'?'The first map shows military zones. Later maps cover specific fronts and documented areas of control.':c.id==='angola'?'The November 1975 briefing shows broad zones. Later shading covers Huambo only.':year||c.id==='korea'||c.id==='bosnia'?'The gold line follows a dated front or reference boundary. Blue and red indicate the opposing sides near it. The outer fades are visual guides.':'The colored areas show broad phases of the campaign. The gold line marks an approximate front.'} Unshaded areas have no control estimate.</p>
       <p>Compare maps holds the view still while you switch dates. The locator shows the campaign area and highlighted place. Select it to recenter.</p>
       <p>Each front changes on its own dates. Positions stay fixed until a new map or a gap. Select any event for its sources. Street detail and satellite imagery show modern geography.</p>
+      {c.id==='angola'&&<p>Huambo uses a 1992 city outline derived from <External url="https://geoservice.dlr.de/web/datasets/wsf_evo">World Settlement Footprint Evolution</External> © 2024 DLR under <External url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</External>.</p>}
       {!!year&&<p>{year} reference borders by <External url="https://github.com/aourednik/historical-basemaps">Historical Basemaps</External>. <a href={'/maps/historical/world_'+year+'.geojson'} download>GeoJSON</a> · <a href="/maps/historical/LICENSE.txt" target="_blank" rel="noreferrer">GPL 3.0</a></p>}
       <p><a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>
     </details>
@@ -66,7 +68,7 @@ function Methods(){
       <h3>Historical coverage</h3>
       <p>The archive covers {campaigns.length} completed wars and operations. Select a UTC date to find those underway that day, including their first and last days. Ongoing conflicts appear under Active.</p>
       <p>Each dot represents a conflict area. The dates follow the tracked episode and do not imply fighting every day. The globe uses present-day geography. Coverage is incomplete.</p>
-      {campaigns.map(war=><div key={war.id} className="source-row"><External url={war.source}>{war.name}</External><small>{dateOf(war.start)} – {dateOf(war.end!)}</small></div>)}
+      <button className="link" onClick={()=>store().set({section:'coverage'})}>Sources for this selection <ChevronRight size={14}/></button>
     </section>}
     {c&&<section>
       <h3>{c.name}</h3>
@@ -114,7 +116,24 @@ function Methods(){
   </>
 }
 type Gaps={through:string;unresolved:{id:string;label:string;count:number;last:string;reason:string}[]}
+function ArchiveCoverage({war}:{war?:Conflict}){
+  const rows=useArchiveRows()
+  const selection=war?[war]:rows
+  return <section>
+    <h3>Archive coverage</h3>
+    {selection.length?<p>Dates cover each completed campaign. Open an event or dated map in replay for its sources.</p>:<p>No archived wars match this selection.</p>}
+    {selection.map(c=><div key={c.id} className="source-row">
+      <div>{c.name}<small>{archivePeriod(c)}</small></div>
+      <External url={c.source}>Source</External>
+    </div>)}
+  </section>
+}
 function Coverage(){
+  const c=useStore(s=>s.selected),page=useStore(s=>s.page)
+  if(c?.mode==='archive'||!c&&page==='archive')return <ArchiveCoverage war={c??undefined}/>
+  return <ReportingCoverage/>
+}
+function ReportingCoverage(){
   const [gaps,setGaps]=useState<Gaps|null>(null)
   const c=useStore(s=>s.selected),live=useStore(s=>s.selected?s.live[s.selected.id]:undefined)
   useEffect(()=>{const cancel=new AbortController();fetch('/history/coverage.json',{signal:cancel.signal}).then(r=>r.json() as Promise<Gaps>).then(setGaps).catch(()=>{});return ()=>cancel.abort()},[])

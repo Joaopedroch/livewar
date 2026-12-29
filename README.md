@@ -20,20 +20,27 @@ Start at Marquetalia in 1964, inspect a [January 1988 record](https://livewar.or
 
 ## [Historical archive](https://livewar.org/archive)
 
+Archive shows only completed campaigns. Select a date to filter the globe and list together. On [1 May 1982](https://livewar.org/archive?date=1982-05-01) you can open Angola or the Falklands. [6 November 1994](https://livewar.org/archive?date=1994-11-06) shows Angola and Bosnia. Ongoing conflicts stay in [Active](https://livewar.org/).
+
 Choose **Compare maps** and switch between two dates without moving the camera. The gold line marks the front. Stripes show the approximate ground crossed between observations. On maps with only one side documented, the stripes show where coverage expanded. Select the key to open both sources.
 
 [![First Battle of the Marne in LiveWar. Stripes show the Allied advance east of Paris between 5 and 12 September 1914.](docs/marne.png)](https://livewar.org/world-war-i-204?compare=marne)
 
-The archive has 37 map comparisons and one timed operation. Scrub or play the timeline to return to the full replay. See [coverage and reconstruction notes](docs/DATA.md#historical-maps).
+The nine replays include 41 map comparisons and one timed operation. Scrub or play the timeline to return to the full replay. See [coverage and reconstruction notes](docs/DATA.md#historical-maps).
 
 | Campaign | Events | Dated maps | Try a comparison |
 | --- | ---: | ---: | --- |
 | [World War I](https://livewar.org/world-war-i-204) | 64 | 33 | [Marne](https://livewar.org/world-war-i-204?compare=marne) · [Amiens](https://livewar.org/world-war-i-204?compare=amiens) |
 | [World War II](https://livewar.org/world-war-ii-205) | 76 | 46 | [Paris](https://livewar.org/world-war-ii-205?compare=paris) · [Normandy](https://livewar.org/world-war-ii-205?compare=normandy) |
+| [Korean War](https://livewar.org/korean-war-207) | 29 | 5 | [Taegu](https://livewar.org/korean-war-207?compare=taegu) · [Yanggu](https://livewar.org/korean-war-207?compare=yanggu) |
 | [Vietnam War](https://livewar.org/vietnam-war-206) | 54 | 13 | [Quảng Trị](https://livewar.org/vietnam-war-206?compare=quang-tri) · [Huế](https://livewar.org/vietnam-war-206?compare=hue) |
+| [Angolan Civil War](https://livewar.org/angolan-civil-war-208) | 25 | 3 | [Huambo](https://livewar.org/angolan-civil-war-208?compare=huambo) |
 | [Falklands / Malvinas War](https://livewar.org/falklands-malvinas-203) | 21 | 8 | [Goose Green](https://livewar.org/falklands-malvinas-203?compare=goose-green) · [Stanley](https://livewar.org/falklands-malvinas-203?compare=stanley) |
 | [Gulf War](https://livewar.org/gulf-war-202) | 18 | 6 | [Invasion](https://livewar.org/gulf-war-202?compare=invasion) · [Liberation](https://livewar.org/gulf-war-202?compare=kuwait) |
+| [Bosnian War](https://livewar.org/bosnian-war-209) | 20 | 2 | [Jajce](https://livewar.org/bosnian-war-209?compare=jajce) |
 | [US operation in Venezuela](https://livewar.org/usa-venezuela-201) | 6 | Events only | [Caracas, 03:46–08:29 UTC](https://livewar.org/usa-venezuela-201?compare=caracas) |
+
+See the [archive inventory and review process](docs/ARCHIVE-IMPORT.md) for the other periods under study. Only reviewed entries appear on the map.
 
 ## Explore
 

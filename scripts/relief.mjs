@@ -11,6 +11,10 @@ await mkdir(path,{recursive:true})
 await mkdir('public/maps/relief',{recursive:true})
 const catalog=JSON.parse(await readFile('data/conflicts/catalog.json'))
 const closeups=[
+  {id:'korea-yanggu',center:[127.87,38.24],zoom:8.83},
+  {id:'korea-taegu',center:[128.69,36.10],zoom:8.60},
+  {id:'angola-huambo',center:[15.74,-12.78],zoom:10.58},
+  {id:'bosnia-jajce',center:[17.13,44.34],zoom:8.46},
   {id:'ww2-oahu',center:[-157.93,21.41],zoom:8.1},
   {id:'ww2-tokyo',center:[139.8,35.42],zoom:7.25},
   {id:'ww2-normandy',center:[-.774,49.34],zoom:8.42},
@@ -18,7 +22,11 @@ const closeups=[
   {id:'ww1-gallipoli',center:[26.26,40.22],zoom:7.69},
   {id:'ww1-caporetto',center:[13.22,46.13],zoom:7.06}
 ]
-const story=[...closeups,{id:'ww1',center:[14,47.5],zoom:3.85},{id:'ww2',center:[17,48],zoom:3.72},{id:'vietnam',center:[106.8,16.3],zoom:4.65},...JSON.parse(await readFile('data/conflicts/emerging.json')),{id:'venezuela',center:[-66.99,10.48],zoom:8.06},{id:'strait',center:[9.19,41.32],zoom:8.42},{id:'falklands',center:[-58.81,-51.74],zoom:7.84},{id:'gulf',center:[47.55,29.3],zoom:7.15}]
+const story=[...closeups,
+  {id:'korea',center:[127.6,38.2],zoom:4.94},
+  {id:'angola',center:[17.45,-11.05],zoom:4.68},
+  {id:'bosnia',center:[17.69,44.10],zoom:6.62},
+  {id:'ww1',center:[14,47.5],zoom:3.85},{id:'ww2',center:[17,48],zoom:3.72},{id:'vietnam',center:[106.8,16.3],zoom:4.65},...JSON.parse(await readFile('data/conflicts/emerging.json')),{id:'venezuela',center:[-66.99,10.48],zoom:8.06},{id:'strait',center:[9.19,41.32],zoom:8.42},{id:'falklands',center:[-58.81,-51.74],zoom:7.84},{id:'gulf',center:[47.55,29.3],zoom:7.15}]
 const cos=Math.cos,rad=Math.PI/180
 const clamp=(x,high=1)=>Math.max(0,Math.min(x,high))
 const arch=process.argv.includes('--story')

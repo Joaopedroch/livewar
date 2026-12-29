@@ -1,9 +1,14 @@
 import {readFileSync} from 'node:fs'
 import {describe,expect,it} from 'vitest'
-import {byId,archive} from '../shared/catalog'
+import {byId,archive,monitored,simulation} from '../shared/catalog'
+import {route} from '../shared/routes'
+import {renderPage,sitemap} from '../shared/pages'
+import {validatePrefs} from '../shared/alerts'
+import {eligible} from '../worker/alerts/dispatch'
+import {imports} from '../data/historical/imports'
 import {campaign} from '../data/historical/campaigns'
 import {decodeMaps,mapsAt,nextMap,hasTerritory} from '../shared/territory'
-import {eventCursor} from '../src/simulation/engine'
+import {eventCursor,mapEvents} from '../src/simulation/engine'
 import {servePack,storeBundle,edition} from '../worker/storage'
 import {elapsed} from '../shared/time'
 import {fixture} from './fixture'
@@ -13,6 +18,42 @@ function pack(id:string){
 }
 
 describe('Archive',()=>{
+  it('only links completed wars in the archive and each replay directory without JavaScript',()=>{
+    const body=(path:string)=>renderPage('<div id="root"></div>',path)
+    const directory=body('/archive')
+    for(const c of archive){
+      expect(directory).toContain('href="'+route(c)+'"')
+      expect(sitemap).toContain(route(c)+'</loc>')
+      const replay=body(route(c))
+      expect(replay).toContain('Campaign timeline')
+      for(const other of [...monitored,simulation]){
+        const href='href="'+route(other)+'"'
+        expect(directory).not.toContain(href)
+        expect(replay).not.toContain(href)
+      }
+    }
+  })
+  it('joins reviewed campaigns to distinct closed source periods and excludes them from alerts',()=>{
+    const inventory=readFileSync('docs/archive-episodes.csv','utf8').split(/\r?\n/)
+    const closed=new Set(inventory.filter(line=>line.includes(',ended,')).map(line=>'ucdp/'+line.split(',')[0]))
+    const used=new Set<string>()
+    const now=Date.now()
+    for(const c of imports){
+      expect(c.mode).toBe('archive')
+      expect(c.sourceKeys?.length).toBeGreaterThan(0)
+      for(const k of c.sourceKeys!){
+        expect(closed.has(k),k).toBe(true)
+        expect(used.has(k),k).toBe(false)
+        used.add(k)
+      }
+      const prefs={conflicts:[c.id],cityAlerts:true,cities:[]}
+      expect(validatePrefs(prefs)).toBe(false)
+      // Even if a replay was re-ingested just now as a corroborated ceasefire.
+      const event=campaign(c).at(-1)!
+      const e={...event,event_type:'ceasefire' as const,status:'corroborated' as const,timestamp:now,source_urls:[event.source_urls[0],c.source]}
+      expect(eligible(prefs,[{e,verified:now}],now-5000,now).size).toBe(0)
+    }
+  })
   it.each(archive)('has a bounded chronology and sources for $name',c=>{
     const rows=campaign(c),start=Date.parse(c.start),end=Date.parse(c.end!)
     expect(rows[0].timestamp).toBe(start)
@@ -61,6 +102,13 @@ describe('Archive',()=>{
       expect(keys.size).toBe(frames.length)
     }
   })
+  it('retires old markers during a long gap while retaining the dated chronology',()=>{
+    const c=byId.get('angola')!,events=campaign(c)
+    const raid=Date.parse('1981-08-23'),gap=Date.parse('1985-01-01')
+    expect(mapEvents(c,events,raid)[0].place).toBe('Cahama')
+    expect(mapEvents(c,events,gap)).toEqual([])
+    expect(events[eventCursor(events,gap)].place).toBe('Lomba River')
+  })
   it('does not imply a full 24 hours of fighting for the single-day Venezuela operation',()=>{
     const c=byId.get('venezuela')!
     expect(elapsed(Date.parse(c.start),Date.parse(c.end!))).toEqual(['0','04','43','00'])
@@ -82,7 +130,9 @@ describe('Archive',()=>{
   })
   it('saves and reloads all simultaneous observations from D1 and R2, including dates before 1970',async()=>{
     const {db,env,objects}=await fixture()
-    for(const id of ['ww1','ww2','vietnam']){
+    expect((await servePack(env,'research','archive/ucdp/235-1949')).status).toBe(404)
+    expect((await servePack(env,'research','korea')).status).toBe(404)
+    for(const id of ['ww1','ww2','vietnam',...imports.map(c=>c.id)]){
       const c=byId.get(id)!
       await storeBundle(env,id)
       await storeBundle(env,id)

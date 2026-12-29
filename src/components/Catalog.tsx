@@ -87,7 +87,7 @@ function Catalog(){
       </div>}
     </div>
     <div className="catalog-title"><h1 aria-live="polite">{active?'Active conflicts':day===null?'Historical wars':'Wars on '+dateOf(day)}</h1>
-      {!active&&<button className="sort-caption" onClick={()=>store().set({section:'sources'})}>Coverage</button>}
+      {!active&&<button className="sort-caption" onClick={()=>store().set({section:'coverage'})}>Coverage</button>}
       {active&&<button onClick={()=>store().set({section:'sources'})} title="How escalation is calculated" className="sort-caption">Escalation</button>}</div>
     <div className="catalog-list" ref={list} aria-busy={pending}>
       {pending&&<div className="boot-rows" aria-hidden/>}

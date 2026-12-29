@@ -27,7 +27,8 @@ function timeline(events:WarEvent[]){
 export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
   const {c,title,desc,address,image}=pageInfo(path)
   const hide=formPaths.includes(path)
-  const list=c?.mode==='archive'?archive:monitored
+  const historical=path==='/archive'||c?.mode==='archive'
+  const list=historical?archive:monitored
   const head=c?.name??(hide?'LiveWar email alerts':path==='/archive'?'Historical war archive':'Global conflict map')
   const entity=c?'WebPage':path==='/'?'WebSite':'CollectionPage'
   const schema={'@context':'https://schema.org','@type':entity,name:title,url:address,inLanguage:'en',description:desc,image,
@@ -38,7 +39,9 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
     Object.entries({'og:title':title,'og:type':'website','og:description':desc,'og:url':address,'og:image':image,'og:site_name':'LiveWar','twitter:card':'summary_large_image','twitter:title':title,'twitter:description':desc,'twitter:image':image})
       .map(([k,v])=>'<meta '+(k.startsWith('og:')?'property':'name')+'="'+k+'" content="'+escape(v)+'">').join('')+
     (hide?'':'<script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script>')
-  let body='<main class="reader"><nav>'+anchor('/','LiveWar')+' &nbsp; '+anchor('/archive','Archive')+' &nbsp; '+anchor(route(simulation),'Simulation')+'</nav><h1>'+escape(head)+'</h1>'
+  const links=[anchor('/','LiveWar'),anchor('/archive','Archive')]
+  if(!historical)links.push(anchor(route(simulation),'Simulation'))
+  let body='<main class="reader"><nav>'+links.join(' &nbsp; ')+'</nav><h1>'+escape(head)+'</h1>'
   if(c){
     body+='<p>'+escape(intro[c.id]??c.subtitle??desc)+'</p><p>'+escape(c.parties.join(' · '))+'</p>'
     body+='<p>'+source(c.source,c.basis)+' · '+dateOf(c.start)+(c.precision==='minute'?' '+atUTC(Date.parse(c.start))+' UTC':'')+(c.end?' to '+dateOf(c.end):'')+'</p>'

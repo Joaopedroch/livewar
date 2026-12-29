@@ -65,6 +65,30 @@ test('compare Marne from the archive and reopen exactly the shared position',asy
   await expect(choose(page)).toHaveText('Compare maps')
 })
 
+for(const [slug,pair,town,before,after] of [
+  ['korean-war-207','taegu','Taegu','15 Sep 1950','22 Sep 1950'],
+  ['korean-war-207','yanggu','Yanggu','10 Jul 1951','31 Oct 1951'],
+  ['angolan-civil-war-208','huambo','Huambo','7 Mar 1993','6 Nov 1994'],
+  ['bosnian-war-209','jajce','Jajce','7 Sep 1995','20 Oct 1995']
+])test('replays the two sourced maps at '+town+' with the same camera',async({page})=>{
+  await open(page,'/'+slug+'?compare='+pair)
+  await expect(map(page)).toHaveAttribute('data-hatched','true')
+  await expect(place(page)).toContainText(town)
+  await expect(button(page,after)).toHaveAttribute('aria-pressed','true')
+  const view=await camera(page)
+  const later=await map(page).getAttribute('data-snapshot')
+  await button(page,before).click()
+  await expect(button(page,before)).toHaveAttribute('aria-pressed','true')
+  await expect(map(page)).not.toHaveAttribute('data-snapshot',later!)
+  expect(await camera(page)).toEqual(view)
+  await button(page,'Map sources and comparison method').click()
+  const refs=page.locator('.comparison-sources .map-ref')
+  await expect(refs).toHaveCount(2)
+  for(const ref of await refs.all())await expect(ref.locator('a')).toHaveAttribute('href',/^https:\/\//)
+  await refs.last().locator('button').click()
+  await expect(map(page)).toHaveAttribute('data-snapshot',later!)
+})
+
 test('Normandy dates respect map layers and return to normal replay on scrub or play',async({page})=>{
   await open(page,'/world-war-ii-205?compare=normandy')
   await expect(map(page)).toHaveAttribute('data-hatched','true')

@@ -14,7 +14,17 @@ function archiveCenter():LonLat{
   const {archiveDate,query}=store()
   const rows=archiveRows(archiveDate,query)
   if(archiveDate===null&&!query.trim()||!rows.length)return [-10,5]
-  return rows[0].center
+  if(rows.length===1)return rows[0].center
+  // Center simultaneous wars along the globe, including across the date line.
+  const rad=Math.PI/180
+  let x=0,y=0,z=0
+  for(const {center:[lng,lat]} of rows){
+    x+=Math.cos(lat*rad)*Math.cos(lng*rad)
+    y+=Math.cos(lat*rad)*Math.sin(lng*rad)
+    z+=Math.sin(lat*rad)
+  }
+  if(Math.hypot(x,y,z)<1e-6)return rows[0].center
+  return [Math.atan2(y,x)/rad,Math.atan2(z,Math.hypot(x,y))/rad]
 }
 export function padding(w:number,h:number,selected=store().selected){
   const small=isSmall()

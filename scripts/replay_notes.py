@@ -369,3 +369,39 @@ pair('venezuela', 'all', 'caracas', 'Caracas', '2026-01-03T03:46:00Z', '2026-01-
      towns='La Guaira|Maracay|Los Teques|Charallave|Catia La Mar', region=('Caribbean Sea', -66.49, 10.94),
      source=('US briefing', 'https://www.govinfo.gov/content/pkg/DCPD-202600003/html/DCPD-202600003.htm'),
      detail='Both times are UTC on 3 January 2026. The movement paths are illustrative. No territorial front is documented.')
+
+area('korea', 'central', 'korea',
+     ('1950-06-25', 'Seoul', 'South Korean capital'),
+     ('1951-07-10 1951-10-31', 'Yanggu', 'Eastern hills'))
+area('korea', 'south', 'korea',
+     ('1950-09-15 1950-09-22', 'Taegu', 'Northern perimeter'))
+pair('korea', 'south', 'taegu', 'Taegu', '1950-09-15', '1950-09-22', (128.26, 35.77, 129.36, 36.46),
+     ('The perimeter holds just north of Taegu', 'UN troops push north of the perimeter'),
+     sides=['South Korea and UN', 'North Korea'], change=(0, 'UN advance'),
+     cut=(128.49, 35.71, 129.09, 36.51), anchors=((128.64, 35.84), (128.69, 36.40)),
+     probe=(128.81, 36.2), towns='Waegwan|Yongchon|Kyongju|Uisong|Pohang',
+     rivers='Nakdong', detail='The comparison covers the northern edge of the Pusan perimeter. The source maps evening positions on both dates.')
+pair('korea', 'central', 'yanggu', 'Yanggu', '1951-07-10', '1951-10-31', (127.40, 38.01, 128.33, 38.48),
+     ('Talks begin with the front close to Yanggu', 'The UN line moves north in the eastern hills'),
+     sides=['South Korea and UN', 'China and North Korea'], change=(0, 'UN advance'),
+     cut=(127.55, 37.98, 128.15, 38.52), anchors=((127.87, 38.08), (127.87, 38.44)),
+     probe=(127.91, 38.26), towns='Inje|Kumhwa', rivers='Bukhan',
+     detail='Both positions come from the same US Army map. The two dates bracket several months of fighting.')
+
+area('angola', 'all', 'angola', ('1975-11-23', 'Luanda', 'Capital held by the MPLA'))
+area('angola', 'central', 'angola', ('1993-03-07 1994-11-06', 'Huambo', 'Central highlands'))
+pair('angola', 'central', 'huambo', 'Huambo', '1993-03-07', '1994-11-06',
+     (15.63, -12.86, 15.858, -12.682),
+     ('UNITA holds Huambo after the government withdraws', 'Government troops regain Huambo'),
+     sides=['Government', 'UNITA'], change=(0, 'Government control'), area=True,
+     source=('DLR · World Settlement Footprint Evolution', 'https://geoservice.dlr.de/web/datasets/wsf_evo'),
+     detail='Stripes show the city that changed hands. The UN reports describe control at city level. The same 1992 settlement outline is used on both dates.')
+
+area('bosnia', 'west', 'bosnia', ('1995-09-07 1995-10-20', 'Jajce', 'Vrbas valley'))
+pair('bosnia', 'west', 'jajce', 'Jajce', '1995-09-07', '1995-10-20', (16.71, 43.94, 17.68, 44.65),
+     ('The front lies south of Jajce', 'The front moves north past Mrkonjić Grad'),
+     sides=['Croatian forces and HVO', 'Bosnian Serb forces'], change=(0, 'Advance north'),
+     cut=(16.94, 43.89, 17.36, 44.75), anchors=((17.16, 43.97), (17.08, 44.66)),
+     probe='Jajce', towns='Mrkonjić Grad|Šipovo|Donji Vakuf|Bugojno|Ključ', rivers='Vrbas',
+     source=('Library of Congress · Map 51', 'https://www.loc.gov/resource/g6841sm.gct00210/?sp=50&st=image'),
+     detail='The Croatian Army and the Croatian Defence Council (HVO) advanced in this sector. The later line records the position after the ceasefire.')

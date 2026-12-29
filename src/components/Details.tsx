@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
+import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Map as MapIcon, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
 import {claimTabs,conciseHeadline,sourceFigures,groupedReports,reportKey,commonHeadline,reportLabel} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
@@ -17,7 +17,7 @@ import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
 
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
-  const Icon=e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
+  const Icon=e.event_type==='map_observation'?MapIcon:e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
   return <span className={'event-icon side-'+(e.side??'neutral')}>{e.unit_type?<Mini kind={e.model??e.unit_type} size={size} animate={false}/>:<Icon size={18}/>}</span>
 }
 export function eventDate(e:WarEvent){

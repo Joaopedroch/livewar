@@ -8,13 +8,15 @@ export type Model=Unit|typeof archivalModels[number]|'fighter'|'glide'
 export type ArchiveView={id:string;name:string;center:LonLat;zoom:number}
 export type ArchiveJump={name:string;date:string;view?:string;center?:LonLat;zoom?:number}
 export const eventTypes=['clash','airstrike','artillery','drone','naval_patrol','territorial_capture','troop_movement','diplomatic_shift','base','humanitarian','ceasefire','statement'] as const
-export type EventType=typeof eventTypes[number]
+// Map readings belong to the archive only. Keep the ingestion vocabulary and numeric feed codes stable.
+export type EventType=typeof eventTypes[number]|'map_observation'
 export interface Conflict {
   id:string; name:string; label:string; flags:string[]; region:string; center:LonLat; zoom:number
   parties:string[]; ids:string[]; start:string; end?:string; basis:string; precision:'minute'|'day'|'approximate'
   source:string; keywords:string[]; mode:Mode; last:string; firstRecord:string; count:number
   history?:{epoch:string; ucdpFirst:string; ucdpCount:number; milestones:WarEvent[]; regional?:{count:number;url:string;unmapped:number;monthOnly:number;yearOnly:number}}
   views?:ArchiveView[]; jumps?:ArchiveJump[]; emblem?:Model
+  sourceKeys?:string[]
   asOf:string; emerging?:boolean; shortOperation?:boolean; trend:number[]; mentions:number[]; types:number[]; subtitle?:string
 }
 export type SourceRole='official'|'context'|'press'
@@ -70,5 +72,5 @@ export type HistoryPack={regional?:RegionalPack; names:string[]; rows:[number,nu
 export const DAY=86400000
 export const PERIOD=300000
 export const descriptions:Record<Unit,string>={infantry:'Infantry',armor:'Armor',airforce:'Aircraft',drone:'Drone',naval:'Warship',base:'Base',strike:'Strike',artillery:'Artillery',carrier:'Carrier',helicopter:'Helicopter'}
-export const eventNames:Record<EventType,string>={clash:'Reported fighting',airstrike:'Airstrike',artillery:'Shelling',drone:'Drone activity',naval_patrol:'Naval activity',territorial_capture:'Change of control',troop_movement:'Troop movement',diplomatic_shift:'Diplomatic report',base:'Base',humanitarian:'Humanitarian update',ceasefire:'Ceasefire',statement:'Public statement'}
-export const unitFor:Record<EventType,Unit|null>={clash:null,airstrike:'strike',artillery:'artillery',drone:'drone',naval_patrol:'naval',territorial_capture:null,troop_movement:'infantry',diplomatic_shift:null,base:'base',humanitarian:null,ceasefire:null,statement:null}
+export const eventNames:Record<EventType,string>={clash:'Reported fighting',airstrike:'Airstrike',artillery:'Shelling',drone:'Drone activity',naval_patrol:'Naval activity',territorial_capture:'Change of control',troop_movement:'Troop movement',diplomatic_shift:'Diplomatic report',base:'Base',humanitarian:'Humanitarian update',ceasefire:'Ceasefire',statement:'Public statement',map_observation:'Map observation'}
+export const unitFor:Record<EventType,Unit|null>={clash:null,airstrike:'strike',artillery:'artillery',drone:'drone',naval_patrol:'naval',territorial_capture:null,troop_movement:'infantry',diplomatic_shift:null,base:'base',humanitarian:null,ceasefire:null,statement:null,map_observation:null}

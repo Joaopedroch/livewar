@@ -104,16 +104,18 @@ export function samplePath(path:LonLat[],t:number){
   const [x,dx]=component(0),[y,dy]=component(1)
   return {position:[x,y] as LonLat,yaw:Math.atan2(dy,dx*Math.cos(y*Math.PI/180))*180/Math.PI}
 }
+export const replayWindow=(c:Conflict)=>c.views?120*DAY:c.mode==='archive'?13*DAY:c.mode==='simulation'?100*60000:30*DAY
 export function mapEvents(c:Conflict,events:WarEvent[],time:number){
   const end=eventCursor(events,time)
   const count=c.mode==='monitored'?850:45
   const points=new Map<string,WarEvent>()
-  const lookback=c.views?120*DAY:c.mode==='archive'?13*DAY:c.mode==='simulation'?100*60000:30*DAY
+  const lookback=replayWindow(c)
   // In an active view the latest available observations stay visible, with their dates.
-  const reference=store().replay?time:events[end-1]?.timestamp??time
+  const replay=c.mode==='archive'||store().replay
+  const reference=replay?time:events[end-1]?.timestamp??time
   for(let i=end-1;i>=Math.max(0,end-count);i--){
     const e=events[i]
-    if(e.timestamp<reference-lookback&&(points.size||!c.views&&store().replay))break
+    if(e.timestamp<reference-lookback&&(points.size||replay))break
     // Month/year-only cases are available in the event list, never as a particular day's map activity.
     if(!e.coordinates||e.calendarPrecision)continue
     if(c.mode==='simulation'&&e.unit_type!=='strike')continue

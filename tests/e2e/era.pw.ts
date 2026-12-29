@@ -130,6 +130,8 @@ test('a shared day filters completed wars only, even when active conflicts start
   await page.goto('/archive?date=1982-05-01',{waitUntil:'domcontentloaded'})
   await expect(page.locator('.map')).toHaveAttribute('data-idle','yes')
   await expect(page.locator('[data-pin=falklands] button')).toBeVisible()
+  await expect(page.locator('[data-pin=angola] button')).toBeVisible()
+  await expect(page.locator('.conflict-row')).toHaveCount(2)
   await expect(page.locator('[data-pin=colombia],[data-pin=ukraine],.conflict-row .score,.demo-link')).toHaveCount(0)
   await expect(page.locator('a.conflict-row[href^="/colombia-"]')).toHaveCount(0)
   await page.locator('[data-pin=falklands] button').click()
@@ -145,6 +147,21 @@ test('a shared day filters completed wars only, even when active conflicts start
   await page.getByRole('link',{name:'Active',exact:true}).click()
   await expect(page.locator('[data-pin=colombia]')).toHaveCount(1)
   await expect(page.locator('[data-pin=falklands]')).toHaveCount(0)
+})
+
+test('historical coverage follows a dated selection with overlapping wars',async({page})=>{
+  await page.goto('/archive?date=1994-11-06',{waitUntil:'domcontentloaded'})
+  await expect(page.locator('.map')).toHaveAttribute('data-idle','yes')
+  await expect(page.locator('[data-pin]')).toHaveCount(2)
+  for(const id of ['angola','bosnia'])await expect(page.locator('[data-pin='+id+'] button')).toBeVisible()
+  await page.locator('.sources-link').click()
+  await page.getByRole('dialog').getByRole('button',{name:'Coverage',exact:true}).click()
+  const rows=page.locator('dialog .source-row')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({hasText:'Bosnian War'})).toHaveCount(1)
+  await expect(rows.filter({hasText:'Angolan Civil War'})).toHaveCount(1)
+  await expect(page.locator('dialog')).not.toContainText('Catalog review')
+  await expect(page.locator('dialog')).not.toContainText('Colombia')
 })
 
 test('distant markers can be revealed without activating a replay',async({page})=>{
@@ -186,6 +203,20 @@ test('the timeline and map controls leave visible archive dots clickable',async(
 
 test.describe('phone dates',()=>{
   test.use({viewport:{width:375,height:667},hasTouch:true})
+  test('Sources, archive dates and the selected coverage remain separately tappable',async({page})=>{
+    await page.goto('/archive?date=1994-11-06',{waitUntil:'domcontentloaded'})
+    for(const [width,height] of [[390,844],[320,636],[667,375]]){
+      await page.setViewportSize({width,height})
+      await page.locator('.sources-link').tap()
+      await page.getByRole('dialog').getByRole('button',{name:'Coverage',exact:true}).tap()
+      await expect(page.locator('dialog .source-row')).toHaveCount(2)
+      await page.getByRole('button',{name:'Close dialog'}).tap()
+      await page.getByRole('button',{name:'Next day'}).tap()
+      await expect(page).toHaveURL(/date=1994-11-07$/)
+      await page.getByRole('button',{name:'Previous day'}).tap()
+      await expect(page).toHaveURL(/date=1994-11-06$/)
+    }
+  })
   test('date entry handles invalid days, shortcuts and a one-day campaign',async({page})=>{
     await page.goto('/archive',{waitUntil:'domcontentloaded'})
     const picker=page.getByRole('button',{name:'Choose archive date'})

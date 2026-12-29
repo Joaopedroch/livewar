@@ -12,7 +12,7 @@ export function attachRelief(map:MapGL,c:Conflict){
   const clean=new AbortController()
   const labels=names[c.id]
   if(c.views){
-    const name=c.id==='ww1'?'borders_1914':c.id==='ww2'?'borders_1938':'vietnam'
+    const name=c.id==='ww1'?'borders_1914':c.id==='ww2'?'borders_1938':c.id
     map.addSource('period-borders',{type:'geojson',data:location.origin+'/maps/historical/'+name+'.geojson',tolerance:.48})
     map.addLayer({id:'period-borders',type:'line',source:'period-borders',layout:{visibility:store().toggles.borders?'visible':'none'},
       paint:{'line-color':'#adc3dc','line-opacity':.53,'line-width':['interpolate',['linear'],['zoom'],2,.55,5,1.02,8,1.46]}},'countries')

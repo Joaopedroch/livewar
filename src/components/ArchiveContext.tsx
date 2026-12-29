@@ -66,7 +66,7 @@ function Key({frames,pair,stage}:{frames:Snapshot[];pair:Comparison|null;stage:0
   const label=front==='Frontline'||front==='Approximate front'?'Front':front
   const title=pair?'Map sources and comparison method':frame.source+' · '+dateOf(frame.timestamp)+' · View sources'
   const another=!pair&&frames.at(-1)!.timestamp!==frame.timestamp
-  const movement=pair?.movement&&(!stage?pair.oneSided?'Later map coverage':'Ground crossed':pair.movement)
+  const movement=pair?.movement&&(stage?pair.movement:pair.id==='huambo'?'UNITA control':pair.oneSided?'Later map coverage':'Ground crossed')
   const description=[...sides,label,movement].filter(Boolean).join(', ')
   return <button className="archive-key" title={title} aria-label={title} aria-description={description} onClick={()=>store().set({section:'sources'})}>
     {sides.map((label,i)=>label&&<span key={i}><i className={'side-'+i}/>{label}</span>)}
@@ -88,7 +88,7 @@ export function ArchiveContext({c,frames}:{c:Conflict;frames:Snapshot[]}){
       <div className="comparison-row">
         <Choose c={c} pair={pair}/>
         {pair&&<>
-          <div className="front-dates" role="group" aria-label={c.shortOperation?'Operation time':'Front position by date'}>
+          <div className="front-dates" role="group" aria-label={c.shortOperation?'Operation time':pair.id==='huambo'?'City control by date':'Front position by date'}>
             {pair.times.map((t,i)=><button key={t} aria-pressed={i===stage} aria-label={dateButton(pair,t,true)}
               onClick={()=>store().compareMaps(pair.id,t)}>{dateButton(pair,t).replace(/ (?:19|20)(\d\d)$/,' ’$1')}</button>)}
           </div>

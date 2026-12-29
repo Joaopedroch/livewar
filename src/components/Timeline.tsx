@@ -9,7 +9,7 @@ import {atUTC,dateOf,clamp} from '../../shared/time'
 import {rangeOf,store,useStore,speeds} from '../app/store'
 import {useEvents} from '../simulation/hooks'
 import {openingPhase} from '../simulation/airOpening'
-import {eventCursor} from '../simulation/engine'
+import {eventCursor,replayWindow} from '../simulation/engine'
 import {useNow} from '../app/clock'
 function bins(events:WarEvent[],start:number,end:number){
   const values=Array<number>(120).fill(0)
@@ -52,7 +52,8 @@ export function Timeline({c}:{c:Conflict}){
   const opening=replay&&openingPhase(c,time)
   const atEnd=time>=last-1
   const n=eventCursor(events,time),prev=events[n-1],next=events[n]
-  const gap=c.mode==='monitored'&&phase==='ready'&&(!prev||time-(prev.end??prev.timestamp)>30*DAY)
+  const gap=phase==='ready'&&(c.mode==='monitored'||c.mode==='archive'&&c.views&&next)
+    &&(!prev||time-(prev.end??prev.timestamp)>replayWindow(c))
   const regional=c.history?.regional&&time<Date.parse(c.history.ucdpFirst)
   const [copied,setCopied]=useState(false)
   const [editing,setEditing]=useState(false)
@@ -105,7 +106,7 @@ export function Timeline({c}:{c:Conflict}){
     <div className="track-ends"><button onClick={()=>{store().seek(first);if(c.mode==='monitored')store().action('home')}}>{last-first<DAY?atUTC(first)+' UTC':dateOf(first)}</button>
       {opening?<button className="flight-source" onClick={()=>store().set({section:'sources'})} title="How the Havana approach was reconstructed">
         <img alt="US" src="/flags/us.svg"/>Illustrative flight path
-      </button>:gap?next?<button className="gap" title="No records in the last 30 days. Jump to the next record." onClick={()=>store().seek(next.timestamp)}><span>Gap in records · </span>Next {dateOf(next.timestamp)} →</button>:<button className="gap" onClick={()=>store().set({section:'sources'})}>Gap in records</button>:
+      </button>:gap?next?<button className="gap" title={c.mode==='archive'?'Jump to the next recorded milestone.':'No records in the last 30 days. Jump to the next record.'} onClick={()=>store().seek(next.timestamp)}>{c.mode==='monitored'&&<span>Gap in records · </span>}Next {dateOf(next.timestamp)} →</button>:<button className="gap" onClick={()=>store().set({section:'sources'})}>Gap in records</button>:
         c.history?.regional&&<button onClick={()=>store().set({section:'sources'})} title="Historical coverage">{regional?'CNMH · 1964–88':time>Date.parse(c.last)+DAY?'News reports':'UCDP · 1989–'+c.last.slice(0,4)}</button>}
       <button onClick={()=>store().seek(last)}>{c.end?last-first<DAY?atUTC(last)+' UTC':dateOf(last):'Present'}</button></div>
   </section>

@@ -41,12 +41,23 @@ All 94 overlapping periods have at least one exact-day record tied to a named pl
 
 ### Dates requiring attention
 
-* `source_25th_death_date` is the release's `start_date2`, the point when a period reached the 25-death activity threshold. It is day-precise in 100 periods. All 178 still need an editorial opening date. Codes 2–3 indicate an assigned or unknown day, 4–5 an assigned or unknown month, and 6–7 an uncertain year.
+* `source_25th_death_date` is the release's `start_date2`, the point when a period reached the 25-death activity threshold. It is day-precise in 100 periods. Each opening needs a historical reference before publication. Codes 2–3 indicate an assigned or unknown day, 4–5 an assigned or unknown month, and 6–7 an uncertain year.
 * Both the annual CSV and Excel releases leave `ep_end_prec` blank for all 154 ended periods. I compared the earlier [UCDP Conflict Termination Dataset v4-2024](https://ucdp.uu.se/downloads/monadterm/UCDPConflictTerminationDataset_v4_2024_Codebook.pdf) using the same ID and first active year. **115** end dates agree, **15** differ and **24** lack a matching closed record. Of the 115 matches, only 75 have day precision in the earlier release. Keep the older dates and precision separate. This cross-check uses two releases from the same project.
 * **Colombia, `289-1964`.** The earlier series closes this episode in 2016, while the annual file continues through 2025. It contains 12 different primary party combinations. Preserve the [reviewed Colombia chronology](DATA.md#colombia), including the 1964 opening and 2016 FARC-EP accord. Resolve later groups separately.
 * **Vietnam, `249-1955` and `293-1965`.** Two source periods overlap the existing replay. Preserve one public page and check the changes in parties and phase boundaries.
 * **Gulf War, `371-1990`.** The annual source ends on 1 March 1991. LiveWar uses 28 February. Retain the current milestone until the two date conventions have been reconciled.
-* **First new cases.** Investigate Korea (`235-1949`, war-level years 1950–1953), Angola (`327-1975` and `327-1998`) and Bosnia-Herzegovina (`389-1992`, `398-1992`, `397-1993`). These exercise an early onset, a restart and overlapping territorial claims.
+
+## First published import
+
+The [replay register](../data/historical/imports.ts) maps six ended UCDP periods to three completed wars. Their 74 milestones and ten map observations have individual sources in [the historical data notes](DATA.md#historical-maps) and the replay files. No raw GED records are published by this step.
+
+| Replay | Closed period keys | Clock and grouping |
+| --- | --- | --- |
+| [Korean War](https://livewar.org/korean-war-207) | `235-1949` | 25 Jun 1950 to 27 Jul 1953. Earlier border fighting is part of the UCDP series. This clock runs from the invasion to the armistice. |
+| [Angolan Civil War](https://livewar.org/angolan-civil-war-208) | `327-1975`, `327-1998` | 11 Nov 1975 to 4 Apr 2002. One replay from independence through the ceasefire covers both rounds of fighting and the peace process in between. |
+| [Bosnian War](https://livewar.org/bosnian-war-209) | `389-1992`, `398-1992`, `397-1993` | 6 Apr 1992 to 14 Dec 1995. Overlapping conflicts in Bosnia and Herzegovina share one marker. The opening follows events in Sarajevo. The closing marks the signing of the Dayton agreement in Paris. |
+
+All three clocks use day precision. The globe includes both endpoint dates in UTC. The map shows earlier events within the replay window and preserves gaps in the territorial series. The private source index remains unchanged, so the inventory can still be reproduced against its original releases.
 
 ## The gap from 1914 through 1945
 
