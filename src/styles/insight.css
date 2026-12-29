@@ -65,3 +65,11 @@
 .layers .layer-name small,.layer-check{font-family:var(--mono,ui-monospace,SFMono-Regular,Consolas,monospace);font-size:10.5px;color:var(--faint)}
 .layers .layer-name small.old,.layer-check.old{color:var(--high,#e0b44a)}
 .layer-check{margin:4px 0 2px;max-width:220px;line-height:1.4}
+
+/* reportagens alteradas depois de publicadas */
+.changed-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;margin:8px 0 4px;padding:8px 11px;border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.changed-toggle b{font-family:var(--mono);font-size:11.5px;font-weight:500}
+.changed-toggle[aria-pressed=true]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.changed-toggle:not([aria-pressed=true]):hover{color:var(--text);border-color:var(--bright-line)}
+.article summary:has(.revised-tag){flex-wrap:wrap}
+.revised-tag{flex-basis:100%;order:5;padding-left:0;font-family:var(--mono);font-size:10.5px!important;color:var(--high)!important}

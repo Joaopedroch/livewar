@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest'
-import {trendOf,percent,age,stale,shiftsSince,statusCounts,perDay} from '../shared/insight'
+import {trendOf,percent,age,stale,shiftsSince,statusCounts,perDay,updatedAt} from '../shared/insight'
 import {DAY,type WarEvent} from '../shared/types'
 
 const days=(before:number,after:number)=>[...Array(30).fill(before),...Array(30).fill(after)]
@@ -30,4 +30,10 @@ it('counts claims by status and events per UTC day',()=>{
   const list=[e('reported',DAY*9+5),e('corroborated',DAY*9+6),e('disputed',DAY*8),e('dataset',DAY*7),e('reported',DAY*2)]
   expect(statusCounts(list)).toEqual({corroborated:1,reported:2,disputed:1})
   expect(perDay(list,DAY*9+10,3)).toEqual([1,1,2])
+})
+it('flags reports changed after publication',()=>{
+  expect(updatedAt({published:1000,revised:1000+3600000})).toBe(1000+3600000)
+  expect(updatedAt({published:1000,observedUpdate:9e6,revised:5e6})).toBe(9e6)
+  expect(updatedAt({published:1000,revised:1000+30000})).toBeNull()
+  expect(updatedAt({published:1000})).toBeNull()
 })

@@ -61,3 +61,10 @@ export function perDay(events:WarEvent[],now:number,days:number){
   }
   return counts
 }
+
+// When a publisher changed a story after first publishing it: a newer edition
+// time from the feed, or a new headline seen by the crawler. Null otherwise.
+export function updatedAt(a:{published:number;revised?:number|null;observedUpdate?:number|null}){
+  const at=a.observedUpdate??a.revised
+  return at&&at>a.published+60000?at:null
+}

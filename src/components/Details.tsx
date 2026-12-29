@@ -18,7 +18,7 @@ import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
 import {Claim,FeedFilters,inPeriod} from './Feed'
-import {isClaim,spanOf,statusNames} from '../../shared/insight'
+import {isClaim,spanOf,statusNames,updatedAt,age} from '../../shared/insight'
 
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
   const Icon=e.event_type==='map_observation'?MapIcon:e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
@@ -207,6 +207,7 @@ function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:W
       {headingVisible&&<b className="shared-headline" dir="auto">{heading}</b>}
       <span>{reportLabel(a,related.length)}</span>
       <small>{a.observedUpdate?'Seen ':''}{dateOf(at,true)} · {atUTC(at)}</small><ChevronDown size={13}/>
+      {updatedAt(a)&&<small className="revised-tag" title={'First published '+dateOf(a.published,true)+' · '+atUTC(a.published)+' UTC'}>{a.observedUpdate?'Headline changed':'Updated'} {age(a.published,updatedAt(a)!).replace(' ago','')} later</small>}
     </summary>
       {grouped&&<External className="group-lead" url={a.url}><span dir="auto">{repeatsHeading(a)?'Read on '+a.source:a.title}</span></External>}
       <dl className="fact-table">
@@ -226,16 +227,22 @@ function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:W
   </article>
 }
 function Reports({live,c}:{live?:LiveState;c:Conflict}){
-  const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24)
+  const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24),[changed,setChanged]=useState(false)
   const host=useRef<HTMLDivElement>(null)
   const articles=live?.articles??[]
-  const filtered=useMemo(()=>groupedReports(articles,filter),[articles,filter])
+  const grouped=useMemo(()=>groupedReports(articles,filter),[articles,filter])
+  // Stories their publishers changed after first publishing them.
+  const updated=grouped.filter(g=>[g.lead,...g.related].some(a=>updatedAt(a)))
+  const filtered=changed?updated:grouped
   return <div ref={host} className="reports">
     <div className="row-between"><h2>News reports</h2><button className="link" onClick={()=>store().set({section:'coverage'})}>Source coverage <ChevronRight size={13}/></button></div>
     <p>{c.mode==='simulation'?'Simulated reports':live?.lastCheck?'Checked '+dateOf(live.lastCheck,true)+' · '+atUTC(live.lastCheck)+' UTC':'Awaiting first check'}</p>
     {articles.length>0&&<SearchSelect className="select-field" label="Report perspective" value={filter}
       search="Search perspectives" options={optionsOf(['All perspectives',...new Set(articles.map(a=>a.perspective))])}
       onChange={value=>{setFilter(value);setLimit(24);host.current?.closest('.detail-scroll')?.scrollTo(0,0)}}/>}
+    {articles.length>0&&c.mode==='monitored'&&<button className="changed-toggle" aria-pressed={changed} onClick={()=>{setChanged(!changed);setLimit(24)}}
+      title="Reports whose publisher changed the story or its headline after first publishing it. Both times stay on the report.">
+      <span>Changed after publication</span><b>{updated.length}</b></button>}
     {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3></div>}
     {filtered.slice(0,limit).map(({lead,related})=><Report a={lead} related={related} events={live?.events??[]} key={reportKey(lead)}/>)}
     {filtered.length>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+24)}>Earlier articles<ChevronDown size={14}/></button>}
