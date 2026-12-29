@@ -135,6 +135,6 @@ Alliances and the Global Peace Index are not shown yet. [TaxDAQ](https://taxdaq.
 
 ## Blocs
 
-Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one source and check date per bloc. NATO, the European Union, the CSTO and ECOWAS were read from their official pages. The other twelve come from Wikipedia because the official pages could not be read, and should be replaced by official sources. A joining or leaving year is recorded only where the source states one. A conflict is linked to a bloc only when a member is a direct party. Membership is not yet refreshed automatically.
+Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one official source and check date per bloc: the organisation's own page where it could be read (NATO, European Union, CSTO, ECOWAS, SCO, African Union), otherwise a government or United Nations page. These pages state the current members. Many joining and leaving years were compiled earlier from secondary sources and still need an official citation. A conflict is linked to a bloc only when a member is a direct party. India's 2026 BRICS presidency also lists Saudi Arabia, which is left out until a second source confirms it. Membership is not yet refreshed automatically.
 
 Country shapes in [countries.geojson](../public/maps/countries.geojson) are [Natural Earth](https://www.naturalearthdata.com/) 1:50m, public domain, built with [countries-map.mjs](../scripts/countries-map.mjs). Borders follow that dataset and are not a statement on any territorial claim.

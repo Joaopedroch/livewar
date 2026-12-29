@@ -9,6 +9,7 @@ it('lists current members and keeps those who left',()=>{
   expect(count('eu')).toBe(27)
   expect(count('au')).toBe(55)
   expect(count('arab-league')).toBe(22)
+  expect(count('oas')).toBe(34)
   expect(count('opec')).toBe(11)
   expect(count('ecowas')).toBe(12)
   expect(membersOf(blocById.get('opec')!)).not.toContain('ae')
@@ -21,6 +22,7 @@ it('lists current members and keeps those who left',()=>{
 it('sources every bloc and repeats no member',()=>{
   for(const b of blocs){
     expect(b.source.url,b.id).toMatch(/^https:\/\//)
+    expect(b.source.url,b.id).not.toContain('wikipedia.org')
     expect(b.checked,b.id).toBe('2026-12-29')
     const codes=b.members.map(m=>m.code)
     expect(new Set(codes).size,b.id).toBe(codes.length)
