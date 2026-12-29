@@ -109,16 +109,28 @@ export function geocode(c:Conflict,headline:string,description='',place?:string)
   const known=new Map(matches.map(v=>[v.country+v.name,v]))
   if(known.size!==1)return null
   const result=[...known.values()][0]
-  return {place:result.name,coordinates:quantize(result.position),precisionKm:25,confidence:result.terms.some(t=>has(title,t))?.82:.68}
+  // The quarter-degree cell centre is offshore here. Reuse the reviewed
+  // city-level marker, retaining the same uncertainty for every account.
+  const coordinates:LonLat=result.country==='CU'&&result.name==='Havana'?[-82.4,23.1]:quantize(result.position)
+  return {place:result.name,coordinates,precisionKm:25,confidence:result.terms.some(t=>has(title,t))?.82:.68}
 }
-const additionalStrike=/\b(fresh|another|second|additional|new|renewed|nuev[oa]s?|segund[oa]s?|otr[oa]s?) (?:(?:us |military |wave of |air |aerial |round of ){0,3})(?:attacks?|strikes?|airstrikes?|bombings?|ataques?|bombardeos?|oleada)\b/
+const additionalStrike=/\b(fresh|another|second|additional|new|renewed|nuev[oa]s?|segund[oa]s?|otr[oa]s?) (?:(?:us |u s |military |wave of |air |aerial |round of ){0,3})(?:attacks?|strikes?|airstrikes?|bombings?|ataques?|bombardeos?|oleada|frappes?|drone attacks?)\b/
 const reaction=/\b(condemn\w*|criticiz\w*|criticis\w*|condena\w*|reacts?|reactions?|reaccion\w*|deplora\w*|advierte\w*|tras (?:el |los )?ataques?|amid|following|why|after|response to|what we know|explainer|live updates|repercussions|aftermath|threatens?|retrospective|how did|against the backdrop|statement on)\b/
-export function openingCoverage(c:Conflict,entry:Entry){
+// Publication on another day is not evidence of another attack. Require
+// affirmative incident language for kinetic reports in the Havana episode.
+const repeatAction=/\b(?:strikes?|attacks?|bombs?|hits?) (?:again|anew)\b|\b(?:vuelve a (?:atacar|bombardear)|ataca de nuevo|bombardea de nuevo|otra vez bombardea|nouvelle[s]? frappes?|neue luftangriffe?|novos? ataques?|nuov[oi] attacch[io])\b|(?:новы[йе] (?:авиа)?удар|нови[ий] (?:авіа)?удар|غارات جديدة|حمله جدید)/u
+const freshIncident=/\b(?:today|tonight|this morning|just now|hoy|esta madrugada|esta noche|ahora)\b/
+const contextOnly=/\b(?:tras|despues de|apos|apres|witness|recounts?|testimonios?|podcast|commentary|anniversary|recap|critic\w*|celebrat\w*|denounc\w*|investigat\w*|apuestas|solidaridad|rumou?rs?|plans?|prepar\w*|fears?|risk of|no (?:habra|hubo|hay|preparaba)|descarta\w*|denies|niega|unconfirmed|expected)\b/
+export function openingCoverage(c:Conflict,entry:Entry,extracted?:EventType){
   if(c.id!=='cuba')return false
   const h=fold(entry.title)
   if(conditional(h)||assessesStrike(h)||deniesContact(h))return true
   if(/\b(warns?|threatens?|could|would|if|threat|amenaza|advierte|respond forcefully|further aggression|ready to respond|retaliation|retaliate if)\b/.test(h))return true
-  if(additionalStrike.test(h)&&!reaction.test(h.replace(/^live updates /,'')))return false
+  if([typeOf(h),extracted].some(kind=>kind&&['airstrike','clash','drone','artillery'].includes(kind))){
+    if(reaction.test(h.replace(/^live updates /,''))||contextOnly.test(h))return true
+    if(additionalStrike.test(h)||repeatAction.test(h))return false
+    return !freshIncident.test(h)||editionAt(entry)<Date.parse(c.start)+24*3600000
+  }
   if(reaction.test(h))return true
   if(/\b(cease ?fire|mediation|evacuat\w*|blockade|humanitarian|naval patrol|negotiations?|alto el fuego|negociaciones|diplomatic talks|peace talks|evacuacion|aid convoy|humanitaria|ground offensive|incursion|withdrawal)\b/.test(h))return false
   return editionAt(entry)<Date.parse(c.start)+24*3600000
@@ -146,9 +158,9 @@ export async function makeCandidate(c:Conflict,s:Source,entry:Entry,now:number):
     }
     return candidate
   }
-  if(c.emerging&&openingCoverage(c,entry))return candidate
   const incidentText=cleanTitle.replace(/\b(christmas ceasefire|during (?:the )?ceasefire|ceasefire (?:ends|violations?|breaches?|talks))\b/g,' ')
   const event_type=typeOf(incidentText)
+  if(openingCoverage(c,entry,event_type))return candidate
   if(/\b(world news in brief|press review|weekly roundup|opinion|editorial|in brief|quarter|annual report|health attack|heart attack|cyber attack|dog attack|market attack|shark attack|panic attack|labor strike|labour strike)\b/.test(cleanTitle))return candidate
   if(event_type==='ceasefire'&&!/\b(begins?|in effect|comes into force|effective|agrees?|agreed|announces?|announced|declares?|declared|signs?|signed|takes effect|starts?|seals?|extend\w*|entre en vigueur|acordaron)\b/.test(cleanTitle))return candidate
   if(event_type==='humanitarian'&&!conflictTerms.test(fold(title+' '+description)))return candidate

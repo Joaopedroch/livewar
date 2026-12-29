@@ -4,7 +4,7 @@ import {byId} from '../shared/catalog'
 import type {WarEvent} from '../shared/types'
 import {parseFeed} from '../worker/ingestion/feed'
 import {makeCandidate} from '../worker/ingestion/extract'
-import {storeCandidates} from '../worker/ingestion/record'
+import {reviewExisting,storeCandidates} from '../worker/ingestion/record'
 import type {Source} from '../worker/ingestion/sources'
 import {clusterId,originOf} from '../worker/ingestion/judging'
 const now=Date.parse('2026-12-28T13:00:00Z')
@@ -128,4 +128,47 @@ it('returns every report for one claim through a stable cursor without exposing 
   expect((await api.request(url+'?before=bad',{},f.env)).status).toBe(400)
   const wrong=await (await api.request(url.replace('/cuba/','/ukraine/'),{},f.env)).json()
   expect(wrong).toMatchObject({items:[],next:null})
+})
+
+it('retains later Havana coverage as reports and requires evidence of a separate attack',async()=>{
+  const next=now+86400000
+  for(const title of [
+    'Cubanos critican más al régimen que a EE.UU. tras el bombardeo, según corresponsal de The Guardian en La Habana',
+    'Kuba: Was Donald Trump mit dem Angriff bezweckt und was er für Havanna bedeutet - Podcast',
+    'Putin habla con Díaz-Canel y le expresa su firme solidaridad tras el bombardeo de La Habana',
+    'US strikes on Havana unjustified, unprovoked — Cuban UN envoy',
+    'US strike on Havana in maps and images',
+    'EE. UU. eleva alerta de viaje para Cuba tras el bombardeo en La Habana',
+    'Militante do MST conta como está Havana após ataque dos EUA',
+    'Cuban diaspora in Miami celebrates US strikes on Havana',
+    'Indagan apuestas por ataque aéreo a La Habana',
+    'Witness in Havana Recounts Moment U.S. Attacked',
+    'El Gobierno no descarta otro ataque en La Habana'
+  ]){
+    const r=await row(source('desk'),title,'',next,'cuba')
+    expect(r.article.title).toBe(title)
+    expect(r.event,title).toBeUndefined()
+  }
+  const city=event(await fixture(),'cuba-onset').coordinates
+  for(const title of ['US launches a second airstrike in Havana','EE.UU. lanza un nuevo ataque aéreo en La Habana']){
+    const r=await row(source('desk'),title,'',next,'cuba')
+    expect(r.event,title).toMatchObject({coordinates:city,precisionKm:25,event_type:'airstrike'})
+  }
+})
+
+it('rechecks legacy Havana pins without removing the articles or the reviewed strike',async()=>{
+  const f=await fixture(),s=source('local'),next=now+86400000
+  const r=await row(s,'Cubanos critican al régimen tras el bombardeo en La Habana','',next,'cuba')
+  r.event={...event(f,'cuba-onset'),title:r.article.title,timestamp:next,published:next,coordinates:[-82.25,23.25],status:'reported',source_urls:[r.article.url],articleIds:[r.article.id]}
+  r.stance='report'
+  await add(f,r,next)
+  const pins="SELECT count(*) n FROM events WHERE conflict_id='cuba' AND kind='airstrike' AND latitude IS NOT NULL"
+  expect(f.row(pins).n).toBe(2)
+  f.db.exec("UPDATE news_articles SET assessed=7 WHERE source_id='local'")
+  await reviewExisting(f.env,s,next+60000)
+  expect(f.row(pins).n).toBe(1)
+  expect(event(f,'cuba-onset').coordinates).toEqual([-82.4,23.1])
+  expect(f.row("SELECT revision,title FROM news_articles WHERE source_id='local'")).toMatchObject({revision:2,title:r.article.title})
+  await reviewExisting(f.env,s,next+120000)
+  expect(f.row("SELECT revision FROM news_articles WHERE source_id='local'").revision).toBe(2)
 })

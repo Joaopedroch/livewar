@@ -45,7 +45,7 @@ export function applyExtraction(rows:Candidate[],raw:unknown){
     if(!report)throw new Error('Unrecognized article')
     const data=report.event
     const rhetoric=Math.round(clamp(report.rhetoric,0,100))
-    if(!data||conditional(fold(entry.title))||entry.title.includes('?')||openingCoverage(c,entry)||editionAt(entry)<Date.parse(c.start))return {rhetoric}
+    if(!data||conditional(fold(entry.title))||entry.title.includes('?')||openingCoverage(c,entry,data.event_type)||editionAt(entry)<Date.parse(c.start))return {rhetoric}
     if(data.source_urls.length!==1||data.source_urls[0]!==entry.url)throw new Error('Unverified article source')
     const first=Date.parse(c.start)
     const rawTime=data.timestamp&&z.iso.datetime({offset:true}).safeParse(data.timestamp).success?Date.parse(data.timestamp):NaN

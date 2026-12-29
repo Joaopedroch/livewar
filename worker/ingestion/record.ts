@@ -68,7 +68,7 @@ function changed(row:Candidate,old?:Prior){
   // Only the source that owns the URL can revise it. A structured feed
   // discovered first may be superseded by primary RSS coverage.
   if(old.source_id!==row.source.id&&!['gdelt','acled'].includes(old.source_id))return false
-  return needsReview(old.assessed,row.entry.title,old.origin,old.observedUpdate,old.source_id,row.c.id)||old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
+  return needsReview(old.assessed,row.entry.title,old.origin,old.observedUpdate,old.source_id,row.c.id,old.links)||old.contextOnly===1&&row.source.role!=='context'||old.fingerprint!==row.fingerprint||(row.entry.updated??row.entry.published)>(old.revised??old.published)
 }
 const articleSQL=`INSERT INTO news_articles
   (id,conflict_id,source_id,title,url,publisher,perspective,language,published,fetched,rhetoric,fingerprint,simulated,raw_key,subjects,
@@ -100,7 +100,7 @@ export async function storeCandidates(env:Env,source:Source,rows:Candidate[],now
     const prior=new Map(existing.results.map(row=>[row.id,row.source_id===source.id?priorClock(row,source):row]))
     const fresh=chunk.filter(r=>{
       const old=prior.get(r.article.id)
-      return backfill?!!old&&needsReview(old.assessed,r.entry.title,old.origin,old.observedUpdate,old.source_id,r.c.id)&&old.source_id===source.id:changed(r,old)
+      return backfill?!!old&&needsReview(old.assessed,r.entry.title,old.origin,old.observedUpdate,old.source_id,r.c.id,old.links)&&old.source_id===source.id:changed(r,old)
     })
     if(!fresh.length)continue
     if(source.kind==='rss')for(const [i,row] of fresh.entries()){

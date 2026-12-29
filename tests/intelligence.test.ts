@@ -29,7 +29,7 @@ it('requires an exact source URL and a known place, actor and valid timestamp',a
   expect(r).toEqual(original)
   expect(()=>applyExtraction([r],extract('invented'))).toThrow('Unrecognized')
   applyExtraction([r],extract(r.article.id))
-  expect(r.event).toMatchObject({coordinates:[-82.25,23.25],actor:'Cuba',precisionKm:25,confidence:.82,status:'reported',source_urls:[entry.url]})
+  expect(r.event).toMatchObject({coordinates:[-82.4,23.1],actor:'Cuba',precisionKm:25,confidence:.82,status:'reported',source_urls:[entry.url]})
   expect(r.event?.timestamp).toBe(Date.parse(event.timestamp))
   for(const stamp of [null,'yesterday','2026-12-32T23:59:00Z','2026-12-28T15:30:00Z','2026-12-28T12:00:00','2026-12-27T14:00:00Z']){
     applyExtraction([r],extract(r.article.id,{...event,actor:'invented',timestamp:stamp,coordinates:{...event.coordinates,lat:50}}))
@@ -96,3 +96,10 @@ it('retains the rule-based result when the provider fails, refuses or returns in
   }
 })
 
+
+it('blocks a model-generated strike from a later reaction story',async()=>{
+  const r=await makeCandidate(c,sourceIndex.get('cbs')!,{...entry,title:'Cubanos critican al régimen tras el bombardeo de La Habana',published:now+DAY},now+DAY)
+  applyExtraction([r],extract(r.article.id,{...event,event_type:'airstrike',unit_type:'strike'}))
+  expect(r.event).toBeUndefined()
+  expect(r.stance).toBe('context')
+})

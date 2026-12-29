@@ -12,15 +12,24 @@ import cuba from '../../public/history/cuba.json'
 
 export const publisherGroup=(s:Source)=>s.group??s.id
 export const reviewed=new Map((cuba as WarEvent[]).map(e=>[e.id,e]))
-export const judgeVersion=7
+export const judgeVersion=8
 // Keep the SQL queue selector and the in-memory check aligned. Review only
 // stories affected by a rule change, preserving older bylines and revisions.
 const updatedTerms=['diplom','relaciones','relações','relacoes','ties with']
 const openingTerms=[...updatedTerms,'contact','contato','comunicaci','communication','complete success','completo sucesso','absoluto éxito','kompletten erfolg','no descarta','rule out','ruling out']
 const likeTerms=(terms:string[])=>terms.map(t=>"title LIKE '%"+t+"%'").join(' OR ')
-export const pendingReview="(assessed<2 OR (assessed<5 AND origin LIKE 'statement:%') OR (assessed<6 AND observed_update IS NOT NULL) OR (assessed<4 AND ("+likeTerms(updatedTerms)+")) OR (assessed<? AND (source_id IN ('tlm-51','nbc-m') OR (conflict_id='cuba' AND ("+likeTerms(openingTerms)+")))))"
-export function needsReview(version:number,title:string,origin?:string|null,observedUpdate?:number|null,source?:string,conflict?:string){
+export const pendingReview=`(assessed<2 OR (assessed<5 AND origin LIKE 'statement:%')
+  OR (assessed<6 AND observed_update IS NOT NULL)
+  OR (assessed<4 AND (${likeTerms(updatedTerms)}))
+  OR (assessed<7 AND (source_id IN ('tlm-51','nbc-m') OR (conflict_id='cuba' AND (${likeTerms(openingTerms)}))))
+  OR (assessed<? AND conflict_id='cuba' AND id IN (
+    SELECT v.article_id FROM event_evidence v JOIN events e ON e.id=v.event_id
+    WHERE e.conflict_id='cuba' AND e.id LIKE 'report-%'
+  )))`
+export function needsReview(version:number,title:string,origin?:string|null,observedUpdate?:number|null,source?:string,conflict?:string,links?:string|null){
   if(version>=judgeVersion)return false
+  if(conflict==='cuba'&&links?.split(',').some(id=>id.startsWith('report-')))return true
+  if(version>=7)return false
   const text=title.toLowerCase()
   return version<2||version<6&&!!observedUpdate||version<5&&!!origin?.startsWith('statement:')||
     version<4&&updatedTerms.some(t=>text.includes(t))||source==='tlm-51'||source==='nbc-m'||
