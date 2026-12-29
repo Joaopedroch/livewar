@@ -71,6 +71,7 @@ test('the picker shows the sources of the chosen blocs on a phone',async({page})
   await page.goto('/?blocs=nato')
   await expect(page.locator('.bloc-legend')).toBeHidden()
   await page.getByRole('button',{name:'Blocs',exact:true}).click()
+  await expect(page.locator('.bloc-menu .field')).toHaveCSS('height','40px')
   await expect(page.locator('.bloc-sources').getByRole('link',{name:'NATO'})).toBeVisible()
 })
 
