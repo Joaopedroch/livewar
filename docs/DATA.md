@@ -118,3 +118,17 @@ GDELT event exports are secondary signals. ACLED access requires separately appr
 ## Brand credit
 
 The [Tokens4Humanity](https://tokens4humanity.com/) wordmark in `public/tokens.webp` comes from the organization's Geowatch project. The software license does not grant rights to the wordmark.
+
+## Country cards
+
+The Countries tab of a monitored conflict shows facts collected once a day by the Worker and kept in D1. A source that fails keeps its last value and check date. Zero values are treated as missing.
+
+| Fact | Source | Terms |
+| --- | --- | --- |
+| Population | [World Bank](https://data.worldbank.org/indicator/SP.POP.TOTL) | [CC BY 4.0](https://datacatalog.worldbank.org/public-licenses#cc-by) |
+| Military spending | [SIPRI, via World Bank](https://data.worldbank.org/indicator/MS.MIL.XPND.GD.ZS) | [SIPRI terms and conditions](https://www.sipri.org/about/terms-and-conditions) |
+| Active personnel | [IISS, via World Bank](https://data.worldbank.org/indicator/MS.MIL.TOTL.P1) | Listed by the World Bank as CC BY 4.0 |
+| Refugees and internally displaced | [UNHCR](https://www.unhcr.org/refugee-statistics/) | UNHCR terms. Palestine excludes refugees registered with UNRWA |
+| Establishment, capital and head of state | [Wikidata](https://www.wikidata.org/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+Alliances and the Global Peace Index are not shown yet. [TaxDAQ](https://taxdaq.org) is linked where it has a country page.

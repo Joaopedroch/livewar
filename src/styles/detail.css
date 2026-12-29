@@ -263,3 +263,16 @@ details[open]>summary>svg{transform:rotate(180deg)}
 .shared-report .group-lead{font-size:12px;line-height:1.45;margin-top:11px}
 .shared-report .group-lead,.related-report a{display:flex;align-items:flex-start;gap:4px;overflow-wrap:anywhere}
 .shared-report .group-lead svg,.related-report a svg{flex:none;margin-top:2px}
+.countries{padding:var(--pad);font-size:13px}
+.countries h2{font-size:17px;display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+.countries h2 small,.country-facts small,.country-facts .missing,.countries .model-note{font-size:11.5px;font-weight:420;color:var(--muted)}
+.countries>p{margin-top:12px}
+.country-switch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.country-switch button{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:6px 10px;border:1px solid var(--line);color:var(--muted)}
+.country-switch button[aria-pressed=true]{border-color:#a5c7fc;color:#fff}
+.country-switch img{width:18px}
+.country-facts{margin:10px 0 0}
+.country-facts>div{display:grid;grid-template-columns:118px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.country-facts dt{color:#acb9cc}
+.country-facts dd{margin:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.country-facts b{font-weight:560}

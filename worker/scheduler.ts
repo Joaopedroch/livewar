@@ -1,4 +1,5 @@
 import {scheduleTranslations,translateNext} from './translation/queue'
+import {refreshCountries,scheduleCountries} from './countries/refresh'
 import {validChanges} from '../shared/updates'
 import {DAY,PERIOD} from '../shared/types'
 import {byId} from '../shared/catalog'
@@ -35,6 +36,7 @@ export async function schedule(env:Env,at:number){
   await env.POLL.send({kind:'rollup',tick},{delaySeconds:due.length?(full?115:44):0})
   await stmt(env,'UPDATE ingest_runs SET enqueued=? WHERE tick=?',Date.now(),tick).run()
   await scheduleTranslations(env,at).catch(()=>console.warn('Translation queue unavailable'))
+  await scheduleCountries(env,at).catch(()=>console.warn('Country queue unavailable'))
   await purgeSignups(env,at)
   if(tick%3600000===0)await cleanExpired(env,at)
 }
@@ -127,6 +129,7 @@ async function finalize(env:Env,tick:number){
 }
 async function handle(env:Env,job:Job){
   if(job.kind==='translate')return translateNext(env)
+  if(job.kind==='countries')return refreshCountries(env,Date.now())
   if(job.kind==='review'){
     const source=sourceIndex.get(job.id)
     if(source?.kind==='rss')await reviewExisting(env,source,Date.now())

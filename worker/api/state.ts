@@ -10,6 +10,7 @@ import {json,stmt,type Context,type Env} from '../env'
 import {newsSelect,reportSelect,parseEvent,parseArticle,servePack} from '../storage'
 import {enabled,schedule,type FeedStatus} from '../scheduler'
 import {otherEpisode} from '../ingestion/extract'
+import {readCountries} from '../countries/refresh'
 import {sources} from '../ingestion/sources'
 import {parseOutlook,type PredictionRow} from '../intelligence/rollup'
 import {measure} from '../intelligence/escalation'
@@ -45,6 +46,7 @@ api.get('/state',async c=>{
   for(const entry of scores.results as {conflict_id:string;signals:string}[])readings[entry.conflict_id]=JSON.parse(entry.signals)
   return json({readings,run:history.results[0]??null,coverage:checks.results[0],serverTime:Date.now(),enabled:c.env.LIVE_FEEDS==='true'})
 })
+api.get('/countries',async c=>json({countries:await readCountries(c.env,(c.req.query('codes')??'').split(',').slice(0,12))}))
 api.get('/conflicts',c=>json(allConflicts))
 api.get('/conflicts/:id',async c=>{
   const id=c.req.param('id'),conflict=byId.get(id)
