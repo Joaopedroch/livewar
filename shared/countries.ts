@@ -21,7 +21,7 @@ export const taxdaqUrl=(code:string)=>countries[code]?.taxdaq&&'https://taxdaq.o
 export const indicators={population:'SP.POP.TOTL',military_gdp:'MS.MIL.XPND.GD.ZS',military_usd:'MS.MIL.XPND.CD',personnel:'MS.MIL.TOTL.P1'} as const
 export type Indicator=keyof typeof indicators
 export type CountryField=Indicator|'established'|'capital'|'head'|'refugees'|'idps'
-export type CountryFact={value:number|string;year?:number;url?:string}
+export type CountryFact={value:number|string;year?:number;event?:string;url?:string}
 export type CountryCard={code:string;name:string;facts:Partial<Record<CountryField,CountryFact&{checked:number}>>}
 export function factSource(field:CountryField,code:string,url?:string):{name:string;url:string}{
   if(field in indicators){
