@@ -5,6 +5,7 @@ import {useEffect} from 'react'
 import {Globe} from '../globe/Globe'
 import {Controls} from '../components/Controls'
 import {Timeline} from '../components/Timeline'
+import {Era} from '../components/Era'
 import {MapContext} from '../components/MapContext'
 import {InfoDialog} from '../components/InfoDialog'
 import {Sidebar} from '../components/Catalog'
@@ -55,6 +56,7 @@ export function App(){
   return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')}>
     <Globe/><Controls/><Sidebar/>
     {chosen&&<><MapContext c={chosen}/><Timeline key={chosen.id} c={chosen}/></>}
+    {!chosen&&page==='archive'&&<Era/>}
     <InfoDialog/>
   </main>
 }
