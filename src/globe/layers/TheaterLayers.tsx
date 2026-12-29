@@ -17,11 +17,12 @@ import {attachRelief} from './relief'
 import {historicalLayers} from './historical'
 import {archiveLabels} from './annotations'
 import {Mini} from '../../components/Shared'
+import {flightGlyphs,type Glyph} from './flight'
+import {havana,openingFrame,openingPhase} from '../../simulation/airOpening'
 import {clipFrame,type EventClip} from '../../simulation/eventReplay'
 
 type P=[number,number,number]
 type Color=[number,number,number,number]
-type Glyph={e:WarEvent;pos:P;angle:number;progress:number;path:P[];timestamps:number[];size:number;air:boolean;chosen:boolean}
 const colors=[[74,161,255],[255,95,84],[255,202,99]] as const
 const color=(n:number|undefined,a=255):Color=>[...(colors[n??1]??colors[2]),a]
 const durationOf=(e:WarEvent)=>e.end?Math.max(1,e.end-e.timestamp):DAY
@@ -79,7 +80,13 @@ function selectDrawables(c:Conflict,events:WarEvent[],time:number,focus:WarEvent
   const used:{x:number;y:number}[]=[]
   const pins:WarEvent[]=[],models:Glyph[]=[]
   const meter=40075016.68*Math.cos(map.getCenter().lat*Math.PI/180)/(512*2**map.getZoom())
+  const phase=replay&&openingPhase(c,time)
+  if(phase){
+    const p=map.getPadding(),el=map.getContainer()
+    models.push(...flightGlyphs(time,meter,Math.min(el.clientWidth-(p.left??0)-(p.right??0),el.clientHeight-(p.top??0)-(p.bottom??0))))
+  }
   for(const item of all){
+    if(phase&&time<havana.impact.timestamp&&item.id===havana.impact.id)continue
     if(known.has(item.id)||!item.coordinates)continue
     known.add(item.id)
     const chosen=focus?.id===item.id
@@ -108,7 +115,8 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     ...options.rings?pins.map(p=>({xy:p.coordinates!,radius:7})):[]
   ])
   const layers:Layer[]=[]
-  const tick=animated?(performance.now()%2200)/2200:.4
+  const opening=replay&&!store().clip&&openingPhase(c,time)
+  const tick=opening?openingFrame(time).aftermath:animated?(performance.now()%2200)/2200:.4
   if(options.control)for(const frame of frames){
     if(c.mode==='archive')layers.push(...historicalLayers(frame,store().atlas,store().comparison))
     else layers.push(controlLayer(frame))
@@ -157,12 +165,12 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     })
     if(arrows.length)layers.push(new PathLayer<(typeof arrows)[number]>({id:'arrow-heads',data:arrows,getPath:g=>g.vertices,widthUnits:'pixels',getWidth:2,getColor:g=>color(g.e.side,251),capRounded:true,jointRounded:true,parameters:depth}))
     if(paths.length){
-      if(!clip||clip.event.path)layers.push(new PathLayer<Glyph>({id:'vectors',data:paths,getPath:g=>g.path,widthUnits:'pixels',getWidth:g=>g.air?1.65:1.55,getColor:g=>color(g.e.side,119),capRounded:true,jointRounded:true,parameters:depth}))
-      layers.push(new TripsLayer<Glyph>({id:'moving-trails',data:paths,getPath:g=>g.path,getTimestamps:g=>g.timestamps,currentTime:0,trailLength:clip?52:29,fadeTrail:true,widthUnits:'pixels',getWidth:clip?4.5:3.3,getColor:g=>clip||g.e.side===0?[143,218,255]:[255,191,116],capRounded:true,jointRounded:true,parameters:depth}))
+      if(!opening&&(!clip||clip.event.path))layers.push(new PathLayer<Glyph>({id:'vectors',data:paths,getPath:g=>g.path,widthUnits:'pixels',getWidth:g=>g.air?1.65:1.55,getColor:g=>color(g.e.side,119),capRounded:true,jointRounded:true,parameters:depth}))
+      layers.push(new TripsLayer<Glyph>({id:'moving-trails',data:paths,getPath:g=>g.path,getTimestamps:g=>g.timestamps,currentTime:0,trailLength:opening?100:clip?52:29,fadeTrail:true,widthUnits:'pixels',getWidth:g=>g.visual==='glide'?4.5:g.visual?2.45:clip?4.5:3.3,getColor:g=>g.visual==='glide'?[255,192,87]:g.visual||clip||g.e.side===0?[143,218,255]:[255,191,116],capRounded:true,jointRounded:true,parameters:depth}))
     }
   }
   if(options.rings){
-    const ground=models.filter(g=>g.e.unit_type!=='strike')
+    const ground=models.filter(g=>!g.visual&&g.e.unit_type!=='strike')
     layers.push(new ScatterplotLayer<Glyph>({id:'unit-feet',data:ground,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:g=>clip?7:g.size*1.1,radiusUnits:'pixels',stroked:true,getLineWidth:1.45,lineWidthUnits:'pixels',getFillColor:g=>clip?[151,216,255,65]:color(g.e.side,55),getLineColor:g=>clip?[176,223,255,212]:color(g.e.side,218),parameters:depth}))
     const targets=models.filter(g=>g.e.unit_type==='strike')
     if(targets.length)layers.push(new ScatterplotLayer<Glyph>({id:'impact',data:targets,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:12+tick*37,radiusUnits:'pixels',stroked:true,getLineWidth:2,lineWidthUnits:'pixels',getFillColor:[255,103,23,Math.round(59*(1-tick))],getLineColor:[255,146,82,Math.round(244*(1-tick))],parameters:depth}))
@@ -170,7 +178,7 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
   if(options.units){
     const groups=new Map<Model,Glyph[]>()
     for(const g of models){
-      const k=clip?'drone':g.e.model??g.e.unit_type!
+      const k=clip?'drone':g.visual??g.e.model??g.e.unit_type!
       if(!groups.has(k))groups.set(k,[])
       groups.get(k)!.push(g)
     }
@@ -178,11 +186,11 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
       const size=data[0].size
       layers.push(new ScenegraphLayer<Glyph>({id:'models-'+key,data,scenegraph:'/models/'+key+'.glb',getPosition:g=>g.pos,
         sizeScale:1,sizeMinPixels:size,sizeMaxPixels:size,getScale:g=>[g.size/size,g.size/size,g.size/size],
-        getOrientation:g=>[0,g.angle,90],pickable:true,_lighting:'pbr',_animations:animated?{'*':{speed:1}}:null,
+        getOrientation:g=>[g.pitch??0,g.angle,90+(g.bank??0)],pickable:true,_lighting:'pbr',_animations:animated?{'*':{speed:1}}:null,
         parameters:{depthCompare:'less-equal',depthWriteEnabled:true}}))
     }
   }else if(models.length){
-    layers.push(new ScatterplotLayer<Glyph>({id:'unit-dots',data:models,pickable:true,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:4,radiusUnits:'pixels',getFillColor:g=>color(g.e.side),parameters:depth}))
+    layers.push(new ScatterplotLayer<Glyph>({id:'unit-dots',data:models,pickable:true,getPosition:g=>g.pos,getRadius:4,radiusUnits:'pixels',getFillColor:g=>g.visual==='glide'?[255,197,72,255]:g.visual?color(0):color(g.e.side),parameters:depth}))
   }
   return layers
 }
@@ -248,13 +256,19 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       const s=store()
       if(s.selected?.id!==c.id||document.hidden)return
       const anim=!reduced()&&(!s.replay||s.playing||!!s.clip?.running)
-      if(!dirty&&!anim||now-last<(s.clip?16:isSmall()?65:42))return
+      const opening=s.replay&&!s.clip&&openingPhase(c,s.time)
+      if(!dirty&&!anim||now-last<(s.clip||opening?16:isSmall()?65:42))return
       dirty=false;last=now
       const time=s.replay?s.time:Date.now(),frames=mapsAt(s.snapshots,time,s.view)
       const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim,annotate)
       overlay.setProps({layers,_animate:anim})
       const d=map.getContainer().dataset
       d.clip=s.clip?.event.id??''
+      d.opening=opening||''
+      const aircraft=layers.find(l=>l.id==='models-fighter')?.props.data
+      d.aircraft=String(Array.isArray(aircraft)?aircraft.length:0)
+      d.gliding=String(layers.some(l=>l.id==='models-glide'))
+      d.strike=String(layers.some(l=>l.id==='models-strike'||l.id==='impact'))
       d.comparison=s.comparison?.id??''
       d.hatched=String(layers.some(l=>l.id.endsWith('-change')))
       d.deep=String(map.getZoom()>=9.6&&c.mode==='monitored')
@@ -266,7 +280,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       canvas.removeEventListener('pointerup',releasePick)
       canvas.removeEventListener('pointercancel',clear)
       canvas.removeEventListener('pointerleave',clear)
-      for(const field of ['deep','clip','comparison','hatched','models','view','snapshot'])delete map.getContainer().dataset[field]
+      for(const field of ['deep','clip','opening','aircraft','gliding','strike','comparison','hatched','models','view','snapshot'])delete map.getContainer().dataset[field]
       stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor='';overlay.finalize();release()}
   },[map,c])
   useEffect(()=>{

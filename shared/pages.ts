@@ -12,7 +12,7 @@ function catalog(cs:Conflict[]){
   return '<ul class="directory">'+cs.map(v=>'<li>'+anchor(route(v),v.name)+'</li>').join('')+'</ul>'
 }
 const intro:Record<string,string>={
-  cuba:'The United States and Cuba both reported a strike in Havana on 28 December 2026. The opening time is based on the US account. The rationale for the operation and its effects are separate claims.',
+  cuba:'The United States and Cuba both reported a strike in Havana on 28 December 2026. The replay follows the US account from the 06:25 UTC order to the 06:57 UTC impact. Flight paths are illustrative. The rationale for the operation and its effects are separate claims.',
   ukraine:'This timeline covers the full-scale Russian invasion of Ukraine from 24 February 2022. The map shows generalized changes in control from dated VIINA estimates. The date on that layer may be earlier than the newest report.',
   venezuela:'The one-day operation in Venezuela is reconstructed from authorization through the reported departure over water. The replay separates estimated times from documented milestones.',
   strait:'A fictional exercise with animated units and shifting control. The scenarios and news reports for Orion Strait are invented.'

@@ -272,8 +272,9 @@ test('slow phone opens a comparison on the first tap and receives the live sourc
   await page.route('**/api/conflicts/cuba',async route=>{
     liveRequested=true
     await live.promise
-    const update={...events[0],assessment:{independent:3,publishers:13,total:13,sources:[]}}
-    await route.fulfill({json:{events:[update,...events.slice(1)],articles:[],seq:time,lastCheck:time}})
+    const onset=events.findIndex((e:{id:string})=>e.id==='cuba-onset')
+    const update={...events[onset],assessment:{independent:3,publishers:13,total:13,sources:[]}}
+    await route.fulfill({json:{events:events.with(onset,update),articles:[],seq:time,lastCheck:time}})
   })
   try{
     await page.setViewportSize({width:375,height:812})

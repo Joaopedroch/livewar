@@ -7,7 +7,7 @@ import {simTick} from '../data/simulated/strait'
 import {batch,stmt,type Env} from './env'
 import {hasTerritory,type ControlPack} from '../shared/territory'
 export {hasTerritory}
-export const edition='2026-12-28.13'
+export const edition='2026-12-29.1'
 const baseKey=(kind:string,id:string)=>'datasets/'+edition+'/'+kind+'/'+id+'.json'
 export function articleStatement(env:Env,a:NewsArticle,source:string,fingerprint:string,rawKey?:string){
   return stmt(env,`INSERT OR IGNORE INTO news_articles
@@ -59,6 +59,16 @@ export async function initCatalog(env:Env,now:number){
     "UPDATE events SET details=json_set(details,'$.summary',?,'$.title',?) WHERE id=? AND conflict_id='cuba'",
     e.summary??null,e.title,e.id)))
   await batch(env,archive.flatMap(c=>campaign(c).map(e=>eventStatement(env,e,now))))
+  // The briefing supersedes the first, rounded press time. Preserve the same
+  // incident, its linked evidence, adjudication and notification history.
+  const strike=(cuba as WarEvent[]).find(e=>e.id==='cuba-onset')!
+  await stmt(env,`WITH refs AS (
+      SELECT json_group_array(value) AS urls FROM (
+        SELECT value FROM json_each(?) UNION SELECT value FROM events,json_each(events.source_urls) WHERE events.id=?
+      )
+    ) UPDATE events SET occurred=?,source_urls=(SELECT urls FROM refs),
+        details=json_set(details,'$.timestamp',?,'$.source',?,'$.source_urls',json((SELECT urls FROM refs)))
+      WHERE id=? AND conflict_id='cuba'`,JSON.stringify(strike.source_urls),strike.id,strike.timestamp,strike.timestamp,strike.source,strike.id).run()
   const prior=await env.DB.prepare('SELECT count(*) AS n FROM history_packs').first<number>('n')
   if(!prior||found!==edition)await env.POLL.sendBatch(allConflicts.map(c=>({body:{kind:'bundle' as const,id:c.id}})))
   await stmt(env,`INSERT OR REPLACE INTO system_meta VALUES('edition',?)`,edition).run()

@@ -1,3 +1,4 @@
+import {havana} from '../simulation/airOpening'
 import {mapsAt} from '../../shared/territory'
 import {dateButton,type Comparison} from '../simulation/comparison'
 import type {Conflict,Snapshot} from '../../shared/types'
@@ -67,7 +68,7 @@ function Methods(){
         <p>{c.subtitle}</p>
         <p><External url={regional.url}>Colombia’s National Centre for Historical Memory (CNMH)</External> · {regional.count.toLocaleString('en-US')} military actions from 1964 to 1988. {regional.monthOnly} have only a month and {regional.yearOnly} only a year. Day-specific map markers require a date and a known municipality.</p>
       </>}
-      <p>{c.mode==='simulation'?'Orion Strait uses fictional reports, units and borders on real terrain.':archive?c.views?c.subtitle:'Reconstructed milestones. Open each event for its sources.':c.emerging?'The opening timeline draws on US, Cuban and international accounts. News times refer to publication unless the event time is documented.':(c.history?.ucdpCount??c.count).toLocaleString('en-US')+' UCDP records from '+dateOf(c.history?.ucdpFirst??c.firstRecord)+' through '+dateOf(c.last)+'.'}</p>
+      <p>{c.mode==='simulation'?'Orion Strait uses fictional reports, units and borders on real terrain.':archive?c.views?c.subtitle:'Reconstructed milestones. Open each event for its sources.':c.id==='cuba'?<>The <External url={havana.release.source_urls[1]}>US briefing</External> places bomb release at {atUTC(havana.release.timestamp)} UTC and impact in Havana at {atUTC(havana.impact.timestamp)} UTC. The <External url={havana.order.source_urls[1]}>departure point was undisclosed</External>. The paths and formation are illustrative. One symbol represents the bombs.</>:c.emerging?'News times refer to publication unless the event time is documented.':(c.history?.ucdpCount??c.count).toLocaleString('en-US')+' UCDP records from '+dateOf(c.history?.ucdpFirst??c.firstRecord)+' through '+dateOf(c.last)+'.'}</p>
       {c.mode==='monitored'&&!c.emerging&&<p>Dates mark the tracked episode. Gaps in the record do not mean fighting stopped. Each historical milestone links to its source.</p>}
       {c.shortOperation&&comparison&&<ComparisonSources pair={comparison} frames={frames}/>}
       {archive&&frames.length>0?<ArchiveMaps c={c} frames={frames}/>:frames.length>0?<p>{frames.length} dated maps through {dateOf(frames.at(-1)!.timestamp)}. <a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>:c.mode==='monitored'&&<p>No verified control series for this region.</p>}

@@ -2,6 +2,7 @@ import type {Map as MapGL} from 'maplibre-gl'
 import type {Conflict,LonLat} from '../../shared/types'
 import bbox from '@turf/bbox'
 import {clamp} from '../../shared/time'
+import {openingPhase,havana} from '../simulation/airOpening'
 import {store,isSmall} from '../app/store'
 import {landmark,type Bounds} from '../simulation/comparison'
 import {mapsAt} from '../../shared/territory'
@@ -29,6 +30,14 @@ export function padding(w:number,h:number,selected=store().selected){
     const available=Math.max(0,h-125)
     const bottom=Math.min(available,Math.ceil(base))
     return {left:Math.min(left+10,Math.max(0,w-right-1)),right:Math.min(right,Math.max(0,w-1)),top:Math.min(top,available-bottom),bottom}
+  }
+  if(store().replay&&openingPhase(selected,store().time)&&!focused){
+    // Leave the entire flight between the top controls and timeline, including
+    // on landscape phones that use the desktop sidebar.
+    const top=Math.round(Math.min(h*.19,small?62:68)),right=small?0:54
+    const sheet=small?(store().collapsed?54:Math.min(h*.44,351)):0
+    const bottom=Math.round(clamp(h-top-84,0,sheet+(small?134:174)))
+    return {left:Math.min(left,Math.max(0,w-right-1)),right:Math.min(right,Math.max(0,w-1)),top,bottom}
   }
   const timeline=selected&&store().replay?108:0
   const bottom=small?(focused?Math.min(h*.67,store().focusHeight||255)+9:store().collapsed?44+timeline:selected?Math.min(h*.44,351)+timeline:Math.min(h*.45,376)):selected?(store().replay?117:40):0
@@ -78,6 +87,14 @@ function fitTarget(w:number,h:number,bounds:Bounds){
 type Jump='campaign'|'locate'|'initial'|null
 export function cameraTarget(w:number,h:number,c:Conflict|null,jump:Jump){
   const {comparison,atlas,snapshots,time,view:sector}=store()
+  if(store().replay&&openingPhase(c,time)&&!store().clip){
+    // Frame the Straits with both the Florida coast and the Havana area in view.
+    const inset=padding(w,h,c),width=w-inset.left-inset.right,height=h-inset.bottom-inset.top
+    const [lon,lat]=havana.city
+    const px=Math.max(20,Math.min(width/5.05,height/4.18))
+    const center:LonLat=[lon+1.23,lat+1.13]
+    return {center,zoom:Math.log2(px*360/512),pitch:height<290?22:34,bearing:0,padding:inset}
+  }
   if(c&&comparison)return fitTarget(w,h,comparison.bounds)
   // Follow the dated front without changing the replay clock or selecting
   // a comparison. It can be far from the war's original camera position.

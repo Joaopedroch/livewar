@@ -8,8 +8,8 @@ it('keeps only the latest Cuba report on the UTC day without deleting earlier ev
   const results=latestByDay(cuba,cuba.length,24)
   expect(results.rows.map(e=>e.id)).toEqual(['cuba-us-assessment'])
   expect(results.more).toBe(false)
-  expect(cuba.length).toBe(10)
-  const cutoff=cuba[1].timestamp
+  expect(cuba.length).toBe(12)
+  const cutoff=cuba.find(e=>e.id==='cuba-us-statement')!.timestamp
   expect(latestByDay(cuba,through(cuba,cutoff,e=>e.timestamp),24).rows[0].id).toBe('cuba-us-statement')
 })
 it('includes the preceding days even if hundreds of events occurred on the newest date',()=>{

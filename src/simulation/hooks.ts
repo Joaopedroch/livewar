@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef} from 'react'
 import {useStore,store} from '../app/store'
+import {havana,openingEvent,reconcileOpening} from './airOpening'
 import {droneEvent} from './eventReplay'
 import {advanceRealOrReplay,loadTheater,merged} from './engine'
 export function useTheater(){
@@ -19,10 +20,15 @@ export function useTheater(){
     if(!id){opened.current=null;return}
     if(!ready||!c||opened.current===id||store().focus||store().clip)return
     const e=updates?.find(e=>e.id===id)??events.find(e=>e.id===id)
-    if(!e||!droneEvent(e))return
+    if(!e||!droneEvent(e)&&!openingEvent(e))return
     opened.current=id
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    if(openingEvent(e)){
+      store().seek(havana.order.timestamp,!reduced)
+      return
+    }
     store().replayEvent(e)
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)store().setClip(0,false)
+    if(reduced)store().setClip(0,false)
   },[c,ready,events,updates])
   useEffect(()=>advanceRealOrReplay(),[])
 }
@@ -30,7 +36,8 @@ export function useEvents(){
   const events=useStore(s=>s.events),view=useStore(s=>s.view)
   const updates=useStore(s=>s.selected?s.live[s.selected.id]?.events:undefined)
   return useMemo(()=>{
-    const list=merged(events,updates)
+    const combined=merged(events,updates)
+    const list=combined[0]?.conflictId==='cuba'?reconcileOpening(combined):combined
     return view==='all'?list:list.filter(e=>!e.theater||e.theater===view)
   },[events,updates,view])
 }

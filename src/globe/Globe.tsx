@@ -7,6 +7,7 @@ import {level} from '../../worker/intelligence/escalation'
 import {store,useStore,isSmall} from '../app/store'
 import {Duration,Flags,Score} from '../components/Shared'
 import {earthStyle,localDetail,styleOptions} from './style'
+import {openingPhase} from '../simulation/airOpening'
 import {cameraTarget,earthZoom,home,installOrbit,padding,reduced} from './camera'
 import {positionPins} from './markers'
 import {attachStreets,streetVisibility,detailZoom} from './streets'
@@ -44,6 +45,8 @@ export function Globe(){
   const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
   const comparing=useStore(s=>!!s.comparison)
   const inClip=useStore(s=>!!s.clip)
+  const inOpening=useStore(s=>s.replay&&!s.clip&&!!openingPhase(s.selected,s.time))
+  const previousOpening=useRef(false)
   const focusHeight=useStore(s=>s.focus?s.focusHeight:0)
   const focusPadding=action?.kind==='focus'?focusHeight:0
   const previous=useRef<string|undefined>(undefined)
@@ -79,7 +82,7 @@ export function Globe(){
       stars(background.current!)
       instance.resize()
       const now=store()
-      if(now.comparison&&!now.focus)home(instance,now.selected,0)
+      if((now.comparison||now.replay&&openingPhase(now.selected,now.time))&&!now.focus&&!now.clip)home(instance,now.selected,0)
       else if(!now.selected&&instance.getZoom()<3.35)home(instance,null,0)
       else instance.setPadding(padding(el.clientWidth,el.clientHeight))
     }
@@ -89,17 +92,21 @@ export function Globe(){
   useEffect(()=>{
     if(!map)return
     const id=selected?.id??'world'
+    const wasOpening=previousOpening.current
+    previousOpening.current=inOpening
     if(previous.current!==id){
       home(map,selected,previous.current===undefined?0:1450,'initial')
       previous.current=id
       if(selected&&!map.getSource('places'))localDetail(map)
+    }else if((inOpening||wasOpening)&&!store().focus&&!inClip){
+      home(map,selected,550)
     }else if(store().comparison&&!store().focus){
       home(map,selected,reduced()?0:290)
     }else{
       const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
       map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
     }
-  },[map,selected,collapsed,replay,focusHeight,comparing,inClip])
+  },[map,selected,collapsed,replay,focusHeight,comparing,inClip,inOpening])
   useEffect(()=>{
     if(!map)return
     const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'

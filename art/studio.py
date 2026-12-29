@@ -52,8 +52,8 @@ def studio(key):
     cam=bpy.data.objects.new('Icon',bpy.data.cameras.new('Studio'))
     sc.collection.objects.link(cam)
     cam.data.type='ORTHO'
-    cam.data.ortho_scale={'airforce':3.3,'helicopter':3.69,'naval':3.64,'carrier':3.63,'armor':3.57,'base':3.33,'infantry':2.46,'artillery':3.81,'drone':3.5,'strike':3.43,'biplane':3.58,'propeller':3.54,'landship':3.56,'medium':3.48,'battleship':3.64,'rifleman':2.48}.get(key,3)
-    cam.location=({'airforce':(-4.2,-6.8,8.0),'biplane':(6,-8,5.3),'propeller':(5,-7,8),'rifleman':(4,-10,2.1),'landship':(6,-10,4.2),'helicopter':(5,-9,4.2),'drone':(-6,-8,6.7),'naval':(5,-10,5.9),'infantry':(4.0,-10,2.1),'base':(5,-9,6.1)}.get(key,(5.6,-9,5.2)))
+    cam.data.ortho_scale={'airforce':3.3,'fighter':3.45,'glide':2.65,'helicopter':3.69,'naval':3.64,'carrier':3.63,'armor':3.57,'base':3.33,'infantry':2.46,'artillery':3.81,'drone':3.5,'strike':3.43,'biplane':3.58,'propeller':3.54,'landship':3.56,'medium':3.48,'battleship':3.64,'rifleman':2.48}.get(key,3)
+    cam.location=({'fighter':(4.2,-6.8,11.0),'glide':(5,-9,10),'airforce':(-4.2,-6.8,8.0),'biplane':(6,-8,5.3),'propeller':(5,-7,8),'rifleman':(4,-10,2.1),'landship':(6,-10,4.2),'helicopter':(5,-9,4.2),'drone':(-6,-8,6.7),'naval':(5,-10,5.9),'infantry':(4.0,-10,2.1),'base':(5,-9,6.1)}.get(key,(5.6,-9,5.2)))
     cam.rotation_euler=(-Vector(cam.location)).to_track_quat('-Z','Y').to_euler()
     sc.camera=cam
     for pos,w,s,col in [((-3,-4,6),520,4,(1,.97,.92)),((3,1,4),720,3,(.8,.93,1)),((5,-3,-1),140,2,(1,.86,.75))]:

@@ -1,5 +1,6 @@
 import {create} from 'zustand'
 import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
+import {havana,openingEvent} from '../simulation/airOpening'
 import {lookup,route,formPaths} from '../../shared/routes'
 import {archive,monitored} from '../../shared/catalog'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
@@ -75,13 +76,19 @@ export const useStore=create<Store>((set,get)=>({
     const {selected:c,view,comparison,clip}=get()
     if(!c)return
     const time=clamp(t,Date.parse(c.start),c.end?Date.parse(c.end):Date.now())
-    if(comparison)history.replaceState(null,'',replayPath(c,time,view,null))
+    if(comparison||c.id==='cuba'&&location.search.includes('event='))history.replaceState(null,'',replayPath(c,time,view,null))
     set({comparison:null,replay:true,time,playing:play,focus:null,clip:null,...(clip?{collapsed:clip.previous.collapsed}:{})})
   },
   goLive:()=>set({replay:false,time:Date.now(),playing:false,focus:null,clip:null}),
   replayEvent:e=>{
     const s=get()
     if(s.selected?.id!==e.conflictId)return
+    if(openingEvent(e)){
+      s.seek(havana.order.timestamp,true)
+      set({expanded:false,speed:1,realTime:false})
+      s.action('home')
+      return
+    }
     if(!droneEvent(e)){s.seek(e.timestamp);return}
     const previous=s.clip?.previous??{time:s.time,replay:s.replay,collapsed:s.collapsed}
     set({clip:{event:e,elapsed:0,running:true,previous},focus:null,playing:false,replay:true,time:e.timestamp,
@@ -107,12 +114,15 @@ export function openRoute(){
   const path=url.pathname.replace(/\/+$/,'')||'/'
   const c=lookup(path)??null
   const at=url.searchParams.get('t')
-  const cursor=c&&at&&Number.isFinite(Number(at))?Number(at):undefined
+  const event=url.searchParams.get('event')
+  const opening=!!c&&!!event&&openingEvent({id:event,conflictId:c.id})
+  const cursor=opening?havana.order.timestamp:c&&at&&Number.isFinite(Number(at))?Number(at):undefined
   const canonical=c?route(c):path==='/archive'||formPaths.includes(path)?path:'/'
   if(legacy||location.pathname!==canonical){
     const secret=path==='/unsubscribe'?url.searchParams.get('token'):null
     const query=new URLSearchParams()
-    if(cursor!==undefined)query.set('t',String(cursor))
+    if(opening)query.set('event',event)
+    else if(cursor!==undefined)query.set('t',String(cursor))
     if(c?.mode==='archive'){
       for(const field of ['view','compare']){
         const value=url.searchParams.get(field)

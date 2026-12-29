@@ -9,6 +9,7 @@ import {mapsAt} from '../../shared/territory'
 import {External} from './Shared'
 import {EventIcon,eventDate} from './Details'
 import {ArchiveContext} from './ArchiveContext'
+import {openingEvent} from '../simulation/airOpening'
 import {droneEvent} from '../simulation/eventReplay'
 
 const names={dataset:'UCDP GED',candidate:'UCDP candidate',reported:'Reported',disputed:'Disputed',corroborated:'Corroborated',reconstruction:'Reconstruction',simulated:'Simulation'}
@@ -23,7 +24,7 @@ function Compare({e}:{e:WarEvent}){
 }
 function sourceName(u:string){
   const name=new URL(u).hostname.replace(/^www\./,'')
-  const sources:Record<string,string>={'cbsnews.com':'CBS News','canalcaribe.icrt.cu':'Canal Caribe','apnews.com':'Associated Press','diariodecuba.com':'Diario de Cuba','aljazeera.com':'Al Jazeera','theguardian.com':'The Guardian','nyt.com':'The New York Times','nytimes.com':'The New York Times','dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio','tn.com.ar':'Todo Noticias','abcnews.com':'ABC News'}
+  const sources:Record<string,string>={'airandspaceforces.com':'Air & Space Forces Magazine','straitstimes.com':'The Straits Times','swissinfo.ch':'EFE via SWI swissinfo.ch','cbsnews.com':'CBS News','canalcaribe.icrt.cu':'Canal Caribe','apnews.com':'Associated Press','diariodecuba.com':'Diario de Cuba','aljazeera.com':'Al Jazeera','theguardian.com':'The Guardian','nyt.com':'The New York Times','nytimes.com':'The New York Times','dhc.westpoint.edu':'West Point atlas','nam.ac.uk':'National Army Museum','ww1.nam.ac.uk':'National Army Museum','theworldwar.org':'National WWI Museum','archives.gov':'US National Archives','en.nhandan.vn':'Nhân Dân','encyclopedia.ushmm.org':'Holocaust Encyclopedia','awm.gov.au':'Australian War Memorial','nationalww2museum.org':'National WWII Museum','history.state.gov':'US State Department','prensa-latina.cu':'Prensa Latina','g1.globo.com':'g1','elcomercio.pe':'El Comercio','tn.com.ar':'Todo Noticias','abcnews.com':'ABC News'}
   return sources[name]??name
 }
 function ExtraReports({e,seen}:{e:WarEvent;seen:Set<string>}){
@@ -93,7 +94,7 @@ function Facts({e,compare,replay}:{e:WarEvent;compare:boolean;replay:boolean}){
     facts.push(...reportedFigures(e))
     if(e.place&&!e.title.includes(e.place))facts.push({name:'Area',value:e.place})
     if(e.relations)facts.push({name:'Diplomatic ties',value:{sever:'Break',suspend:'Suspension',restore:'Restoration'}[e.relations.action]},{name:'Parties',value:e.actor+' · '+e.relations.partner})
-    else if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'?'Speaker':e.timeBasis==='publication'||e.timeBasis==='observation'?'Mentioned':'Party',value:e.actor})
+    else if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'&&!openingEvent(e)?'Speaker':e.timeBasis==='publication'||e.timeBasis==='observation'?'Mentioned':'Party',value:e.actor})
     if(e.unit_type&&e.unit_type!=='strike'&&e.status==='simulated')facts.push({name:'Unit',value:descriptions[e.unit_type]})
     if(e.weight&&e.weight>1)facts.push({name:'Events',value:e.weight.toLocaleString('en-US')})
     facts.push({name:e.assessment&&replay?'Status now':'Status',value:e.id.startsWith('cnmh-')?'CNMH record':e.id.startsWith('milestone-')?'Historical milestone':names[e.status],kind:e.status==='disputed'||e.status==='corroborated'?e.status:undefined})
@@ -132,7 +133,7 @@ function Focus({e}:{e:WarEvent}){
       <details><summary><ChevronDown size={14}/>{e.source_urls.length?'Sources':'Details'}{(e.assessment?.publishers??0)>1?' · '+e.assessment?.publishers+' outlets':''}</summary>
         <Evidence e={e}/>
       </details>
-      {(droneEvent(e)||!isTrack&&!replay)&&<button className="link" aria-label="Replay from this event" title={droneEvent(e)?'Replay drone approach':'Replay from this event'} onClick={()=>store().replayEvent(e)}><History size={14}/>Replay</button>}
+      {(openingEvent(e)||droneEvent(e)||!isTrack&&!replay)&&<button className="link" aria-label="Replay from this event" title={openingEvent(e)?'Replay the approach to Havana':droneEvent(e)?'Replay drone approach':'Replay from this event'} onClick={()=>store().replayEvent(e)}><History size={14}/>Replay</button>}
     </div>
   </section>
 }

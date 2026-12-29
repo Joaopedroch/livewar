@@ -11,6 +11,7 @@ import {generateTraining} from '../../data/simulated/strait'
 import {store,useStore,type Panel} from '../app/store'
 import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
+import {havana,openingPhase} from '../simulation/airOpening'
 import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
@@ -80,6 +81,15 @@ function Chapter({c,time}:{c:Conflict;time:number}){
       {snap?<>{showing.map(f=><div key={f.id}>
         <button onClick={()=>store().set({section:'sources'})}><span>{f.label}</span><small>{dateOf(f.timestamp)}</small><Info size={13}/></button>
       </div>)}</>:<p>No map for this date.{next&&<> <button onClick={()=>store().switchView(next.theater??view,next.timestamp)}>Go to {dateOf(next.timestamp)} <ArrowRight size={13}/></button></>}</p>}
+    </div>
+  }
+  const opening=openingPhase(c,time)
+  if(opening){
+    const [moment,caption]=opening==='approach'?[havana.order,'Four US F‑35As approach Cuba']:
+      opening==='release'?[havana.release,'Bombs released, jets turn back']:[havana.impact,'Impact in Havana']
+    return <div className="chapter" aria-live="polite">
+      <div className="row-between"><h2>{caption}</h2><button aria-label="Flight sources" onClick={()=>store().set({section:'sources'})}><Info size={15}/></button></div>
+      <p>{atUTC(moment.timestamp)} UTC · US briefing</p>
     </div>
   }
   if(c.shortOperation)return <div className="chapter"><h2>Operation Absolute Resolve</h2><p>03:46–08:29 UTC · US briefing</p></div>
@@ -246,7 +256,7 @@ export function Details({c}:{c:Conflict}){
   const content=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(c.mode!=='archive')content.current?.scrollTo(0,0)},[panel,replay,c])
   const anchor=c.history?.regional?'Marquetalia · ':c.history||c.basis==='UCDP episode threshold'?'Tracked episode · ':'Since '
-  const header=c.shortOperation?dateOf(c.start)+' · 1 day':c.emerging?dateOf(c.start)+' · Reported start '+atUTC(Date.parse(c.start))+' UTC':archive?dateOf(c.start)+' – '+dateOf(c.end!):sim?'Fictional conflict · '+dateOf(c.start):anchor+(c.precision==='approximate'?'≈ ':'')+dateOf(c.start)
+  const header=c.shortOperation?dateOf(c.start)+' · 1 day':c.emerging?dateOf(c.start)+(c.id==='cuba'?' · Strike order ':' · Reported start ')+atUTC(Date.parse(c.start))+' UTC':archive?dateOf(c.start)+' – '+dateOf(c.end!):sim?'Fictional conflict · '+dateOf(c.start):anchor+(c.precision==='approximate'?'≈ ':'')+dateOf(c.start)
   return <>
     <div className="detail-top row-between">
       <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{archive?'Archive':'All conflicts'}</button>

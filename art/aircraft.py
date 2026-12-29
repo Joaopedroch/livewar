@@ -75,3 +75,58 @@ def helicopter():
     animate(rotor,lambda o,t:setattr(o,'rotation_euler',(0,0,t*1.5)))
     animate(whole,lambda o,t:(setattr(o,'location',(0,0,.084*sin(t))),setattr(o,'rotation_euler',(.039*cos(t),.066*sin(t),.05*cos(t)))))
 
+
+# Single-engine, twin-tail fighter for the illustrated Havana opening.
+# Match the existing miniatures' cool satin surfaces and bright canopy.
+def fighter():
+    skin=satin('b2c7dc',.36,.3)
+    wing=satin('d3e2f0',.38,.26)
+    trim=satin('638db5',.44,.32)
+    glass=satin('254f75',.58,.12)
+    # Continuous faceted nose and spine.
+    bm=bmesh.new()
+    rings=[]
+    for x,w,h,mid in [(-1.22,.195,.173,.01),(-.8,.29,.206,0),(-.29,.35,.236,0),
+                      (.28,.316,.231,0),(.71,.21,.17,-.014),(1.05,.145,.12,-.041),(1.49,.008,.01,-.074)]:
+        loop=[bm.verts.new((x,y*w,z*h+mid)) for y,z in
+              [(-1,0),(-.71,.8),(-.3,1),(.3,1),(.71,.8),(1,0),(.66,-.83),(-.66,-.83)]]
+        if rings:
+            prev=rings[-1]
+            for i in range(len(loop)):bm.faces.new((prev[i-1],prev[i],loop[i],loop[i-1]))
+        rings.append(loop)
+    bm.faces.new(rings[0]);bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    part(bevel(bm,.017,2),skin,near,near,whole,'Fuselage')
+    for s in (-1,1):
+        def panel(outline,z0,z1,m):
+            return prism([(x,y*s) for x,y in outline],z0,z1,m,.008)
+        panel([(.71,.13),(.44,.366),(-.88,.37),(-1.08,.162)],-.10,.076,steel)
+        panel([(.675,.157),(.438,.352),(-.83,.367),(-1.07,.15)],.058,.116,skin)
+        panel([(.46,.20),(.29,.391),(-.77,1.08),(-.963,1.08),(-.815,.32),(-.84,.17)],-.036,.028,wing)
+        panel([(.27,.355),(-.705,.999),(-.88,.999),(-.704,.367)],.026,.041,trim)
+        panel([(.051,.456),(-.685,.949),(-.797,.949),(-.664,.456)],.04,.05,skin)
+        panel([(-.858,.278),(-1.243,.784),(-1.475,.797),(-1.337,.208)],-.015,.039,wing)
+        panel([(-1.025,.392),(-1.255,.694),(-1.383,.712),(-1.295,.392)],.038,.052,trim)
+        # Canted vertical stabilizers and small tail flashes.
+        rot=(pi/2-s*.421,0,0)
+        prism([(-.51,0),(-.958,.569),(-1.192,.569),(-1.112,0)],-.022,.022,trim,.007,rot=rot,pos=(0,s*.27,.089))
+        prism([(-.888,.487),(-.959,.574),(-1.194,.574),(-1.181,.487)],-.023,.023,white,.005,rot=rot,pos=(0,s*.27,.089))
+        tube((-.96,1.068*s,.013),(-.615,1.068*s,.013),.024,steel)
+        ball((-.687,1.071*s,.033),(.061,.026,.023),red if s==1 else ice)
+    ball((.493,0,.197),(.407,.159,.146),iron,rot=(0,.137,0),n=20)
+    ball((.511,0,.221),(.358,.136,.14),glass,rot=(0,.137,0),n=20)
+    ball((.575,-.034,.267),(.239,.109,.084),sky,rot=(0,.144,0),n=20)
+    tube((-1.103,0,0),(-1.345,0,0),.191,iron,top=.159,n=20)
+    tube((-1.347,0,0),(-1.355,0,0),.13,glow,n=20)
+    tube((-1.36,0,0),(-1.449,0,0),.092,sun,top=.016,n=16)
+
+# One high-contrast symbol represents the release, not a count of weapons.
+def glide():
+    tube((-.87,0,0),(.69,0,0),.178,white,top=.21,n=16)
+    tube((.67,0,0),(1.105,0,0),.211,gold,top=.06,n=16)
+    ball((1.094,0,0),(.082,.069,.069),sun)
+    for s in (-1,1):
+        prism([(.29,0),(-.075,.7*s),(-.305,.7*s),(-.19,0)],-.036,.052,silver,.01)
+        prism([(-.585,0),(-.871,.387*s),(-1.081,.387*s),(-.952,0)],-.049,.039,gold,.009)
+        prism([(-.55,0),(-.86,.365),(-1.077,.365),(-.95,0)],-.031,.031,iron,.005,rot=(s*1.14,0,0))
+    tube((-.73,0,0),(-.942,0,0),.185,orange,top=.14,n=16)

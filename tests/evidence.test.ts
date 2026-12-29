@@ -71,7 +71,8 @@ it('distinguishes the Havana strike, its stated rationale and a single official 
   expect(event(f,'cuba-us-statement').status).toBe('disputed')
   expect(event(f,'cuba-impact').assessment?.independent).toBe(1)
   expect(event(f,'cuba-impact').status).toBe('reported')
-  expect(f.row("SELECT count(*) n FROM events WHERE conflict_id='cuba'").n).toBe(10)
+  expect(f.row("SELECT count(*) n FROM events WHERE conflict_id='cuba' AND status!='reconstruction'").n).toBe(10)
+  expect(f.row("SELECT count(*) n FROM events WHERE conflict_id='cuba' AND status='reconstruction'").n).toBe(2)
 })
 
 it('selects the most recent eligible edition even on an older URL and orders the feed by update time',async()=>{

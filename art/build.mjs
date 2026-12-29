@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import sharp from 'sharp'
-const all=['airforce','drone','helicopter','armor','infantry','artillery','base','naval','carrier','strike','biplane','propeller','landship','medium','battleship','rifleman']
+const all=['airforce','fighter','glide','drone','helicopter','armor','infantry','artillery','base','naval','carrier','strike','biplane','propeller','landship','medium','battleship','rifleman']
 const requested=process.argv.slice(2).filter(n=>all.includes(n))
 const names=requested.length?requested:all
 const path='/Applications/Blender.app/Contents/MacOS/Blender'

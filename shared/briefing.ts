@@ -11,7 +11,7 @@ type Claim={
 export const havanaClaims:Record<string,Claim>={
   'cuba-onset':{
     label:'Strike',fact:{name:'Strike',value:'US airstrike'},by:'Havana port',
-    detail:'Both governments acknowledged the strike. CBS News places the start at about 02:00 local time.'
+    detail:'Both governments acknowledged the strike. The US briefing places the order at 06:25 UTC and impact at 06:57 UTC.'
   },
   'cuba-us-statement':{
     label:'Purpose',fact:{name:'Purpose',value:'Disputed',kind:'disputed'},

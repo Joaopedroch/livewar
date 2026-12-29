@@ -1,8 +1,50 @@
 [
   {
+    "conflictId": "cuba",
+    "precision": "minute",
+    "actor": "United States",
+    "unit_type": "airforce",
+    "model": "fighter",
+    "coordinates": null,
+    "precisionKm": null,
+    "confidence": null,
+    "status": "reconstruction",
+    "id": "cuba-order",
+    "timestamp": 1798439100000,
+    "event_type": "statement",
+    "title": "US orders the strike on Havana",
+    "summary": "Gen. Dan Caine said the president gave the order at 06:25 UTC. The departure point and flight path were not disclosed.",
+    "source": "Air & Space Forces Magazine · The Straits Times",
+    "source_urls": [
+      "https://www.airandspaceforces.com/us-strikes-cuba-drone-site/",
+      "https://www.straitstimes.com/world/united-states/us-prepared-for-cuba-retaliation-that-never-came/"
+    ]
+  },
+  {
+    "conflictId": "cuba",
+    "precision": "minute",
+    "actor": "United States",
+    "unit_type": "airforce",
+    "model": "fighter",
+    "coordinates": null,
+    "precisionKm": null,
+    "confidence": null,
+    "status": "reconstruction",
+    "id": "cuba-release",
+    "timestamp": 1798440480000,
+    "event_type": "airstrike",
+    "title": "Four US F-35As release bombs",
+    "summary": "The US briefing places the release nine minutes before impact. One map symbol represents the release.",
+    "source": "Air & Space Forces Magazine · EFE",
+    "source_urls": [
+      "https://www.airandspaceforces.com/us-strikes-cuba-drone-site/",
+      "https://www.swissinfo.ch/spa/ee.uu.-lanz%C3%B3-bombas-%22de-peque%C3%B1o-di%C3%A1metro%22-contra-%22instalaci%C3%B3n-de-armamento%22-en-cuba/92606831"
+    ]
+  },
+  {
     "id": "cuba-onset",
     "conflictId": "cuba",
-    "timestamp": 1798441200000,
+    "timestamp": 1798441020000,
     "precision": "minute",
     "event_type": "airstrike",
     "actor": "United States",
@@ -16,9 +58,10 @@
     "status": "corroborated",
     "place": "Havana",
     "title": "US airstrikes reported in Havana",
-    "summary": "Both governments acknowledged a strike. CBS News cited US officials for the reported start time.",
-    "source": "CBS News · Canal Caribe · Associated Press",
+    "summary": "Both governments acknowledged a strike. The US briefing places the impact at 06:57 UTC.",
+    "source": "Air & Space Forces Magazine · CBS News · Canal Caribe · Associated Press",
     "source_urls": [
+      "https://www.airandspaceforces.com/us-strikes-cuba-drone-site/",
       "https://www.cbsnews.com/news/cuba-us-military-strikes/",
       "https://www.canalcaribe.icrt.cu/cuba-denuncia-ataque-de-aviones-militares-estadounidenses-contra-instalacion-de-las-far/",
       "https://apnews.com/article/31f06da8fbbb543007301cf1b18bf8d1"

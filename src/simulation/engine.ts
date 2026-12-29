@@ -1,6 +1,7 @@
 import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type RegionalPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
 import {clamp,through} from '../../shared/time'
 import {mapsAt,decodeMaps,hasTerritory,type ControlPack} from '../../shared/territory'
+import {openingPhase,overviewNext} from './airOpening'
 import {store,rangeOf} from '../app/store'
 import {campaign} from '../../data/historical/campaigns'
 import {attachAtlas,type ReplayAtlas} from './comparison'
@@ -132,11 +133,14 @@ export function advanceRealOrReplay(){
     if(s.clip?.running&&!document.hidden&&!s.section){
       const dt=now-(previous||now)
       if(dt>=16){s.setClip(s.clip.elapsed+Math.min(100,dt),true);previous=now}
-    }else if(s.selected&&s.playing&&s.replay&&s.phase==='ready'&&!document.hidden){
+    }else if(s.selected&&s.playing&&s.replay&&s.phase==='ready'&&!document.hidden&&!s.section){
       const [start,end]=rangeOf(s.selected)
-      const rate=s.realTime?1:Math.max(1,(end-start)/180000)
-      const next=Math.min(end,s.time+Math.min(250,now-(previous||now))*rate*s.speed)
-      if(now-previous>=38){s.set({time:next,playing:next<end});previous=now}
+      const dt=Math.min(250,now-(previous||now))
+      if(now-previous>=(openingPhase(s.selected,s.time)?16:38)){
+        const delta=dt*s.speed
+        const next=Math.min(end,s.realTime?s.time+delta:overviewNext(s.selected,start,end,s.time,delta))
+        s.set({time:next,playing:next<end});previous=now
+      }
     }else previous=now
     handle=requestAnimationFrame(loop)
   }

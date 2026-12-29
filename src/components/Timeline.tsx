@@ -8,6 +8,7 @@ import {DAY,type Conflict,type WarEvent} from '../../shared/types'
 import {atUTC,dateOf,clamp} from '../../shared/time'
 import {rangeOf,store,useStore,speeds} from '../app/store'
 import {useEvents} from '../simulation/hooks'
+import {openingPhase} from '../simulation/airOpening'
 import {eventCursor} from '../simulation/engine'
 import {useNow} from '../app/clock'
 function bins(events:WarEvent[],start:number,end:number){
@@ -48,6 +49,7 @@ export function Timeline({c}:{c:Conflict}){
   const inClip=useStore(s=>!!s.clip)
   const replay=useStore(s=>s.replay),playing=useStore(s=>s.playing),time=useStore(s=>s.time),speed=useStore(s=>s.speed),realTime=useStore(s=>s.realTime),phase=useStore(s=>s.phase)
   const events=useEvents(),now=useNow(),[first,last]=rangeOf(c)
+  const opening=replay&&openingPhase(c,time)
   const atEnd=time>=last-1
   const n=eventCursor(events,time),prev=events[n-1],next=events[n]
   const gap=c.mode==='monitored'&&phase==='ready'&&(!prev||time-(prev.end??prev.timestamp)>30*DAY)
@@ -88,7 +90,7 @@ export function Timeline({c}:{c:Conflict}){
       <div className="timeline-date">
         {editing?<input ref={edit} aria-label="Jump to UTC date" type="datetime-local" value={dateInput(time)} min={dateInput(first)} max={dateInput(last)} onKeyDown={e=>{if(e.key==='Enter'||e.key==='Escape')setEditing(false)}} onBlur={()=>setEditing(false)} onChange={e=>{if(e.target.value)store().seek(Date.parse(e.target.value+'Z'))}}/>:
         <button onClick={()=>{store().set({playing:false});setEditing(true)}} title="Jump to date (UTC)"><b>{dateOf(time)}</b> <span>{atUTC(time)} UTC</span></button>}
-        <small>Day {Math.floor((time-first)/DAY).toLocaleString('en-US')}<span> · {realTime?'Wall time':'3 min overview at 1×'}</span></small>
+        <small>{opening&&<em className="opening-clock">{atUTC(time)} UTC</em>}<em>Day {Math.floor((time-first)/DAY).toLocaleString('en-US')}</em><span> · {realTime?'Wall time':'3 min overview at 1×'}</span></small>
       </div>
       <div className="replay-options">
         <button className="time-mode" title={realTime?'Switch to a three-minute overview':'Switch to real-time playback'} aria-label="Change playback scale" onClick={()=>store().set({realTime:!realTime})}>{realTime?'Real time':'Overview'}</button>
@@ -101,7 +103,9 @@ export function Timeline({c}:{c:Conflict}){
     </div>
     <Chart c={c} events={events}/>
     <div className="track-ends"><button onClick={()=>{store().seek(first);if(c.mode==='monitored')store().action('home')}}>{last-first<DAY?atUTC(first)+' UTC':dateOf(first)}</button>
-      {gap?next?<button className="gap" title="No records in the last 30 days. Jump to the next record." onClick={()=>store().seek(next.timestamp)}><span>Gap in records · </span>Next {dateOf(next.timestamp)} →</button>:<button className="gap" onClick={()=>store().set({section:'sources'})}>Gap in records</button>:
+      {opening?<button className="flight-source" onClick={()=>store().set({section:'sources'})} title="How the Havana approach was reconstructed">
+        <img alt="US" src="/flags/us.svg"/>Illustrative flight path
+      </button>:gap?next?<button className="gap" title="No records in the last 30 days. Jump to the next record." onClick={()=>store().seek(next.timestamp)}><span>Gap in records · </span>Next {dateOf(next.timestamp)} →</button>:<button className="gap" onClick={()=>store().set({section:'sources'})}>Gap in records</button>:
         c.history?.regional&&<button onClick={()=>store().set({section:'sources'})} title="Historical coverage">{regional?'CNMH · 1964–88':time>Date.parse(c.last)+DAY?'News reports':'UCDP · 1989–'+c.last.slice(0,4)}</button>}
       <button onClick={()=>store().seek(last)}>{c.end?last-first<DAY?atUTC(last)+' UTC':dateOf(last):'Present'}</button></div>
   </section>
