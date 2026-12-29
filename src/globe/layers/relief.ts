@@ -3,6 +3,7 @@ import type {Map as MapGL} from 'maplibre-gl'
 import type {Conflict,LonLat} from '../../../shared/types'
 import {simPlaces} from '../../../data/simulated/campaign'
 import {store} from '../../app/store'
+import {reliefOpacity} from '../theme'
 type Corners=[LonLat,LonLat,LonLat,LonLat]
 export const names:Record<string,[string,LonLat][]>={
   ...Object.fromEntries(Object.entries(places).map(([id,towns])=>[id,Object.entries(towns) as [string,LonLat][]])),
@@ -35,14 +36,14 @@ export function attachRelief(map:MapGL,c:Conflict){
       if(center.lat<south-1||center.lat>north+1||center.lng<west-1||center.lng>east+1)continue
       additions.add(id)
       map.addSource('relief-'+id,{type:'image',url:'/maps/relief/'+id+'.webp',coordinates})
-      map.addLayer({id:'terrain-'+id,type:'raster',source:'relief-'+id,minzoom:5.5,paint:{'raster-fade-duration':125,'raster-opacity':store().toggles.lights?.95:0}},'borders')
+      map.addLayer({id:'terrain-'+id,type:'raster',source:'relief-'+id,minzoom:5.5,paint:{'raster-fade-duration':125,'raster-saturation':-.85,'raster-opacity':store().toggles.lights?reliefOpacity():0}},'borders')
     }
   }
   map.on('moveend',addRelief)
   fetch('/maps/relief/index.json',{signal:clean.signal}).then(r=>r.json() as Promise<Record<string,Corners>>).then((lookup)=>{
     if(clean.signal.aborted||!lookup[c.id])return
     map.addSource('local-relief',{type:'image',url:'/maps/relief/'+c.id+'.webp',coordinates:lookup[c.id]})
-    map.addLayer({id:'terrain-detail',type:'raster',source:'local-relief',minzoom:3.85,paint:{'raster-fade-duration':120,'raster-opacity':store().toggles.lights?.88:0}},'borders')
+    map.addLayer({id:'terrain-detail',type:'raster',source:'local-relief',minzoom:3.85,paint:{'raster-fade-duration':120,'raster-saturation':-.85,'raster-opacity':store().toggles.lights?reliefOpacity():0}},'borders')
     areas=lookup
     addRelief()
   }).catch(err=>{if(!clean.signal.aborted)console.warn(err)})

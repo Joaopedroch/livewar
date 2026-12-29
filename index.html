@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{}</script>
   <meta name="theme-color" content="#070a0f">
   <link rel="icon" type="image/svg+xml" href="/mark.svg">
   <link rel="preload" href="/mark.svg" as="image" type="image/svg+xml">
@@ -13,12 +14,24 @@
   <title>LiveWar — Global conflict map and historical replay</title>
   <meta name="description" content="Explore global conflict reports on a 3D globe, compare sources and replay historical campaigns.">
   <style>
+    /* Tokens dos dois temas. O mapa lê os mesmos nomes (src/globe/style.ts). */
+    :root{color-scheme:dark;
+      --space:20px;
+      --space-bg:#0d0e10;--sky:#0d0e10;--ocean:#1e2529;--land:#36383a;--coast:#5d605e;--border:#4d5052;
+      --panel:#1e2022;--surface:#1e2022;--raised:#25282a;--ui:#25282a;--line:#303335;--bright-line:#3d4144;
+      --text:#ecebe6;--muted:#a19f99;--faint:#85847e;--ink:#ecebe6;--on-ink:#111213;
+      --critical:#e0533f;--high:#c9a03a;--elevated:#a8a684;--low:#86a0ac;--red:var(--critical);--blue:var(--ink);
+    }
+    :root[data-theme=light]{color-scheme:light;
+      --space-bg:#e3e5e2;--sky:#e3e5e2;--ocean:#bfcacd;--land:#eeefeb;--coast:#8e938f;--border:#a6aaa5;
+      --panel:#f8f8f6;--surface:#f8f8f6;--raised:#efefec;--ui:#efefec;--line:#dddfdb;--bright-line:#c9ccc7;
+      --text:#1c1f22;--muted:#4f5458;--faint:#6d7173;--ink:#1c1f22;--on-ink:#f8f8f6;
+      --critical:#b8322a;--high:#7d5f08;--elevated:#66633f;--low:#456270;
+    }
     /* Shared by the first HTML frame and the live map until WebGL paints. */
     @font-face{font-family:Inter;src:url('/fonts/Inter.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap}
     :root{
-      background:#05080e;--space:20px;--rail:clamp(318px,25.6vw,370px);--pad:20px;--catalog-row:65px;
-      --sky:radial-gradient(ellipse at 63% 46%,#101e32 0,#060d18 49%,#04080f 76%,#04060a 100%);
-      --surface:linear-gradient(155deg,#141b26,#0e141d 38%,#0d131c);
+      background:var(--space-bg);--space:20px;--rail:clamp(318px,25.6vw,370px);--pad:20px;--catalog-row:65px;
     }
     body{margin:0;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
     #startup,[data-starting] .reader{display:none}
