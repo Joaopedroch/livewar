@@ -2,6 +2,7 @@ import {create} from 'zustand'
 import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
 import {havana,openingEvent} from '../simulation/airOpening'
 import {lookup,route,formPaths} from '../../shared/routes'
+import {parseBlocs,pickBloc} from '../../shared/blocs'
 import {archive,monitored} from '../../shared/catalog'
 import {archivePath,parseEraDate} from '../../shared/era'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
@@ -24,7 +25,7 @@ type Action='zoomIn'|'zoomOut'|'campaign'|'locate'|'home'|'north'|'focus'|'clip'
 interface Store{
   selected:Conflict|null; page:Page; panel:Panel; collapsed:boolean; expanded:boolean; hovered:string|null; query:string
   archiveDate:number|null; setArchiveDate:(day:number|null,write?:boolean)=>void; eraHeight:number
-  section:Section; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
+  section:Section; blocs:string[]; toggleBloc:(id:string)=>void; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   atlas:ReplayAtlas|null; comparison:Comparison|null; compareMaps:(id:string|null,time?:number,write?:boolean)=>void
   view:string; switchView:(id:string,at?:number)=>void
   clip:EventClip|null; replayEvent:(e:WarEvent)=>void; setClip:(elapsed:number,running:boolean)=>void; endClip:(timeline?:boolean)=>void
@@ -34,7 +35,7 @@ interface Store{
   seek:(t:number,play?:boolean)=>void; goLive:()=>void; action:(what:Action)=>void; showEvent:(e:WarEvent)=>void
 }
 export const useStore=create<Store>((set,get)=>({
-  selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
+  selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   archiveDate:null,eraHeight:0,
@@ -47,6 +48,7 @@ export const useStore=create<Store>((set,get)=>({
     if(write)history.replaceState(null,'',archivePath(day))
   },
   set:v=>set(v),
+  toggleBloc:id=>set(s=>({blocs:pickBloc(s.blocs,id)})),
   setToggle:k=>set(s=>({toggles:{...s.toggles,[k]:!s.toggles[k]}})),
   action:kind=>set(s=>({mapAction:{kind,token:(s.mapAction?.token??0)+1}})),
   compareMaps:(id,at,write=true)=>{
@@ -146,6 +148,9 @@ export function openRoute(){
     }
     history.replaceState(null,'',canonical+(secret?'#token='+encodeURIComponent(secret):query.size?'?'+query:''))
   }
+  // Blocs show current membership, so they belong to Active only. Archive links
+  // ignore them and keep the comparison for the way back to Active.
+  if(!c&&path==='/')store().set({blocs:parseBlocs(url.search)})
   store().select(c,cursor,false)
   if(!c)store().set({archiveDate,page:path==='/archive'?'archive':'active',section:path==='/unsubscribe'?'unsubscribe':path==='/alerts'?'alerts':null})
 }

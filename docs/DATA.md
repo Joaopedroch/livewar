@@ -132,3 +132,9 @@ The Countries tab of a monitored conflict shows facts collected once a day by th
 | Establishment, capital and head of state | [Wikidata](https://www.wikidata.org/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 Alliances and the Global Peace Index are not shown yet. [TaxDAQ](https://taxdaq.org) is linked where it has a country page.
+
+## Blocs
+
+Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one official source and check date per bloc: the organisation's own page where it could be read (NATO, European Union, CSTO, ECOWAS, SCO, African Union), otherwise a government or United Nations page. These pages state the current members. Many joining and leaving years were compiled earlier from secondary sources and still need an official citation. A conflict is linked to a bloc only when a member is named as a party in the conflict's own party list, which the conflict panel shows; a flag alone does not count. Blocs appear only on the Active page, because the map shows current membership. India's 2026 BRICS presidency also lists Saudi Arabia, which is left out until a second source confirms it. Membership is not yet refreshed automatically.
+
+Country shapes in [countries.geojson](../public/maps/countries.geojson) are [Natural Earth](https://www.naturalearthdata.com/) 1:50m, public domain, built with [countries-map.mjs](../scripts/countries-map.mjs). Borders follow that dataset and are not a statement on any territorial claim.
