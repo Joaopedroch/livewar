@@ -2,7 +2,7 @@ import {create} from 'zustand'
 import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
 import {havana,openingEvent} from '../simulation/airOpening'
 import {lookup,route,formPaths} from '../../shared/routes'
-import {parseBlocs,pickBloc,withBlocs} from '../../shared/blocs'
+import {parseBlocs,pickBloc} from '../../shared/blocs'
 import {archive,monitored} from '../../shared/catalog'
 import {archivePath,parseEraDate} from '../../shared/era'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
@@ -45,7 +45,7 @@ export const useStore=create<Store>((set,get)=>({
     if(s.archiveDate!==day)set({archiveDate:day,hovered:null})
     // Scrubbing can fire much faster than the browser permits history writes.
     // Commit the shareable URL on release without filling the back stack.
-    if(write)history.replaceState(null,'',withBlocs(archivePath(day),s.blocs))
+    if(write)history.replaceState(null,'',archivePath(day))
   },
   set:v=>set(v),
   toggleBloc:id=>set(s=>({blocs:pickBloc(s.blocs,id)})),
@@ -148,7 +148,9 @@ export function openRoute(){
     }
     history.replaceState(null,'',canonical+(secret?'#token='+encodeURIComponent(secret):query.size?'?'+query:''))
   }
-  store().set({blocs:parseBlocs(url.search)})
+  // Blocs show current membership, so they belong to Active only. Archive links
+  // ignore them and keep the comparison for the way back to Active.
+  if(!c&&path==='/')store().set({blocs:parseBlocs(url.search)})
   store().select(c,cursor,false)
   if(!c)store().set({archiveDate,page:path==='/archive'?'archive':'active',section:path==='/unsubscribe'?'unsubscribe':path==='/alerts'?'alerts':null})
 }

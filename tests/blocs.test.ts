@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {monitored} from '../shared/catalog'
-import {blocs,blocById,membersOf,blocsOf,partyTo,parseBlocs,pickBloc} from '../shared/blocs'
+import {blocs,blocById,membersOf,blocsOf,partyTo,statesIn,parseBlocs,pickBloc} from '../shared/blocs'
 
 const count=(id:string)=>membersOf(blocById.get(id)!).length
 it('lists current members and keeps those who left',()=>{
@@ -31,9 +31,21 @@ it('sources every bloc and repeats no member',()=>{
 it('finds the blocs of a country and the direct parties to a conflict',()=>{
   expect(blocsOf('in').map(b=>b.id)).toEqual(expect.arrayContaining(['brics','sco','g20','quad']))
   const chosen=['nato','brics'].map(id=>blocById.get(id)!)
-  const ukraine=monitored.find(c=>c.id==='ukraine')!
-  expect(partyTo(ukraine.flags,chosen)).toEqual([{bloc:'brics',codes:['ru']}])
-  expect(partyTo(['ye'],chosen)).toEqual([])
+  const conflict=(id:string)=>monitored.find(c=>c.id===id)!.parties
+  expect(partyTo(conflict('ukraine'),chosen)).toEqual([{bloc:'brics',codes:['ru']}])
+  expect(partyTo(conflict('yemen'),chosen)).toEqual([])
+})
+it('takes parties from the conflict panel, not from its flags',()=>{
+  const chosen=['sco','arab-league'].map(id=>blocById.get(id)!)
+  const conflict=(id:string)=>monitored.find(c=>c.id===id)!
+  // Kashmir shows the Pakistani flag, but its parties are India and Kashmir insurgents.
+  expect(conflict('kashmir').flags).toContain('pk')
+  expect(partyTo(conflict('kashmir').parties,chosen)).toEqual([{bloc:'sco',codes:['in']}])
+  // Israel–Hezbollah shows the Lebanese flag, but Lebanon is not a party.
+  expect(conflict('lebanon').flags).toContain('lb')
+  expect(partyTo(conflict('lebanon').parties,chosen)).toEqual([])
+  // Every state party resolves to a country listed in the conflict's own flags.
+  for(const c of monitored)for(const code of statesIn(c.parties))expect(c.flags,c.id).toContain(code)
 })
 it('holds at most two blocs and reads them from the address',()=>{
   expect(parseBlocs('?blocs=nato,brics,eu')).toEqual(['nato','brics'])

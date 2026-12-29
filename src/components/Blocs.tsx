@@ -39,11 +39,12 @@ export function Blocs(){
           {!matches.length&&<p>No matching bloc</p>}
         </div>
         <p className="bloc-note">Compare up to 2 blocs. Membership checked {dateOf(Date.parse(blocs[0].checked))}.</p>
+        {picked.length>0&&<div className="bloc-sources">{picked.map(b=><p key={b.id}><b>{b.name}</b> source: <External url={b.source.url}>{b.source.name}</External></p>)}</div>}
       </div>}
     </div>
     {picked.length>0&&<section className="bloc-legend glass" aria-label="Chosen blocs">
       {picked.map((b,i)=>{
-        const conflicts=monitored.filter(c=>partyTo(c.flags,[b]).length).length
+        const conflicts=monitored.filter(c=>partyTo(c.parties,[b]).length).length
         return <div key={b.id}>
           <p><i style={{background:blocColors[i]}}/><b>{b.name}</b><span>{membersOf(b).length} countries · {conflicts} {conflicts===1?'conflict':'conflicts'}</span></p>
           <small>Source: <External url={b.source.url}>{b.source.name}</External>{b.note&&' · '+b.note}</small>

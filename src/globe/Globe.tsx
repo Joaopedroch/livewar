@@ -70,7 +70,7 @@ function Pins({map}:{map:MapGL}){
 }
 const none:string[]=[]
 function BlocTip({map}:{map:MapGL}){
-  const chosen=useStore(s=>s.selected?none:s.blocs)
+  const chosen=useStore(s=>s.selected||s.page!=='active'?none:s.blocs)
   const hover=useBlocLayer(map,chosen)
   if(!hover)return null
   const all=blocsOf(hover.code)

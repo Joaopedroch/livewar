@@ -23,7 +23,7 @@ export function App(){
   // The chosen blocs live in the address, so a comparison can be shared.
   useEffect(()=>{
     const url=new URL(location.href)
-    if(blocs.length&&!chosen)url.searchParams.set('blocs',blocs.join(','))
+    if(blocs.length&&!chosen&&page==='active')url.searchParams.set('blocs',blocs.join(','))
     else url.searchParams.delete('blocs')
     if(url.href!==location.href)history.replaceState(null,'',url.pathname+url.search.replace(/%2C/g,',')+url.hash)
   },[blocs,chosen,page])
@@ -68,7 +68,7 @@ export function App(){
   return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')}
     style={eraHeight?{'--era-height':eraHeight+'px'} as CSSProperties:undefined}>
     <Globe/><Controls/><Sidebar/>
-    {!chosen&&<Blocs/>}
+    {!chosen&&page==='active'&&<Blocs/>}
     {chosen&&<><MapContext c={chosen}/><Timeline key={chosen.id} c={chosen}/></>}
     {!chosen&&page==='archive'&&<Era/>}
     <InfoDialog/>

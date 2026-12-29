@@ -21,13 +21,14 @@ function navigate(action:()=>void){
   }
 }
 export function Brand(){return <button className="brand" aria-label="LiveWar home" onClick={()=>{store().set({page:'active'});store().select(null);store().action('reset')}}>LiveWar</button>}
+const none:string[]=[]
 function Item({c}:{c:Conflict}){
   const hover=useStore(s=>s.hovered===c.id),score=useStore(s=>s.readings[c.id]?.score??0)
   const now=useNow(),active=c.mode==='monitored'
   const [d,h,m]=elapsed(Date.parse(c.start),now)
   const pending=useStore(s=>c.emerging&&!s.readings[c.id]?.coverage)
-  const chosen=useStore(s=>s.blocs)
-  const ties=active?partyTo(c.flags,chosen.map(id=>blocById.get(id)!)):[]
+  const chosen=useStore(s=>s.page==='active'?s.blocs:none)
+  const ties=active?partyTo(c.parties,chosen.map(id=>blocById.get(id)!)):[]
   return <a href={route(c)} className={'conflict-row '+(hover?'focused':'')+(active&&chosen.length&&!ties.length?' apart':'')} onClick={navigate(()=>store().select(c))}
     onMouseEnter={()=>{if(!isSmall())store().set({hovered:c.id})}} onMouseLeave={()=>store().set({hovered:null})}
     onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}>

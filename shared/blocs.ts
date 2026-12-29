@@ -41,13 +41,24 @@ export const blocById=new Map(blocs.map(b=>[b.id,b]))
 export const membersOf=(bloc:Bloc,year=new Date(bloc.checked).getUTCFullYear())=>
   bloc.members.filter(m=>(m.from??0)<=year&&(m.to===undefined||year<m.to)).map(m=>m.code)
 export const blocsOf=(code:string)=>blocs.filter(b=>membersOf(b).includes(code))
-export function partyTo(flags:string[],chosen:Bloc[]){
+// States named as parties in a conflict's own party list, which the conflict panel
+// shows and the conflict's source supports. A flag on the list is not evidence of
+// taking part, and armed groups or unnamed forces ("Federal forces") are not states.
+const stateParties:Record<string,string>={
+  Afghanistan:'af',Benin:'bj','Burkina Faso':'bf',Cameroon:'cm',Colombia:'co',Cuba:'cu','DR Congo':'cd',
+  'Ecuadorian authorities':'ec','Haitian authorities':'ht',India:'in',Indonesia:'id',Iran:'ir',Iraq:'iq',Israel:'il',
+  Kenya:'ke',Mali:'ml','Mexican authorities':'mx',Mozambique:'mz',Niger:'ne',Nigeria:'ng',Pakistan:'pk',
+  Philippines:'ph',Russia:'ru','South Sudan':'ss','Syrian authorities':'sy',Thailand:'th',Ukraine:'ua',
+  'United States':'us',Venezuela:'ve'
+}
+export const statesIn=(parties:string[])=>parties.flatMap(p=>stateParties[p]?[stateParties[p]]:[])
+export function partyTo(parties:string[],chosen:Bloc[]){
+  const states=statesIn(parties)
   return chosen.flatMap(b=>{
-    const members=membersOf(b),codes=flags.filter(f=>members.includes(f))
+    const members=membersOf(b),codes=states.filter(f=>members.includes(f))
     return codes.length?[{bloc:b.id,codes}]:[]
   })
 }
 export const parseBlocs=(search:string)=>[...new Set((new URLSearchParams(search).get('blocs')??'').split(','))].filter(id=>blocById.has(id)).slice(0,2)
-export const withBlocs=(path:string,chosen:string[])=>chosen.length?path+(path.includes('?')?'&':'?')+'blocs='+chosen.join(','):path
 // Choosing a third bloc drops the one chosen first.
 export const pickBloc=(chosen:string[],id:string)=>chosen.includes(id)?chosen.filter(x=>x!==id):[...chosen,id].slice(-2)
