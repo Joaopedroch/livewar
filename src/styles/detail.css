@@ -210,6 +210,13 @@ details[open]>summary>svg{transform:rotate(180deg)}
  .event-focus{max-width:min(338px,calc(100vw - var(--edge) - 90px));right:calc(var(--space) + 56px);max-height:calc(100dvh - 163px)}
  .replay .event-focus{max-height:calc(100dvh - 276px)}
 }
+/* Keep the selected simulation unit and its route clear on small tablets. */
+@media(min-width:761px) and (max-width:1000px){
+ .app:not(.collapsed) .event-focus.sim-unit{z-index:7;left:calc(var(--space) + 7px);top:auto;bottom:calc(var(--space) + 67px);right:auto;width:calc(var(--rail) - 14px);background:#121c29;box-shadow:0 6px 24px #0008}
+ .app:not(.collapsed) .event-focus.sim-unit .focus-row{padding-top:11px}
+ .app:not(.collapsed) .event-focus.sim-unit .fact-table{margin-block:7px}
+ .app:not(.collapsed) .event-focus.sim-unit .fact-table>div{padding-block:3px}
+}
 @media(max-width:760px){
  .app:has(.event-focus) .rail,.app:has(.event-focus) .nav-tools,.app:has(.event-focus) .sources-link{visibility:hidden}
  .app .event-focus,.app.collapsed .event-focus{width:auto;bottom:max(9px,env(safe-area-inset-bottom));max-height:min(67dvh,650px)}

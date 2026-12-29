@@ -97,8 +97,7 @@ function campaignTarget(c:Conflict,fitMap:boolean){
 }
 // Both dates use exactly the same Mercator extent, including when a URL
 // is opened on a narrow phone. Never fit a comparison to one front alone.
-function fitTarget(w:number,h:number,bounds:Bounds){
-  const inset=padding(w,h)
+function fitTarget(w:number,h:number,bounds:Bounds,inset=padding(w,h)){
   const [west,south,east,north]=bounds
   const toY=(lat:number)=>Math.asinh(Math.tan(lat*Math.PI/180))
   const y1=toY(south),y2=toY(north)
@@ -107,6 +106,22 @@ function fitTarget(w:number,h:number,bounds:Bounds){
   const vertical=Math.max(1,h-inset.top-inset.bottom)/((y2-y1)*180/Math.PI)
   const zoom=clamp(Math.log2(360/512*Math.min(horizontal,vertical)*.955),1.52,12)
   return {center,zoom,pitch:0,bearing:0,padding:inset}
+}
+// Focus a simulated patrol on its circuit. The first waypoint can be a
+// long way from the aircraft, especially just before a turn.
+export function patrolTarget(map:MapGL,path:LonLat[]){
+  const {clientWidth:w,clientHeight:h}=map.getContainer()
+  const pad=padding(w,h),room={...pad}
+  const card=document.querySelector('.event-focus')?.getBoundingClientRect()
+  if(card&&!isSmall()){
+    if(card.left>pad.left)room.right=w-card.left
+    room.top=document.querySelector('.territory-key')?.getBoundingClientRect().bottom??pad.top
+    room.bottom=Math.max(room.bottom,84)
+  }
+  const x=path.map(p=>p[0]),y=path.map(p=>p[1])
+  const fit=fitTarget(w,h,[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)],room)
+  const offset:[number,number]=[(pad.right-room.right)/2,(room.top-pad.top+pad.bottom-room.bottom)/2]
+  return {center:fit.center,padding:pad,offset,zoom:Math.min(fit.zoom-.6,Math.max(8.2,map.getZoom()))}
 }
 type Jump='campaign'|'locate'|'initial'|null
 export function cameraTarget(w:number,h:number,c:Conflict|null,jump:Jump){

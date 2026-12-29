@@ -25,6 +25,7 @@ type P=[number,number,number]
 type Color=[number,number,number,number]
 const colors=[[74,161,255],[255,95,84],[255,202,99]] as const
 const color=(n:number|undefined,a=255):Color=>[...(colors[n??1]??colors[2]),a]
+const trailLength=29
 const durationOf=(e:WarEvent)=>e.end?Math.max(1,e.end-e.timestamp):DAY
 function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
   const path=e.path??[e.coordinates!]
@@ -37,9 +38,14 @@ function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
   const verts:P[]=[],timestamps:number[]=[]
   if(path.length>1){
     const steps=(path.length-1)*12
-    for(let i=0;i<=steps;i++){
-      const {position:p}=samplePath(path,i/steps)
-      verts.push([...p,air?altitude(i/steps):meter*.9])
+    // On a closed flight path the tail can belong to the previous lap.
+    // Rotate the sampling start so the trail never vanishes at the seam.
+    const loop=air&&path[0][0]===path.at(-1)![0]&&path[0][1]===path.at(-1)![1]
+    const first=loop?Math.min(0,Math.floor((progress-trailLength/100)*steps)):0
+    for(let i=first;i<=first+steps;i++){
+      const u=(i<0?i+steps:i)/steps
+      const {position:p}=samplePath(path,u)
+      verts.push([...p,air?altitude(u):meter*.9])
       timestamps.push((i/steps-progress)*100)
     }
   }
@@ -75,7 +81,10 @@ function selectDrawables(c:Conflict,events:WarEvent[],time:number,focus:WarEvent
   if(clip)return {pins:[],models:[droneGlyph(clip,map)]}
   const list=mapEvents(c,events,time)
   const actors=c.mode==='simulation'?simUnits(time,replay):[]
-  const all=focus?[focus,...actors,...list]:[...actors,...list]
+  // The card holds the lap that was clicked. Render the current lap even
+  // while that card stays open, keeping the selected unit first for picking.
+  const selected=focus&&(actors.find(a=>a.id===focus.id)??focus)
+  const all=selected?[selected,...actors,...list]:[...actors,...list]
   const known=new Set<string>()
   const used:{x:number;y:number}[]=[]
   const pins:WarEvent[]=[],models:Glyph[]=[]
@@ -166,7 +175,7 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     if(arrows.length)layers.push(new PathLayer<(typeof arrows)[number]>({id:'arrow-heads',data:arrows,getPath:g=>g.vertices,widthUnits:'pixels',getWidth:2,getColor:g=>color(g.e.side,251),capRounded:true,jointRounded:true,parameters:depth}))
     if(paths.length){
       if(!opening&&(!clip||clip.event.path))layers.push(new PathLayer<Glyph>({id:'vectors',data:paths,getPath:g=>g.path,widthUnits:'pixels',getWidth:g=>g.air?1.65:1.55,getColor:g=>color(g.e.side,119),capRounded:true,jointRounded:true,parameters:depth}))
-      layers.push(new TripsLayer<Glyph>({id:'moving-trails',data:paths,getPath:g=>g.path,getTimestamps:g=>g.timestamps,currentTime:0,trailLength:opening?100:clip?52:29,fadeTrail:true,widthUnits:'pixels',getWidth:g=>g.visual==='glide'?4.5:g.visual?2.45:clip?4.5:3.3,getColor:g=>g.visual==='glide'?[255,192,87]:g.visual||clip||g.e.side===0?[143,218,255]:[255,191,116],capRounded:true,jointRounded:true,parameters:depth}))
+      layers.push(new TripsLayer<Glyph>({id:'moving-trails',data:paths,getPath:g=>g.path,getTimestamps:g=>g.timestamps,currentTime:0,trailLength:opening?100:clip?52:trailLength,fadeTrail:true,widthUnits:'pixels',getWidth:g=>g.visual==='glide'?4.5:g.visual?2.45:clip?4.5:3.3,getColor:g=>g.visual==='glide'?[255,192,87]:g.visual||clip||g.e.side===0?[143,218,255]:[255,191,116],capRounded:true,jointRounded:true,parameters:depth}))
     }
   }
   if(options.rings){

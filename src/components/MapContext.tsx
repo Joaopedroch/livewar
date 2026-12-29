@@ -128,7 +128,7 @@ function Focus({e}:{e:WarEvent}){
     return ()=>observer.disconnect()
   },[])
   const title=compare?'Cuba and the US':conciseHeadline(e.title)
-  return <section ref={card} className={'event-focus glass'+(compare?' compare':'')} role="region" aria-label="Event details">
+  return <section ref={card} className={'event-focus glass'+(compare?' compare':'')+(isTrack?' sim-unit':'')} role="region" aria-label="Event details">
     <div className="focus-row"><EventIcon e={e}/><div>
       <h2>{title}</h2><span className="time-stamp">{isTrack?'Simulated unit':eventDate(e)}</span></div>
       <button className="plain-btn" aria-label="Close event" onClick={()=>store().set({focus:null})}><X size={17}/></button>

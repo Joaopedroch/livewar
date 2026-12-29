@@ -19,7 +19,10 @@ export function attachRelief(map:MapGL,c:Conflict){
   }
   if(labels){
     map.addSource('replay-places',{type:'geojson',data:{type:'FeatureCollection',features:labels.map(([name,coordinates])=>({type:'Feature',properties:{name},geometry:{type:'Point',coordinates}}))}})
-    map.addLayer({id:'replay-names',type:'symbol',source:'replay-places',minzoom:c.views?2.36:4.55,layout:{'text-field':['get','name'],'text-font':['Inter'],'text-size':c.views?['interpolate',['linear'],['zoom'],2.3,10,5,12.5,7,14]:13,'text-radial-offset':1.32,'text-variable-anchor':['top','bottom','left','right'],'text-padding':10},paint:{'text-color':'#f1f5ff','text-halo-color':'#06101c','text-halo-width':1.65}})
+    map.addLayer({id:'replay-names',type:'symbol',source:'replay-places',minzoom:c.views?2.36:4.55,layout:{'text-field':['get','name'],'text-font':['Inter'],'text-size':c.views?['interpolate',['linear'],['zoom'],2.3,10,5,12.5,7,14]:13,'text-radial-offset':1.32,
+      // Place the port name above its radar dish at overview zoom.
+      ...c.mode==='simulation'?{'text-anchor':['match',['get','name'],'Port Meridian','bottom','top']}:{'text-variable-anchor':['top','bottom','left','right']},
+      'text-padding':10},paint:{'text-color':'#f1f5ff','text-halo-color':'#06101c','text-halo-width':1.65}})
   }
   const additions=new Set<string>()
   let areas:Record<string,Corners>={}

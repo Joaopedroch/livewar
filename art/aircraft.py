@@ -32,16 +32,16 @@ def drone():
         for j in (-1,1):
             x=.726*s
             y=.792*j
-            tube((s*.19,j*.16,0),(x,y,.046),.058,silver,top=.04)
-            tube((x,y,-.106),(x,y,.16),.085,iron)
-            tube((x,y,.115),(x,y,.166),.089,orange if s==1 else sky)
+            tube((s*.19,j*.16,0),(x,y,.046),.096,silver,top=.061)
+            tube((x,y,-.106),(x,y,.16),.125,iron)
+            tube((x,y,.115),(x,y,.166),.129,orange if s==1 else sky)
             rotor=group("Propeller",(x,y,.2),whole)
             ball((0,0,.018),(.086,.086,.049),white,rotor)
-            torus((x,y,.185),.45,.011,azure)
+            torus((x,y,.185),.495,.021,azure)
             tube((x,y,-.095),(x,y,-.166),.094,black)
             for k in (-1,1):
-                box((.237*k,0,0),(.42,.06,.022),silver,.015,parent=rotor)
-                box((.422*k,0,.003),(.06,.066,.026),white,.012,parent=rotor)
+                box((.237*k,0,0),(.445,.091,.03),silver,.015,parent=rotor)
+                box((.422*k,0,.003),(.06,.099,.034),white,.012,parent=rotor)
             animate(rotor,lambda o,t,f=s*j:setattr(o,'rotation_euler',(0,0,t*3*f)))
     animate(whole,lambda o,t:(setattr(o,'location',(0,0,.119*sin(t))),setattr(o,'rotation_euler',(.064*cos(t),.07*sin(t),-.06+.18*cos(t)))))
 

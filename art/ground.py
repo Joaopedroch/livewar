@@ -138,7 +138,6 @@ def base():
     # Tilted parabolic reflector.
     disc=group('Dish',(0,0,0),head)
     disc.rotation_euler[0]=.89
-    disc.scale=(.84,.84,.84)
     ball((0,0,0),(.635,.635,.172),white,disc,n=24)
     torus((0,0,.035),.614,.037,sky,disc)
     for i in range(4):

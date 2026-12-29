@@ -9,7 +9,7 @@ import {archivePeriod,useArchiveRows} from '../app/archive'
 import {Duration,Flags,Score} from '../components/Shared'
 import {earthStyle,localDetail,styleOptions} from './style'
 import {openingPhase} from '../simulation/airOpening'
-import {cameraTarget,earthZoom,home,installOrbit,padding,reduced} from './camera'
+import {cameraTarget,earthZoom,home,installOrbit,padding,patrolTarget,reduced} from './camera'
 import {positionPins,type Box} from './markers'
 import {attachStreets,streetVisibility,detailZoom} from './streets'
 import {stars} from './stars'
@@ -193,6 +193,12 @@ export function Globe(){
     if(action.kind==='zoomIn')map.zoomIn({duration:320})
     if(action.kind==='zoomOut')map.zoomOut({duration:320})
     if(action.kind==='north')map.easeTo({pitch:0,bearing:0,duration:450})
+    if(action.kind==='focus'&&s.selected?.mode==='simulation'&&s.focus?.path&&s.focus.path.length>1){
+      // Start after the touch gesture ends and the card has been measured.
+      const path=s.focus.path
+      const frame=requestAnimationFrame(()=>map.easeTo({...patrolTarget(map,path),duration:reduced()?0:760}))
+      return ()=>cancelAnimationFrame(frame)
+    }
     if(action.kind==='focus'&&s.focus?.coordinates)map.easeTo({center:s.focus.coordinates,padding:padding(map.getContainer().clientWidth,map.getContainer().clientHeight),zoom:s.selected?.views?Math.min(8.7,Math.max(map.getZoom(),s.selected.id==='vietnam'?6.52:5.86)):Math.max(s.selected?.mode==='monitored'?6.4:8.2,map.getZoom()),duration:reduced()?0:760})
   },[map,action,focusPadding])
   return <div className="world">

@@ -9,7 +9,7 @@ export const simPlaces:[string,LonLat][]=[
 type Track={id:string;unit:Unit;side:number;name:string;type:EventType;place:string;path:LonLat[];period:number}
 export const tracks:Track[]=[
  {id:'north-base',unit:'base',side:0,name:'Northport radar station',type:'base',place:'Northport',path:[[9.07,41.858]],period:0},
- {id:'patrol',unit:'airforce',side:0,name:'Fighter patrol crosses the strait',type:'troop_movement',place:'Western corridor',path:[[8.86,41.77],[8.628,41.58],[8.548,41.291],[8.63,41.086],[8.83,41.25],[8.895,41.56],[8.86,41.77]],period:84},
+ {id:'patrol',unit:'airforce',side:0,name:'Fighter patrol crosses the strait',type:'troop_movement',place:'Western corridor',path:[[8.86,41.77],[8.628,41.58],[8.548,41.291],[8.63,41.086],[8.83,41.25],[8.895,41.56],[8.86,41.77]],period:21},
  {id:'scout',unit:'drone',side:1,name:'Drone survey over the eastern channel',type:'drone',place:'Eastern channel',path:[[9.618,41.273],[9.747,41.57],[9.562,41.71],[9.499,41.452],[9.618,41.273]],period:68},
  {id:'fleet',unit:'naval',side:0,name:'Naval group patrols the western approaches',type:'naval_patrol',place:'Western approaches',path:[[8.32,41.19],[8.491,41.482],[8.438,41.668],[8.229,41.462],[8.32,41.19]],period:176},
  {id:'armor',unit:'armor',side:0,name:'Armored column moves along Sable Ridge',type:'troop_movement',place:'Sable Ridge',path:[[8.923,41.713],[9.024,41.719],[9.198,41.765]],period:126},
