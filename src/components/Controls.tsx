@@ -10,7 +10,9 @@ export function IconButton({title,click,children,on=false}:{title:string;click:(
   return <button aria-label={title} title={title} className={'tool '+(on?'chosen':'')} onClick={click}>{children}</button>
 }
 function Status(){
+  const archive=useStore(s=>!s.selected&&s.page==='archive')
   const time=useStore(s=>s.replay?s.time:0),now=useNow(),sel=useStore(s=>s.selected),stream=useStore(s=>s.stream),replay=useStore(s=>s.replay),checked=useStore(s=>s.checked)
+  if(archive)return <button className="status glass" onClick={()=>store().set({section:'sources'})} title="Historical coverage and sources"><BookOpen size={15}/><b>Archive</b></button>
   return <button className="status glass" onClick={()=>store().set({section:'sources'})} title="Time and data sources">
     <i className={replay?'blue':sel?.mode==='simulation'?'purple':stream!=='connected'?'amber':''}/>
     <b>{replay?'Replay':sel?.mode==='simulation'?'Simulation':stream==='connected'?'Live':stream==='connecting'?'Connecting':'Snapshot'}</b>

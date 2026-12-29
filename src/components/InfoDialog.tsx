@@ -5,7 +5,7 @@ import type {Conflict,Snapshot} from '../../shared/types'
 import {useEffect,useRef,useState} from 'react'
 import {X,ArrowLeft,ChevronRight,Download} from 'lucide-react'
 import {store,useStore,type Section} from '../app/store'
-import {monitored,datasetDate} from '../../shared/catalog'
+import {archive as campaigns,monitored,datasetDate} from '../../shared/catalog'
 import {dateOf,atUTC} from '../../shared/time'
 import {External} from './Shared'
 import {AlertForm} from './Alerts'
@@ -57,10 +57,17 @@ function ArchiveMaps({c,frames}:{c:Conflict;frames:Snapshot[]}){
 function Methods(){
   const c=useStore(s=>s.selected),frames=useStore(s=>s.snapshots),stream=useStore(s=>s.stream)
   const checked=useStore(s=>s.checked)
-  const archive=c?.mode==='archive'
+  const browsing=useStore(s=>!s.selected&&s.page==='archive')
+  const archive=browsing||c?.mode==='archive'
   const regional=c?.history?.regional
   const comparison=useStore(s=>s.comparison)
   return <>
+    {browsing&&<section>
+      <h3>Historical coverage</h3>
+      <p>All dates shows {campaigns.length} completed replays. Select a UTC date to include ongoing conflicts already underway that day. Both the first and last day count.</p>
+      <p>Each dot represents a conflict area. The dates follow the tracked episode and do not imply fighting every day. The globe uses present-day geography. Coverage is incomplete.</p>
+      {campaigns.map(war=><div key={war.id} className="source-row"><External url={war.source}>{war.name}</External><small>{dateOf(war.start)} – {dateOf(war.end!)}</small></div>)}
+    </section>}
     {c&&<section>
       <h3>{c.name}</h3>
       <p>{c.basis} · <External url={c.source}>{dateOf(c.start)}{c.precision==='minute'?' · '+atUTC(Date.parse(c.start))+' UTC':''}</External>{c.precision!=='minute'&&(c.precision==='approximate'?' · Approximate date, clock starts at 00:00 UTC.':' · Date only, clock starts at 00:00 UTC.')}</p>
@@ -141,7 +148,8 @@ function Guide(){
     <p>On a phone, drag the panel grip up for the full list and down for the map.</p></section>
     <section><h3>Replay</h3>
     <p>Use the histogram to scrub from day zero. Its bars show event density. Select the current date to enter a UTC date and time. The overview covers the whole conflict in three minutes at 1×. Switch to real time to follow elapsed seconds.</p>
-    <p>In the archive, choose Compare maps and switch between the two dates. Stripes identify the change. Play or scrub to resume the full timeline.</p>
+    <p>On the archive globe, click or drag the date axis, or enter a date. Arrow keys move one day at a time. Select All dates to clear the filter. Choose a war to open its replay.</p>
+    <p>In a historical replay, choose Compare maps and switch between the two dates. Stripes identify the change. Play or scrub to resume the full timeline.</p>
     <p>Space plays or pauses. The [ and ] keys jump between events. The copy button shares a link to the current moment. Escape closes an open panel or returns to the globe.</p>
     </section>
   </>

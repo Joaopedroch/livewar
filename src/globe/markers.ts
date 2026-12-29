@@ -2,13 +2,13 @@ import type {Map as MapGL} from 'maplibre-gl'
 import type {Conflict} from '../../shared/types'
 import {clamp} from '../../shared/time'
 
-type Box=[number,number,number,number]
+export type Box=[number,number,number,number]
 type Pos={x:number;y:number}
 const preference=['cuba','haiti','colombia','ukraine','gaza','sudan','myanmar','iran-war','mali','dr-congo','pakistan','nigeria','yemen','somalia','mexico','colombia','haiti','ethiopia','syria','ecuador','india','philippines','mozambique','west-papua']
 const intersect=(a:Box,b:Box)=>a[2]>b[0]&&a[0]<b[2]&&a[3]>b[1]&&a[1]<b[3]
 // Project every visible record, then declutter in screen space. An offset marker
 // retains its geographic anchor via a short leader, like Geowatch.
-export function positionPins(map:MapGL,items:Conflict[],root:HTMLElement,hovered:string|null,hide:boolean){
+export function positionPins(map:MapGL,items:Conflict[],root:HTMLElement,hovered:string|null,hide:boolean,browsing=false,tools:Box[]=[]){
   const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
   const small=w<=760,center=map.getCenter(),padding={left:0,bottom:0,...map.getPadding()},zoom=map.getZoom()
   const cx=map.project(center)
@@ -18,10 +18,13 @@ export function positionPins(map:MapGL,items:Conflict[],root:HTMLElement,hovered
   const shade=root.parentElement!.querySelector<HTMLElement>('.limb')!
   shade.style.cssText='left:'+cx.x+'px;top:'+cx.y+'px;width:'+rad*2+'px;height:'+rad*2+'px;opacity:'+(map.getPitch()<2?clamp((3.45-zoom)*2):0)
   shade.style.display=zoom>3.5?'none':''
-  const occupied:Box[]=[],positions=new Map<string,Pos>()
-  const priority=(c:Conflict)=>preference.indexOf(c.id)<0?200:preference.indexOf(c.id)
+  const occupied=tools.slice(),positions=new Map<string,Pos>()
+  const priority=(c:Conflict)=>browsing?items.indexOf(c):preference.indexOf(c.id)<0?200:preference.indexOf(c.id)
   const list=items.slice().sort((a,b)=>priority(a)-priority(b))
   const anchors:Pos[]=[]
+  const gap=browsing&&items.length<=12?(small?24:31):small?13:19
+  const blocked=(x:number,y:number)=>anchors.some(a=>(a.x-x)**2+(a.y-y)**2<gap**2)
+    ||tools.some(box=>intersect(box,[x-10,y-10,x+10,y+10]))
   for(const c of list){
     const pin=root.querySelector<HTMLElement>('[data-pin="'+c.id+'"]')
     if(!pin)continue
@@ -39,8 +42,7 @@ export function positionPins(map:MapGL,items:Conflict[],root:HTMLElement,hovered
     }
     pin.hidden=false
     let x=p.x,y=p.y
-    const gap=small?13:19
-    for(let i=1;i<=128&&anchors.some(a=>(a.x-x)**2+(a.y-y)**2<gap**2);i++){
+    for(let i=1;i<=128&&blocked(x,y);i++){
       x=p.x+Math.sqrt(i)*6*cos(i)
       y=p.y+Math.sqrt(i)*6*Math.sin(i*2.399963)
     }
@@ -60,8 +62,9 @@ export function positionPins(map:MapGL,items:Conflict[],root:HTMLElement,hovered
     if(!p)continue
     const pin=root.querySelector<HTMLElement>('[data-pin="'+c.id+'"]')!
     const label=pin.querySelector<HTMLElement>('.pin-label')!
-    const wLabel=Math.ceil(c.label.length*(small?6.3:7.25)+9)
-    const r=small?10:14
+    const wLabel=Math.ceil((label.textContent?.length??c.label.length)*(small?6.3:7.25)+9)
+    // Keep label boxes outside the larger hit areas of archived wars.
+    const r=Math.ceil(gap/2)+4
     label.hidden=true
     if((priority(c)>=(small?6:13)&&zoom<3.15)||hovered===c.id)continue
     const dx=p.x-cx.x,dy=p.y-cx.y
@@ -83,7 +86,7 @@ export function positionPins(map:MapGL,items:Conflict[],root:HTMLElement,hovered
     if(p){
       const tw=popup.offsetWidth||262,th=popup.offsetHeight||160
       popup.style.left=clamp(p.x-tw/2,Math.max(8,padding.left),w-tw-8)+'px'
-      popup.style.top=clamp(p.y<th+32?p.y+20:p.y-th-20,10,h-th-10)+'px'
+      popup.style.top=clamp(p.y<th+32?p.y+20:p.y-th-20,10,h-th-10-(browsing?padding.bottom:0))+'px'
     }
   }
 }

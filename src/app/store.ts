@@ -3,6 +3,7 @@ import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
 import {havana,openingEvent} from '../simulation/airOpening'
 import {lookup,route,formPaths} from '../../shared/routes'
 import {archive,monitored} from '../../shared/catalog'
+import {archivePath,parseEraDate} from '../../shared/era'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
 import {baseline} from '../../worker/intelligence/escalation'
 import {clamp} from '../../shared/time'
@@ -22,6 +23,7 @@ export type Stream='connecting'|'connected'|'offline'|'cached'
 type Action='zoomIn'|'zoomOut'|'campaign'|'locate'|'home'|'north'|'focus'|'clip'|'reset'
 interface Store{
   selected:Conflict|null; page:Page; panel:Panel; collapsed:boolean; expanded:boolean; hovered:string|null; query:string
+  archiveDate:number|null; setArchiveDate:(day:number|null,write?:boolean)=>void; eraHeight:number
   section:Section; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   atlas:ReplayAtlas|null; comparison:Comparison|null; compareMaps:(id:string|null,time?:number,write?:boolean)=>void
   view:string; switchView:(id:string,at?:number)=>void
@@ -35,6 +37,15 @@ export const useStore=create<Store>((set,get)=>({
   selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
+  archiveDate:null,eraHeight:0,
+  setArchiveDate:(day,write=true)=>{
+    const s=get()
+    if(s.page!=='archive'||s.selected)return
+    if(s.archiveDate!==day)set({archiveDate:day,hovered:null})
+    // Scrubbing can fire much faster than the browser permits history writes.
+    // Commit the shareable URL on release without filling the back stack.
+    if(write)history.replaceState(null,'',archivePath(day))
+  },
   set:v=>set(v),
   setToggle:k=>set(s=>({toggles:{...s.toggles,[k]:!s.toggles[k]}})),
   action:kind=>set(s=>({mapAction:{kind,token:(s.mapAction?.token??0)+1}})),
@@ -63,14 +74,19 @@ export const useStore=create<Store>((set,get)=>({
       mapAction:{kind:at===undefined?'home':'campaign',token:(s.mapAction?.token??0)+1}})
   },
   select:(c,at,write=true)=>{
-    let page=c?(c.mode==='archive'?'archive':'active'):get().page
+    const s=get()
+    const dated=write&&!s.selected&&s.page==='archive'&&s.archiveDate!==null&&c?.mode==='monitored'
+    // An ongoing series entered from history opens in replay, never in the live feed.
+    if(dated)at=s.archiveDate!
+    const page=c?(c.mode==='archive'||dated?'archive':'active'):s.page
+    const archiveDate=write&&page==='archive'?s.archiveDate:null
     const replay=c?.mode==='archive'||at!==undefined
     const now=Date.now(),start=c?Date.parse(c.start):now,finish=c?.end?Date.parse(c.end):now
     const time=replay?clamp(at??start,start,finish):now
     const view=write?'all':c?.views?.find(v=>v.id===new URLSearchParams(location.search).get('view'))?.id??'all'
     set({selected:c,page,view,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
-      query:'',focus:null,clip:null,playing:false,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
-    if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?'/archive':'/')
+      archiveDate,query:write&&page==='archive'?s.query:'',focus:null,clip:null,playing:false,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
+    if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?archivePath(archiveDate):'/')
   },
   seek:(t,play=false)=>{
     const {selected:c,view,comparison,clip}=get()
@@ -113,15 +129,17 @@ export function openRoute(){
   const url=legacy?new URL(location.hash.slice(1),location.origin):new URL(location.href)
   const path=url.pathname.replace(/\/+$/,'')||'/'
   const c=lookup(path)??null
+  const archiveDate=path==='/archive'?parseEraDate(url.searchParams.get('date')):null
   const at=url.searchParams.get('t')
   const event=url.searchParams.get('event')
   const opening=!!c&&!!event&&openingEvent({id:event,conflictId:c.id})
   const cursor=opening?havana.order.timestamp:c&&at&&Number.isFinite(Number(at))?Number(at):undefined
   const canonical=c?route(c):path==='/archive'||formPaths.includes(path)?path:'/'
-  if(legacy||location.pathname!==canonical){
+  if(legacy||location.pathname!==canonical||path==='/archive'&&url.searchParams.has('date')&&archiveDate===null){
     const secret=path==='/unsubscribe'?url.searchParams.get('token'):null
     const query=new URLSearchParams()
     if(opening)query.set('event',event)
+    else if(archiveDate!==null)query.set('date',url.searchParams.get('date')!)
     else if(cursor!==undefined)query.set('t',String(cursor))
     if(c?.mode==='archive'){
       for(const field of ['view','compare']){
@@ -132,7 +150,7 @@ export function openRoute(){
     history.replaceState(null,'',canonical+(secret?'#token='+encodeURIComponent(secret):query.size?'?'+query:''))
   }
   store().select(c,cursor,false)
-  if(!c)store().set({page:path==='/archive'?'archive':'active',section:path==='/unsubscribe'?'unsubscribe':path==='/alerts'?'alerts':null})
+  if(!c)store().set({archiveDate,page:path==='/archive'?'archive':'active',section:path==='/unsubscribe'?'unsubscribe':path==='/alerts'?'alerts':null})
 }
 export const rangeOf=(c:Conflict)=>[Date.parse(c.start),c.end?Date.parse(c.end):Date.now()] as const
 export const archived=archive

@@ -1,9 +1,42 @@
 import {describe,expect,it} from 'vitest'
 import {archive} from '../shared/catalog'
-import {eraLayout,eraStart,eraTicks} from '../shared/era'
+import {archivePath,coversDay,eraDate,eraDayAt,eraLayout,eraRatio,eraStart,eraTicks,parseEraDate} from '../shared/era'
+import {DAY} from '../shared/types'
 
 const year=(y:number,m=1)=>Date.UTC(y,m-1,1)
 const item=(id:string,from:number,to:number,label=id)=>({id,label,start:new Date(from).toISOString(),end:new Date(to).toISOString()})
+
+describe('Archive date selection',()=>{
+  const end=Date.parse('2026-12-28T15:22:13Z')
+  it('only accepts real UTC dates in the current archive extent',()=>{
+    for(const text of ['1914-01-01','1916-02-29','1944-06-06','2026-12-28']){
+      const day=parseEraDate(text,end)
+      expect(day).toBe(Date.parse(text))
+      expect(archivePath(day)).toBe('/archive?date='+text)
+    }
+    for(const text of [null,'','1913-12-31','1941-02-29','1944-02-31','1944-6-6','1944-06-06T00:00Z','2026-12-29','2066-01-01']){
+      expect(parseEraDate(text,end)).toBeNull()
+    }
+    expect(archivePath(null)).toBe('/archive')
+  })
+  it('round-trips the date cursor and clamps drags outside the axis',()=>{
+    expect(eraDayAt(-.1,end)).toBe(eraStart)
+    expect(eraDate(eraDayAt(2,end))).toBe('2026-12-28')
+    for(let date=eraStart;date<=end;date+=37*DAY){
+      expect(eraDayAt(eraRatio(date,end),end)).toBe(date)
+    }
+  })
+  it('covers both end days, single-day windows and still-open intervals',()=>{
+    for(const c of archive){
+      const start=Date.parse(c.start.slice(0,10)),finish=Date.parse(c.end!.slice(0,10))
+      expect(coversDay(c,start-DAY)).toBe(false)
+      expect(coversDay(c,start)).toBe(true)
+      expect(coversDay(c,finish)).toBe(true)
+      expect(coversDay(c,finish+DAY)).toBe(false)
+      expect(coversDay({start:c.start},finish+DAY)).toBe(true)
+    }
+  })
+})
 
 describe('Era bar',()=>{
   it('places every archive war inside the axis in date order',()=>{

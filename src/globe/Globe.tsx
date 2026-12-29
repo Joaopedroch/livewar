@@ -5,11 +5,12 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import {monitored} from '../../shared/catalog'
 import {level} from '../../worker/intelligence/escalation'
 import {store,useStore,isSmall} from '../app/store'
+import {archivePeriod,useArchiveRows} from '../app/archive'
 import {Duration,Flags,Score} from '../components/Shared'
 import {earthStyle,localDetail,styleOptions} from './style'
 import {openingPhase} from '../simulation/airOpening'
 import {cameraTarget,earthZoom,home,installOrbit,padding,reduced} from './camera'
-import {positionPins} from './markers'
+import {positionPins,type Box} from './markers'
 import {attachStreets,streetVisibility,detailZoom} from './streets'
 import {stars} from './stars'
 import {lazy,Suspense} from 'react'
@@ -19,22 +20,49 @@ function Pins({map}:{map:MapGL}){
   const root=useRef<HTMLDivElement>(null)
   const hover=useStore(s=>s.hovered),readings=useStore(s=>s.readings),selected=useStore(s=>s.selected)
   const show=useStore(s=>s.toggles.markers)
-  const c=monitored.find(k=>k.id===hover)
+  const browsing=useStore(s=>s.page==='archive'&&!s.selected)
+  const historical=useArchiveRows()
+  const wars=browsing?historical:monitored
+  const c=wars.find(k=>k.id===hover)
   useLayoutEffect(()=>{
-    const draw=()=>{if(root.current)positionPins(map,monitored,root.current,hover,!show||!!selected)}
-    draw()
-    map.on('move',draw);map.on('resize',draw)
-    return ()=>{map.off('move',draw);map.off('resize',draw)}
-  },[map,hover,show,selected])
+    let tools:Box[]=[]
+    const draw=()=>{if(root.current)positionPins(map,wars,root.current,hover,!show||!!selected,browsing,tools)}
+    // Measure the floating controls on layout changes only, never per orbit frame.
+    const measure=()=>{
+      const buttons=browsing?document.querySelectorAll('.screen-tools,.nav-tools,.mobile-brand,.sources-link,.reopen'):[]
+      tools=Array.from(buttons,el=>el.getBoundingClientRect()).filter(r=>r.width>0)
+        .map(r=>[r.left-3,r.top-3,r.right+3,r.bottom+3])
+      draw()
+    }
+    measure()
+    map.on('move',draw);map.on('resize',measure)
+    return ()=>{map.off('move',draw);map.off('resize',measure)}
+  },[map,hover,show,selected,wars,browsing])
+  useEffect(()=>{
+    // An archived war can be on the far hemisphere. Allow a deliberate
+    // list or timeline hover to reveal it without opening the replay.
+    if(!browsing||!show||!c||isSmall())return
+    const timer=setTimeout(()=>{
+      if(!root.current?.querySelector<HTMLElement>('[data-pin="'+c.id+'"]')?.hidden)return
+      const el=map.getContainer()
+      map.easeTo({center:c.center,zoom:earthZoom(el.clientWidth,el.clientHeight,c.center[1]),
+        pitch:0,bearing:0,duration:reduced()?0:610})
+    },380)
+    return ()=>clearTimeout(timer)
+  },[browsing,show,c,map])
   return <div ref={root} className="pin-wrap">
-    {monitored.map((c,i)=><div className={'pin '+(hover===c.id?'hot':'')} data-pin={c.id} key={c.id} style={{'--tone':level(readings[c.id].score).color,'--delay':-i*1.336+'s'} as CSSProperties}>
+    {wars.map((c,i)=><div className={'pin '+(hover===c.id?'hot':'')} data-pin={c.id} key={c.id} style={{'--tone':browsing?'#88c4ff':level(readings[c.id].score).color,'--delay':-i*1.336+'s'} as CSSProperties}>
       <span className="leader"/>
       <button className="pin-button" aria-label={'Open '+c.name} onMouseEnter={()=>store().set({hovered:c.id})} onMouseLeave={()=>store().set({hovered:null})}
       onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}
       onClick={()=>store().select(c)}><i/></button>
-      <span className="pin-label">{c.label}</span>
+      <span className="pin-label">{browsing&&c.mode==='archive'&&!c.shortOperation&&c.id!=='falklands'?c.name:c.label}</span>
     </div>)}
-    {c&&!selected&&!isSmall()&&<div className="map-tip glass" role="tooltip"><div className="tip-heading"><Flags c={c}/><strong>{c.name}</strong></div><p>{c.parties.join(' · ')}</p><div className="row-between"><Duration c={c} compact/><Score value={readings[c.id].score} words/></div></div>}
+    {c&&show&&!selected&&!isSmall()&&<div className="map-tip glass" role="tooltip">
+      <div className="tip-heading"><Flags c={c}/><strong>{c.name}</strong></div>
+      <p>{c.parties.join(' · ')}</p>
+      <div className="row-between">{browsing?<span className="duration-small">{archivePeriod(c)}</span>:<><Duration c={c} compact/><Score value={readings[c.id].score} words/></>}</div>
+    </div>}
   </div>
 }
 export function Globe(){
@@ -44,6 +72,10 @@ export function Globe(){
   const selected=useStore(s=>s.selected),collapsed=useStore(s=>s.collapsed||!!s.comparison&&s.expanded&&isSmall()),action=useStore(s=>s.mapAction)
   const toggles=useStore(s=>s.toggles),replay=useStore(s=>s.replay)
   const comparing=useStore(s=>!!s.comparison)
+  const browsing=useStore(s=>!s.selected&&s.page==='archive')
+  const eraHeight=useStore(s=>!s.selected&&s.page==='archive'?s.eraHeight:0)
+  const historical=useArchiveRows()
+  const world=browsing?'archive:'+historical.map(c=>c.id).join(','):'world'
   const inClip=useStore(s=>!!s.clip)
   const inOpening=useStore(s=>s.replay&&!s.clip&&!!openingPhase(s.selected,s.time))
   const previousOpening=useRef(false)
@@ -91,9 +123,23 @@ export function Globe(){
   },[])
   useEffect(()=>{
     if(!map)return
-    const id=selected?.id??'world'
+    const id=selected?.id??world
     const wasOpening=previousOpening.current
     previousOpening.current=inOpening
+    if(browsing){
+      // Wait until the timeline's lanes have been measured. Re-padding an
+      // in-flight return from a replay would otherwise cancel the flight.
+      const frame=requestAnimationFrame(()=>{
+        const from=previous.current
+        previous.current=id
+        if(!from?.startsWith('archive:'))home(map,null,from===undefined?0:1050)
+        else if(id!==from&&historical.length){
+          const el=map.getContainer()
+          map.easeTo({...cameraTarget(el.clientWidth,el.clientHeight,null,null),duration:reduced()?0:480})
+        }else if(id===from)home(map,null,reduced()?0:290)
+      })
+      return ()=>cancelAnimationFrame(frame)
+    }
     if(previous.current!==id){
       home(map,selected,previous.current===undefined?0:1450,'initial')
       previous.current=id
@@ -106,7 +152,7 @@ export function Globe(){
       const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
       map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
     }
-  },[map,selected,collapsed,replay,focusHeight,comparing,inClip,inOpening])
+  },[map,selected,collapsed,replay,focusHeight,comparing,inClip,inOpening,world,eraHeight])
   useEffect(()=>{
     if(!map)return
     const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'
