@@ -132,3 +132,9 @@ The Countries tab of a monitored conflict shows facts collected once a day by th
 | Establishment, capital and head of state | [Wikidata](https://www.wikidata.org/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 Alliances and the Global Peace Index are not shown yet. [TaxDAQ](https://taxdaq.org) is linked where it has a country page.
+
+## Blocs
+
+Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one source and check date per bloc. NATO, the European Union, the CSTO and ECOWAS were read from their official pages. The other twelve come from Wikipedia because the official pages could not be read, and should be replaced by official sources. A joining or leaving year is recorded only where the source states one. A conflict is linked to a bloc only when a member is a direct party. Membership is not yet refreshed automatically.
+
+Country shapes in [countries.geojson](../public/maps/countries.geojson) are [Natural Earth](https://www.naturalearthdata.com/) 1:50m, public domain, built with [countries-map.mjs](../scripts/countries-map.mjs). Borders follow that dataset and are not a statement on any territorial claim.

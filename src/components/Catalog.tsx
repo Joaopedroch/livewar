@@ -10,6 +10,9 @@ import {level,levels} from '../../worker/intelligence/escalation'
 import {useNow} from '../app/clock'
 import type {Conflict} from '../../shared/types'
 import {Details} from './Details'
+import {countryName} from './Blocs'
+import {blocColors} from '../globe/layers/blocs'
+import {partyTo,blocById} from '../../shared/blocs'
 import {SearchSelect,optionsOf} from './SearchSelect'
 function navigate(action:()=>void){
   return (e:MouseEvent<HTMLAnchorElement>)=>{
@@ -23,12 +26,15 @@ function Item({c}:{c:Conflict}){
   const now=useNow(),active=c.mode==='monitored'
   const [d,h,m]=elapsed(Date.parse(c.start),now)
   const pending=useStore(s=>c.emerging&&!s.readings[c.id]?.coverage)
-  return <a href={route(c)} className={'conflict-row '+(hover?'focused':'')} onClick={navigate(()=>store().select(c))}
+  const chosen=useStore(s=>s.blocs)
+  const ties=active?partyTo(c.flags,chosen.map(id=>blocById.get(id)!)):[]
+  return <a href={route(c)} className={'conflict-row '+(hover?'focused':'')+(active&&chosen.length&&!ties.length?' apart':'')} onClick={navigate(()=>store().select(c))}
     onMouseEnter={()=>{if(!isSmall())store().set({hovered:c.id})}} onMouseLeave={()=>store().set({hovered:null})}
     onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))store().set({hovered:c.id})}} onBlur={()=>store().set({hovered:null})}>
     <Flags c={c}/>
     <span className="item-text"><b>{c.name}</b>
-      <span title={active?c.basis+' · '+dateOf(c.start):undefined}>{active?<>{c.precision==='approximate'?'≈ ':''}{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:archivePeriod(c)}</span></span>
+      <span title={active?c.basis+' · '+dateOf(c.start):undefined}>{active?<>{c.precision==='approximate'?'≈ ':''}{d==='0'?h+'h '+m+'m':d+(d==='1'?' day':' days')}</>:archivePeriod(c)}</span>
+      {ties.map(t=><span key={t.bloc} className="bloc-tag"><i style={{background:blocColors[chosen.indexOf(t.bloc)]}}/>{t.codes.map(countryName).join(', ')} {t.codes.length>1?'are parties':'is a party'}</span>)}</span>
     {active&&c.emerging?<span className="item-viz"><span className="developing">Developing</span>{!pending&&<Score value={score}/>}</span>:active?<span className="item-viz" title={'Escalation '+score+' / 100 · '+level(score).name+' · 30-day UCDP activity through '+dateOf(c.asOf)}><Spark values={c.trend} score={score}/><Score value={score}/></span>:<ChevronRight size={16}/>}
   </a>
 }

@@ -1,0 +1,55 @@
+import {useEffect,useRef,useState} from 'react'
+import {ChevronDown,Search,X} from 'lucide-react'
+import {blocs,blocById,membersOf,partyTo,type BlocGroup} from '../../shared/blocs'
+import {monitored} from '../../shared/catalog'
+import {dateOf} from '../../shared/time'
+import {blocColors} from '../globe/layers/blocs'
+import {store,useStore} from '../app/store'
+import {External,Tick} from './Shared'
+
+const groups:BlocGroup[]=['Military and defence','Political and economic','Regional']
+export const countryName=(code:string)=>new Intl.DisplayNames(['en'],{type:'region'}).of(code.toUpperCase())??code
+export function Blocs(){
+  const chosen=useStore(s=>s.blocs)
+  const [open,setOpen]=useState(false),[query,setQuery]=useState('')
+  const ref=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    const close=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node))setOpen(false)}
+    const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)}
+    window.addEventListener('pointerdown',close);window.addEventListener('keydown',key)
+    return ()=>{window.removeEventListener('pointerdown',close);window.removeEventListener('keydown',key)}
+  },[])
+  const q=query.trim().toLowerCase()
+  const matches=blocs.filter(b=>!q||[b.name,b.full,...membersOf(b).map(countryName)].join(' ').toLowerCase().includes(q))
+  const picked=chosen.map(id=>blocById.get(id)!)
+  const both=picked.length===2?membersOf(picked[0]).filter(code=>membersOf(picked[1]).includes(code)):[]
+  return <>
+    <div className="bloc-bar" ref={ref}>
+      <button className="bloc-button glass" aria-expanded={open} onClick={()=>setOpen(!open)}>Blocs<ChevronDown size={14}/></button>
+      {picked.map((b,i)=><button key={b.id} className="bloc-chip glass" aria-label={'Remove '+b.name} onClick={()=>store().toggleBloc(b.id)}><i style={{background:blocColors[i]}}/>{b.name}<X size={13}/></button>)}
+      {open&&<div className="bloc-menu glass">
+        <label className="field"><Search size={15}/><input type="search" autoFocus value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search bloc or country" aria-label="Search blocs"/></label>
+        <div className="bloc-list">
+          {groups.map(group=>{
+            const rows=matches.filter(b=>b.group===group)
+            return rows.length>0&&<section key={group}><h3>{group}</h3>{rows.map(b=><button key={b.id} role="checkbox" aria-checked={chosen.includes(b.id)} onClick={()=>store().toggleBloc(b.id)}>
+              <Tick on={chosen.includes(b.id)}/><b>{b.name}</b><span>{b.full}</span><small>{membersOf(b).length}</small>
+            </button>)}</section>
+          })}
+          {!matches.length&&<p>No matching bloc</p>}
+        </div>
+        <p className="bloc-note">Compare up to 2 blocs. Membership checked {dateOf(Date.parse(blocs[0].checked))}.</p>
+      </div>}
+    </div>
+    {picked.length>0&&<section className="bloc-legend glass" aria-label="Chosen blocs">
+      {picked.map((b,i)=>{
+        const conflicts=monitored.filter(c=>partyTo(c.flags,[b]).length).length
+        return <div key={b.id}>
+          <p><i style={{background:blocColors[i]}}/><b>{b.name}</b><span>{membersOf(b).length} countries · {conflicts} {conflicts===1?'conflict':'conflicts'}</span></p>
+          <small>Source: <External url={b.source.url}>{b.source.name}</External>{b.note&&' · '+b.note}</small>
+        </div>
+      })}
+      {picked.length===2&&<p><i className="both" style={{background:'repeating-linear-gradient(45deg,'+blocColors[0]+' 0 3px,'+blocColors[1]+' 3px 6px)'}}/><b>In both</b><span>{both.length?both.length+' countries':'no country'}</span></p>}
+    </section>}
+  </>
+}

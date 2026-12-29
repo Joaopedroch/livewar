@@ -1,0 +1,30 @@
+import {test,expect} from '@playwright/test'
+
+test('choosing blocs marks the parties, keeps the address and stops at two',async({page})=>{
+  await page.goto('/')
+  await page.getByRole('button',{name:'Blocs',exact:true}).click()
+  const menu=page.locator('.bloc-menu')
+  await menu.getByRole('checkbox',{name:/NATO/}).click()
+  await menu.getByRole('checkbox',{name:/BRICS/}).click()
+  await expect(page).toHaveURL(/blocs=nato,brics/)
+  const ukraine=page.locator('.conflict-row',{hasText:'Russia–Ukraine'})
+  await expect(ukraine).toContainText('Russia is a party')
+  await expect(page.locator('.conflict-row.apart').first()).toBeVisible()
+  await menu.getByRole('checkbox',{name:/OPEC/}).click()
+  await expect(page).toHaveURL(/blocs=brics,opec/)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('button',{name:'Remove OPEC'})).toBeVisible()
+  await page.getByRole('button',{name:'Remove OPEC'}).click()
+  await page.getByRole('button',{name:'Remove BRICS'}).click()
+  await expect(page).not.toHaveURL(/blocs=/)
+  await expect(page.locator('.conflict-row.apart')).toHaveCount(0)
+})
+
+test('choosing an archive date keeps the chosen blocs in the address',async({page})=>{
+  await page.goto('/archive?blocs=nato')
+  await expect(page.getByRole('button',{name:'Remove NATO'})).toBeVisible()
+  await page.getByRole('slider',{name:'Archive date'}).press('ArrowLeft')
+  await expect(page).toHaveURL(/date=.*blocs=nato/)
+})

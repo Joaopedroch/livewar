@@ -13,6 +13,9 @@ import {cameraTarget,earthZoom,home,installOrbit,padding,reduced} from './camera
 import {positionPins,type Box} from './markers'
 import {attachStreets,streetVisibility,detailZoom} from './streets'
 import {stars} from './stars'
+import {useBlocLayer,blocColors} from './layers/blocs'
+import {blocsOf} from '../../shared/blocs'
+import {countryName} from '../components/Blocs'
 import {lazy,Suspense} from 'react'
 const TheaterLayers=lazy(()=>import('./layers/TheaterLayers'))
 setWorkerUrl(worker)
@@ -63,6 +66,17 @@ function Pins({map}:{map:MapGL}){
       <p>{c.parties.join(' · ')}</p>
       <div className="row-between">{browsing?<span className="duration-small">{archivePeriod(c)}</span>:<><Duration c={c} compact/><Score value={readings[c.id].score} words/></>}</div>
     </div>}
+  </div>
+}
+const none:string[]=[]
+function BlocTip({map}:{map:MapGL}){
+  const chosen=useStore(s=>s.selected?none:s.blocs)
+  const hover=useBlocLayer(map,chosen)
+  if(!hover)return null
+  const all=blocsOf(hover.code)
+  return <div className="bloc-tip glass" role="tooltip" style={{left:hover.x+14,top:hover.y+14}}>
+    <strong>{countryName(hover.code)}</strong>
+    <div>{all.map(b=><span key={b.id}>{chosen.includes(b.id)&&<i style={{background:blocColors[chosen.indexOf(b.id)]}}/>}{b.name}</span>)}{!all.length&&<em>In none of the listed blocs</em>}</div>
   </div>
 }
 export function Globe(){
@@ -188,6 +202,7 @@ export function Globe(){
     <div className="precision-cue">Markers show approximate areas</div>
     <div className="tile-credit"><a target="_blank" rel="noreferrer" href="https://openfreemap.org/">OpenFreeMap</a> · <a target="_blank" rel="noreferrer" href="https://openmaptiles.org/">© OpenMapTiles</a> · <a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>{selected?.mode==='archive'?' · Present day':''}</div>
     {map&&<Pins map={map}/>}
+    {map&&<BlocTip map={map}/>}
     {map&&selected&&<Suspense fallback={null}><TheaterLayers key={selected.id} map={map} c={selected}/></Suspense>}
     {error&&<div role="alert" className="gpu-error glass">{error}</div>}
     {preview&&!error&&<div className="boot-map" role="status" aria-label="Loading globe"

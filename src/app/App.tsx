@@ -10,14 +10,23 @@ import {Era} from '../components/Era'
 import {MapContext} from '../components/MapContext'
 import {InfoDialog} from '../components/InfoDialog'
 import {Sidebar} from '../components/Catalog'
+import {Blocs} from '../components/Blocs'
+import '../styles/blocs.css'
 import {store,useStore,openRoute,resizePanel} from './store'
 export function App(){
   useTheater()
   useLive()
   const collapsed=useStore(s=>s.collapsed),chosen=useStore(s=>s.selected),replay=useStore(s=>s.replay)
   const inClip=useStore(s=>!!s.clip)
-  const page=useStore(s=>s.page),section=useStore(s=>s.section)
+  const page=useStore(s=>s.page),section=useStore(s=>s.section),blocs=useStore(s=>s.blocs)
   const eraHeight=useStore(s=>s.page==='archive'&&!s.selected?s.eraHeight:0)
+  // The chosen blocs live in the address, so a comparison can be shared.
+  useEffect(()=>{
+    const url=new URL(location.href)
+    if(blocs.length&&!chosen)url.searchParams.set('blocs',blocs.join(','))
+    else url.searchParams.delete('blocs')
+    if(url.href!==location.href)history.replaceState(null,'',url.pathname+url.search.replace(/%2C/g,',')+url.hash)
+  },[blocs,chosen,page])
   useEffect(()=>{
     const update=()=>{
       let path=chosen?route(chosen):page==='archive'?'/archive':'/'
@@ -43,7 +52,7 @@ export function App(){
   useEffect(()=>{
     const escape=(e:KeyboardEvent)=>{
       if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||
-        e.target instanceof Element&&e.target.closest('.era-popup,.era-axis')||document.querySelector('.layers,.filter-menu,.pick-popup'))return
+        e.target instanceof Element&&e.target.closest('.era-popup,.era-axis')||document.querySelector('.layers,.filter-menu,.pick-popup,.bloc-menu'))return
       const s=store()
       if(s.section)s.set({section:null})
       else if(s.clip)s.endClip()
@@ -59,6 +68,7 @@ export function App(){
   return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')}
     style={eraHeight?{'--era-height':eraHeight+'px'} as CSSProperties:undefined}>
     <Globe/><Controls/><Sidebar/>
+    {!chosen&&<Blocs/>}
     {chosen&&<><MapContext c={chosen}/><Timeline key={chosen.id} c={chosen}/></>}
     {!chosen&&page==='archive'&&<Era/>}
     <InfoDialog/>
