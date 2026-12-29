@@ -2,6 +2,7 @@ import type {DeliveryMode} from '../shared/alerts'
 export type Job=
   | {kind:'poll';id:string;tick:number}
   | {kind:'translate'}
+  | {kind:'countries'}
   | {kind:'rollup';tick:number}
   | {kind:'bundle';id:string}
   | {kind:'review';id:string}

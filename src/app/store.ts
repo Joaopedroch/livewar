@@ -14,7 +14,7 @@ export const archiveDrawer=()=>isSmall()&&store().selected?.mode==='archive'&&(!
 export const resizePanel=(expanded:boolean)=>store().set({expanded,...(!expanded&&archiveDrawer()?{collapsed:true}:{})})
 export type Toggles={borders:boolean; streets:boolean; labels:boolean;lights:boolean;control:boolean;markers:boolean;paths:boolean;units:boolean;rings:boolean}
 export type Page='active'|'archive'
-export type Panel='overview'|'reports'|'outlook'
+export type Panel='overview'|'countries'|'reports'|'outlook'
 export const speeds=[1,5,10,50]
 export type Section='sources'|'coverage'|'guide'|'alerts'|'unsubscribe'|null
 export const defaults:Toggles={borders:true,streets:true,labels:true,lights:true,control:true,markers:true,paths:true,units:true,rings:true}

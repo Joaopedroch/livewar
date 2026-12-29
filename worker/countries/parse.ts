@@ -1,0 +1,55 @@
+import {countries,type CountryField,type CountryFact,type Indicator} from '../../shared/countries'
+export type Fact=CountryFact&{code:string;field:CountryField}
+// A reading without a value withdraws what was stored for that field.
+export type Reading=Fact|{code:string;field:CountryField;value?:undefined}
+const byIso3=new Map(Object.entries(countries).map(([code,c])=>[c.iso3,code]))
+// A zero in these series stands for missing data, never for a real count.
+const positive=(v:unknown):v is number=>typeof v==='number'&&v>0
+export function parseWorldBank(field:Indicator,body:any):Fact[]{
+  return (body?.[1]??[]).flatMap((r:any):Fact[]=>{
+    const code=String(r.country?.id).toLowerCase()
+    return countries[code]&&positive(r.value)?[{code,field,value:r.value,year:Number(r.date)}]:[]
+  })
+}
+export function parseUnhcr(body:any):Fact[]{
+  const latest=new Map<string,any>()
+  for(const r of body?.items??[]){
+    const code=byIso3.get(r.coo_iso)
+    if(code&&!(latest.get(code)?.year>r.year))latest.set(code,r)
+  }
+  return [...latest].flatMap(([code,r])=>(['refugees','idps'] as const).flatMap((field):Fact[]=>{
+    const value=Number(r[field])
+    return value>0?[{code,field,value,year:r.year}]:[]
+  }))
+}
+// An item without a label comes back as its identifier, which is not a name.
+const named=(label:string)=>!/^Q\d+$/.test(label)
+export function parseWikidata(body:any,now:number):Reading[]{
+  type Row={url:string;capital:Set<string>;head:Map<string,number|undefined>;established:{date:string;event?:string}[]}
+  const rows=new Map<string,Row>()
+  for(const b of body?.results?.bindings??[]){
+    const code=String(b.code?.value).toLowerCase()
+    if(!countries[code])continue
+    let r=rows.get(code)
+    if(!r)rows.set(code,r={url:String(b.c.value).replace('http://www.wikidata.org/entity/','https://www.wikidata.org/wiki/'),capital:new Set(),head:new Map(),established:[]})
+    if(b.capitalLabel)r.capital.add(b.capitalLabel.value)
+    const current=!b.died&&!(Date.parse(b.since?.value)>now)&&!(Date.parse(b.until?.value)<=now)
+      &&!(Date.parse(b.dissolved?.value)<=now)
+    if(b.headLabel&&current)r.head.set(b.headLabel.value,b.since?Number(b.since.value.slice(0,4)):undefined)
+    if(b.inception){
+      const event=[b.subjectLabel,b.contextLabel,b.causeLabel].map(l=>l?.value).find(l=>l&&named(l))
+      r.established.push({date:b.inception.value.slice(0,10),event})
+    }
+  }
+  return [...rows].flatMap(([code,r])=>{
+    const url=r.url
+    const latest=r.established.sort((a,b)=>a.date.localeCompare(b.date)||Number(!!a.event)-Number(!!b.event)).at(-1)
+    const capital=[...r.capital],head=[...r.head.keys()]
+    return [
+      latest?{code,field:'established',value:latest.date.endsWith('-01-01')?latest.date.slice(0,-6):latest.date,event:latest.event,url}:{code,field:'established'},
+      capital.length&&capital.every(named)?{code,field:'capital',value:capital.join(', '),url}:{code,field:'capital'},
+      // One unresolved name would leave the list of current holders incomplete.
+      head.length&&head.every(named)?{code,field:'head',value:head.join(', '),year:head.length===1?[...r.head.values()][0]:undefined,url}:{code,field:'head'}
+    ] as Reading[]
+  })
+}

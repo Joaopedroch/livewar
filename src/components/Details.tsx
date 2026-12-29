@@ -12,6 +12,7 @@ import {store,useStore,type Panel} from '../app/store'
 import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
 import {havana,openingPhase} from '../simulation/airOpening'
+import {Countries} from './Countries'
 import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
@@ -269,7 +270,7 @@ export function Details({c}:{c:Conflict}){
       <Duration c={c} time={time}/>
     </div>
     {c.views&&<ArchiveControls c={c}/>}
-    {!replay&&<div className="detail-tabs">{(['overview','reports','outlook'] as Panel[]).map((key,i)=><button key={key} aria-pressed={key===panel} onClick={()=>store().set({panel:key,expanded:true})}>{['Overview','Reports','Outlook'][i]}</button>)}</div>}
+    {!replay&&<div className="detail-tabs">{(c.mode==='monitored'?['overview','countries','reports','outlook']:['overview','reports','outlook']).map(key=><button key={key} aria-pressed={key===panel} onClick={()=>store().set({panel:key as Panel,expanded:true})}>{key[0].toUpperCase()+key.slice(1)}</button>)}</div>}
     <div className="detail-scroll" ref={content}>
       {replay||panel==='overview'?<>
         {opening&&<section className="briefing">
@@ -282,7 +283,7 @@ export function Details({c}:{c:Conflict}){
         {!replay&&c.history?.regional&&<p className="conflict-scope">{c.subtitle}</p>}
         {replay?<Chapter c={c} time={time}/>:c.emerging&&!reading?.coverage?<p className="inner-note">Waiting for the first news assessment.</p>:live?.reading||reading?<Gauge r={live?.reading??reading} training={sim}/>:null}
         <EventRows c={c} events={events} time={time} replay={replay}/>
-      </>:panel==='reports'?<Reports c={c} live={live}/>:<Scenarios live={live}/>}
+      </>:panel==='countries'?<Countries c={c}/>:panel==='reports'?<Reports c={c} live={live}/>:<Scenarios live={live}/>}
     </div>
   </>
 }
