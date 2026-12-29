@@ -32,34 +32,34 @@ def drone():
         for j in (-1,1):
             x=.726*s
             y=.792*j
-            tube((s*.19,j*.16,0),(x,y,.046),.096,silver,top=.061)
-            tube((x,y,-.106),(x,y,.16),.125,iron)
-            tube((x,y,.115),(x,y,.166),.129,orange if s==1 else sky)
+            tube((s*.19,j*.16,0),(x,y,.046),.058,silver,top=.04)
+            tube((x,y,-.106),(x,y,.16),.085,iron)
+            tube((x,y,.115),(x,y,.166),.089,orange if s==1 else sky)
             rotor=group("Propeller",(x,y,.2),whole)
             ball((0,0,.018),(.086,.086,.049),white,rotor)
-            torus((x,y,.185),.495,.021,azure)
+            torus((x,y,.185),.45,.011,azure)
             tube((x,y,-.095),(x,y,-.166),.094,black)
             for k in (-1,1):
-                box((.237*k,0,0),(.445,.091,.03),silver,.015,parent=rotor)
-                box((.422*k,0,.003),(.06,.099,.034),white,.012,parent=rotor)
+                box((.237*k,0,0),(.42,.06,.022),silver,.015,parent=rotor)
+                box((.422*k,0,.003),(.06,.066,.026),white,.012,parent=rotor)
             animate(rotor,lambda o,t,f=s*j:setattr(o,'rotation_euler',(0,0,t*3*f)))
     animate(whole,lambda o,t:(setattr(o,'location',(0,0,.119*sin(t))),setattr(o,'rotation_euler',(.064*cos(t),.07*sin(t),-.06+.18*cos(t)))))
 
 def helicopter():
-    ball((.192,0,-.071),(.829,.448,.437),olive,n=24)
-    ball((.605,0,.014),(.456,.445,.347),navy,n=24)
-    ball((.71,0,.083),(.345,.418,.289),sky,n=20)
+    ball((.192,0,-.071),(.86,.32,.33),olive,n=24)
+    ball((.605,0,-.01),(.46,.31,.27),navy,n=24)
+    ball((.74,0,.04),(.3,.28,.21),sky,n=20)
     for s in (-1,1):
-        box((.026,s*.409,-.056),(.382,.07,.421),sage,.026)
-        box((.038,s*.44,.027),(.302,.046,.183),iron,.02)
-        tube((.353,s*.317,.305),(.577,s*.408,-.159),.024,steel)
-        tube((-.18,.174*s,.259),(.369,.174*s,.259),.127,moss)
-        tube((-.319,.174*s,.259),(-.164,.174*s,.259),.102,coal)
-        tube((-.566,s*.364,-.608),(.828,s*.364,-.608),.043,iron)
-        tube((.823,s*.364,-.608),(.959,s*.364,-.496),.044,iron)
+        box((.026,s*.295,-.056),(.382,.07,.421),sage,.026)
+        box((.038,s*.322,.027),(.302,.046,.183),iron,.02)
+        tube((.353,s*.225,.24),(.577,s*.29,-.14),.024,steel)
+        tube((-.18,.125*s,.23),(.369,.125*s,.23),.105,moss)
+        tube((-.319,.125*s,.23),(-.164,.125*s,.23),.085,coal)
+        tube((-.566,s*.3,-.56),(.828,s*.3,-.56),.03,iron)
+        tube((.823,s*.3,-.56),(.959,s*.3,-.45),.031,iron)
         for x in (-.287,.529):
-            tube((x,s*.2,-.25),(x+.055,s*.364,-.6),.036,steel)
-    tube((-.239,0,-.035),(-1.53,0,.178),.211,olive,top=.061)
+            tube((x,s*.15,-.24),(x+.055,s*.3,-.555),.026,steel)
+    tube((-.239,0,-.035),(-1.53,0,.178),.17,olive,top=.052)
     prism([(-1.61,.091),(-1.63,.65),(-1.502,.635),(-1.312,.122)],-.046,.046,sage,rot=(pi/2,0,0))
     tail=group("Tail rotor",(-1.52,-.088,.287),whole)
     box((0,0,0),(.079,.044,.644),silver,parent=tail)
@@ -69,8 +69,8 @@ def helicopter():
     rotor=group("Main rotor",(.02,0,.596),whole)
     for i in range(4):
         a=tau*i/4
-        box((.72*cos(a),.72*sin(a),0),(1.304,.095,.042),iron,.016,(0,0,a),rotor)
-        box((1.28*cos(a),1.28*sin(a),0),(.157,.098,.049),gold,.015,(0,0,a),rotor)
+        box((.79*cos(a),.79*sin(a),0),(1.45,.072,.028),iron,.016,(0,0,a),rotor)
+        box((1.45*cos(a),1.45*sin(a),0),(.13,.075,.034),gold,.015,(0,0,a),rotor)
     ball((0,0,.038),(.13,.13,.071),sage,rotor)
     animate(rotor,lambda o,t:setattr(o,'rotation_euler',(0,0,t*1.5)))
     animate(whole,lambda o,t:(setattr(o,'location',(0,0,.084*sin(t))),setattr(o,'rotation_euler',(.039*cos(t),.066*sin(t),.05*cos(t)))))
@@ -79,10 +79,10 @@ def helicopter():
 # Single-engine, twin-tail fighter for the illustrated Havana opening.
 # Match the existing miniatures' cool satin surfaces and bright canopy.
 def fighter():
-    skin=satin('b2c7dc',.36,.3)
-    wing=satin('d3e2f0',.38,.26)
-    trim=satin('638db5',.44,.32)
-    glass=satin('254f75',.58,.12)
+    skin=satin('8f979b',.36)
+    wing=satin('a9aea9',.38)
+    trim=satin('59666d',.44)
+    glass=satin('2b3a44',.3,.3)
     # Continuous faceted nose and spine.
     bm=bmesh.new()
     rings=[]
