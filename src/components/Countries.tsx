@@ -1,6 +1,7 @@
 import {Fragment,useEffect,useState} from 'react'
 import {countries,taxdaqUrl,factSource,type CountryCard,type CountryFact,type CountryField} from '../../shared/countries'
 import type {Conflict} from '../../shared/types'
+import {blocsOf,memberNote} from '../../shared/blocs'
 import {dateOf} from '../../shared/time'
 import {External} from './Shared'
 
@@ -22,6 +23,7 @@ function note(field:CountryField,fact:CountryFact){
 }
 // Every value carries its own year, source and check date, so an old one stays visible.
 export function CountryFacts({code,facts}:{code:string;facts:CountryCard['facts']}){
+  const member=blocsOf(code)
   return <dl className="country-facts">
     {rows.map(([label,...fields])=>{
       const known=fields.filter(field=>facts[field])
@@ -33,6 +35,13 @@ export function CountryFacts({code,facts}:{code:string;facts:CountryCard['facts'
         </Fragment>
       })}</dd>:<dd className="missing">Not available</dd>}</div>
     })}
+    <div><dt>Alliances and blocs</dt>{member.length?<dd>
+      {member.map(b=>{const about=memberNote(b,code);return <Fragment key={b.id}>
+        <b><External url={b.source.url}>{b.name}</External></b>
+        {about&&<small>{about}</small>}
+      </Fragment>})}
+      <small>Membership checked {dateOf(Date.parse(member[0].checked))}</small>
+    </dd>:<dd className="missing">In none of the listed blocs</dd>}</div>
   </dl>
 }
 export function Countries({c}:{c:Conflict}){

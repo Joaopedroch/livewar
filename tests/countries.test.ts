@@ -148,3 +148,13 @@ it('retries the same day when queuing the refresh fails',async()=>{
   await scheduleCountries(env,day*10+120000)
   expect(jobs).toEqual([{kind:'countries'}])
 })
+
+it('lists the blocs a country belongs to, each with its source and the date checked',()=>{
+  const card=(code:string)=>renderToStaticMarkup(createElement(CountryFacts,{code,facts:{}}))
+  expect(card('ua')).toContain('In none of the listed blocs')
+  expect(card('us')).toMatch(/<a [^>]*nato\.int[^>]*>NATO/)
+  expect(card('us')).toContain('Membership checked '+dateOf(Date.parse('2026-12-29')))
+  expect(card('us')).not.toContain('has not taken part')
+  expect(card('cu')).toContain('has not taken part since 1962')
+  expect(card('sd')).toContain('Includes suspended members')
+})

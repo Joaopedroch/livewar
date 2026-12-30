@@ -131,7 +131,7 @@ The Countries tab of a monitored conflict shows facts collected once a day by th
 | Refugees and internally displaced | [UNHCR](https://www.unhcr.org/refugee-statistics/) | UNHCR terms. Palestine excludes refugees registered with UNRWA |
 | Establishment, capital and head of state | [Wikidata](https://www.wikidata.org/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
-Alliances and the Global Peace Index are not shown yet. [TaxDAQ](https://taxdaq.org) is linked where it has a country page.
+Alliances and blocs come from the list described under Blocs, not from the daily collection. The Global Peace Index is not shown yet. [TaxDAQ](https://taxdaq.org) is linked where it has a country page.
 
 ## Blocs
 
