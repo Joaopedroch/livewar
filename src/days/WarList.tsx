@@ -52,7 +52,7 @@ export function WarList({wars,out,day,holder,colors,open,onOpen,onLight,onToggle
             </p>
             <button className="days-ask" aria-label={'Without this war? '+war.name} onClick={()=>ask(war.id)}>Without this war?</button>
           </div>}
-          {gone&&<button className="days-ask" aria-label={'Put it back: '+war.name} onClick={()=>ask(war.id)}>Put it back</button>}
+          {gone&&<button className="days-ask" aria-label={'Count again: '+war.name} onClick={()=>ask(war.id)}>Count again</button>}
         </li>
       })}</ul>
       {run&&<p className="days-alone"><b>{many(run[1]-run[0]+1,'day')}</b> No {left.length?'other war':'war left'} on record from {date(run[0])} to {date(run[1])}</p>}

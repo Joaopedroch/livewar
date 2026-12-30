@@ -47,7 +47,7 @@ export function DaysPage(){
         <div className="days-scope">
           <p><span>1 January 1914 to 31 December 2025</span>
             {!!left.length&&<span>Not counted: {left.length>1?many(left.length,'war'):left[0]}{doubt>0&&'. '+many(doubt,'day')+' uncertain.'}</span>}</p>
-          {!!left.length&&<button className="days-ask" onClick={()=>{count(new Set());stage.current!.querySelector<HTMLElement>('.days-wall')!.focus({preventScroll:true})}}>{left.length>1?'Put them back':'Put it back'}</button>}
+          {!!left.length&&<button className="days-ask" onClick={()=>{count(new Set());stage.current!.querySelector<HTMLElement>('.days-wall')!.focus({preventScroll:true})}}>Count again</button>}
         </div>
       </header>
       <div className="days-room"><Wall wars={wars} out={out} bands={bands} colors={colors} day={day} lit={lit?byId.get(lit)!:null} onChange={choose} onTouch={dim}/></div>
