@@ -3,6 +3,7 @@ import {Map as MapGL,setWorkerUrl} from 'maplibre-gl'
 import worker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import {monitored} from '../../shared/catalog'
+import type {Conflict} from '../../shared/types'
 import {level} from '../../worker/intelligence/escalation'
 import {store,useStore,isSmall} from '../app/store'
 import {archivePeriod,useArchiveRows} from '../app/archive'
@@ -14,18 +15,24 @@ import {positionPins,type Box} from './markers'
 import {attachStreets,streetVisibility,detailZoom} from './streets'
 import {stars} from './stars'
 import {useBlocLayer,blocColors} from './layers/blocs'
+import {useForcesLayer} from './layers/forces'
+import {measures} from '../../shared/forces'
+import {format,useRanking} from '../components/Forces'
 import {blocsOf} from '../../shared/blocs'
 import {countryName} from '../components/Blocs'
 import {lazy,Suspense} from 'react'
 const TheaterLayers=lazy(()=>import('./layers/TheaterLayers'))
 setWorkerUrl(worker)
+const noWars:Conflict[]=[]
 function Pins({map}:{map:MapGL}){
   const root=useRef<HTMLDivElement>(null)
   const hover=useStore(s=>s.hovered),readings=useStore(s=>s.readings),selected=useStore(s=>s.selected)
   const show=useStore(s=>s.toggles.markers)
   const browsing=useStore(s=>s.page==='archive'&&!s.selected)
+  // Forces shades whole countries, so conflict markers step aside there.
+  const forces=useStore(s=>s.page==='forces'&&!s.selected)
   const historical=useArchiveRows()
-  const wars=browsing?historical:monitored
+  const wars=forces?noWars:browsing?historical:monitored
   const c=wars.find(k=>k.id===hover)
   useLayoutEffect(()=>{
     let tools:Box[]=[]
@@ -70,13 +77,27 @@ function Pins({map}:{map:MapGL}){
 }
 const none:string[]=[]
 function BlocTip({map}:{map:MapGL}){
-  const chosen=useStore(s=>s.selected||s.page!=='active'?none:s.blocs)
-  const hover=useBlocLayer(map,chosen)
-  if(!hover)return null
+  const chosen=useStore(s=>s.selected||s.page==='archive'?none:s.blocs)
+  // On Forces the blocs only outline their members, over the shading of the measure.
+  const forces=useStore(s=>s.page==='forces')
+  const hover=useBlocLayer(map,chosen,forces)
+  if(!hover||forces)return null
   const all=blocsOf(hover.code)
   return <div className="bloc-tip glass" role="tooltip" style={{left:hover.x+14,top:hover.y+14}}>
     <strong>{countryName(hover.code)}</strong>
     <div>{all.map(b=><span key={b.id}>{chosen.includes(b.id)&&<i style={{background:blocColors[chosen.indexOf(b.id)]}}/>}{b.name}</span>)}{!all.length&&<em>In none of the listed blocs</em>}</div>
+  </div>
+}
+function ForcesTip({map}:{map:MapGL}){
+  const on=useStore(s=>!s.selected&&s.page==='forces'),measure=useStore(s=>s.measure),compare=useStore(s=>s.compare)
+  const rows=useRanking(measure)
+  const hover=useForcesLayer(map,on,measure,rows,compare)
+  if(!hover)return null
+  const r=rows?.find(x=>x.code===hover.code)
+  return <div className="bloc-tip glass" role="tooltip" style={{left:hover.x+14,top:hover.y+14}}>
+    <strong>{countryName(hover.code)}</strong>
+    <p>{r?measures[measure].title+': '+format(measure,r.value)+' · #'+r.rank+' · '+r.year:'No '+measures[measure].label.toLowerCase()+' data'}</p>
+    <small>{compare.includes(hover.code)?'Click to remove from the comparison':'Click to compare'}</small>
   </div>
 }
 export function Globe(){
@@ -237,6 +258,7 @@ export function Globe(){
     <div className="tile-credit"><a target="_blank" rel="noreferrer" href="https://openfreemap.org/">OpenFreeMap</a> · <a target="_blank" rel="noreferrer" href="https://openmaptiles.org/">© OpenMapTiles</a> · <a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>{selected?.mode==='archive'?' · Present day':''}</div>
     {map&&<Pins map={map}/>}
     {map&&<BlocTip map={map}/>}
+    {map&&<ForcesTip map={map}/>}
     {map&&selected&&<Suspense fallback={null}><TheaterLayers key={selected.id} map={map} c={selected}/></Suspense>}
     {error&&<div role="alert" className="gpu-error glass">{error}</div>}
     {preview&&!error&&<div className="boot-map" role="status" aria-label="Loading globe"

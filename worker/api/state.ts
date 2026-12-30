@@ -10,7 +10,7 @@ import {json,stmt,type Context,type Env} from '../env'
 import {newsSelect,reportSelect,parseEvent,parseArticle,servePack} from '../storage'
 import {enabled,schedule,type FeedStatus} from '../scheduler'
 import {otherEpisode} from '../ingestion/extract'
-import {readCountries} from '../countries/refresh'
+import {readCountries,readForces} from '../countries/refresh'
 import {sources} from '../ingestion/sources'
 import {parseOutlook,type PredictionRow} from '../intelligence/rollup'
 import {measure} from '../intelligence/escalation'
@@ -47,6 +47,8 @@ api.get('/state',async c=>{
   return json({readings,run:history.results[0]??null,coverage:checks.results[0],serverTime:Date.now(),enabled:c.env.LIVE_FEEDS==='true'})
 })
 api.get('/countries',async c=>json({countries:await readCountries(c.env,(c.req.query('codes')??'').split(',').slice(0,12))}))
+// The sources change once a year, so a short shared cache is enough.
+api.get('/forces',async c=>json({forces:await readForces(c.env)},200,{'Cache-Control':'public,max-age=600'}))
 api.get('/conflicts',c=>json(allConflicts))
 api.get('/conflicts/:id',async c=>{
   const id=c.req.param('id'),conflict=byId.get(id)

@@ -24,7 +24,7 @@ export const slugs:Record<string,string>={
 export const site='https://livewar.org'
 export const route=(c:Conflict|string)=>'/'+slugs[typeof c==='string'?c:c.id]
 export const slugIndex=new Map(allConflicts.map(c=>[route(c),c]))
-export const paths=['/','/archive',...slugIndex.keys()]
+export const paths=['/','/archive','/forces',...slugIndex.keys()]
 export const formPaths=['/alerts','/unsubscribe']
 export function lookup(path:string){
   const key=path.replace(/\/+$/,'')||'/'
@@ -36,10 +36,12 @@ export function pageInfo(path:string){
   const address=site+canonical
   const topic=c?.mode==='simulation'?'3D conflict simulation':c?.mode==='archive'?'Historical map and replay':'Live map and timeline'
   const title=c?c.name+' – '+topic+' | LiveWar':path==='/archive'?'Historical war maps and replays | LiveWar':
+    path==='/forces'?'Military forces by country: spending, personnel and warheads | LiveWar':
     formPaths.includes(path)?'Email alerts | LiveWar':'LiveWar – Global conflict map and historical replay'
   const desc=c?.mode==='archive'?'Replay '+c.name+' from '+dateOf(c.start)+' to '+dateOf(c.end!)+'. Explore the interactive map, chronology and historical sources.':
     c?.mode==='simulation'?'Explore Orion Strait, a fictional 3D conflict simulation with unit movements, control changes, and historical replay.':
     c?'Follow '+c.name+' on a 3D map. Compare reports involving '+c.parties.slice(0,3).join(', ')+', review sources and replay events since '+dateOf(c.start)+'.':
+    path==='/forces'?'Rank countries by military spending, active personnel and nuclear warheads, and compare two side by side. Every value shows its source and year.':
     path==='/archive'?'Replay historical wars on interactive maps with a UTC timeline, dated events and original references.':'Explore the global conflict map, compare regional reporting and replay historical campaigns on LiveWar.'
   const image=site+'/preview/'+(c?.id==='ukraine'?'ukraine':'livewar')+'.png'
   return {c,canonical,address,title,desc,image}

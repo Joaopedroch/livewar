@@ -23,7 +23,7 @@ const options:[keyof Toggles,string][]=[['lights','Earth imagery'],['borders','B
 export function Controls(){
   const [open,setOpen]=useState(false),[full,setFull]=useState(false)
   const ref=useRef<HTMLDivElement>(null)
-  const t=useStore(s=>s.toggles),chosen=useStore(s=>s.selected),pan=useStore(s=>s.pan),archived=useStore(s=>s.page==='archive')
+  const t=useStore(s=>s.toggles),chosen=useStore(s=>s.selected),pan=useStore(s=>s.pan),onActive=useStore(s=>s.page==='active')
   useEffect(()=>{
     const close=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node))setOpen(false)}
     const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)}
@@ -46,7 +46,7 @@ export function Controls(){
       </div>
       <div className="tool-set glass"><IconButton title="Zoom in" click={()=>store().action('zoomIn')}><Plus/></IconButton><IconButton title="Zoom out" click={()=>store().action('zoomOut')}><Minus/></IconButton></div>
     </div>
-    {!chosen&&!archived&&<button className="legend glass" title="How escalation is calculated" onClick={()=>store().set({section:'sources'})}>
+    {!chosen&&onActive&&<button className="legend glass" title="How escalation is calculated" onClick={()=>store().set({section:'sources'})}>
       {levels.map(l=><span key={l.name}><i style={{background:l.color}}/>{l.name}</span>)}
     </button>}
     <button className="sources-link" onClick={()=>store().set({section:'sources'})}><Info size={14}/>Sources</button>

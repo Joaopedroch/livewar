@@ -1,9 +1,10 @@
 import {countries,indicators,type CountryField,type Indicator} from '../../shared/countries'
 import {DAY} from '../../shared/types'
 import {type Env,batch,stmt,textBody} from '../env'
-import {type Reading,parseWorldBank,parseUnhcr,parseWikidata} from './parse'
+import {type Reading,parseWorldBank,parseUnhcr,parseWikidata,parseWarheads} from './parse'
+import {forceFields,world,type ForceFact} from '../../shared/forces'
 type Get=(url:string)=>Promise<Response>
-const get:Get=url=>fetch(url,{headers:{Accept:'application/json','User-Agent':'LiveWar/0.1 (https://livewar.org)'},signal:AbortSignal.timeout(45000)})
+const get:Get=url=>fetch(url,{headers:{Accept:'application/json,text/csv','User-Agent':'LiveWar/0.1 (https://livewar.org)'},signal:AbortSignal.timeout(45000)})
 const codes=Object.keys(countries)
 // Many names on Wikidata exist only under the multilingual "mul" label.
 const query=`SELECT ?code ?c ?capitalLabel ?inception ?subjectLabel ?contextLabel ?causeLabel ?headLabel ?since ?until ?died ?dissolved WHERE {
@@ -19,14 +20,16 @@ const query=`SELECT ?code ?c ?capitalLabel ?inception ?subjectLabel ?contextLabe
 }`
 function requests(now:number){
   const year=new Date(now).getUTCFullYear()
+  // Every country at once: the forces rankings compare the whole world.
   const bank=(field:Indicator)=>({
-    url:'https://api.worldbank.org/v2/country/'+codes.join(';').toUpperCase()+'/indicator/'+indicators[field]+'?format=json&mrnev=1&per_page=400',
-    parse:(body:unknown)=>parseWorldBank(field,body)
+    url:'https://api.worldbank.org/v2/country/all/indicator/'+indicators[field]+'?format=json&mrnev=1&per_page=400',
+    parse:(text:string)=>parseWorldBank(field,JSON.parse(text))
   })
   return [
     ...(Object.keys(indicators) as Indicator[]).map(bank),
-    {url:'https://api.unhcr.org/population/v1/population/?limit=400&cf_type=ISO&yearFrom='+(year-2)+'&yearTo='+year+'&coo='+codes.map(c=>countries[c].iso3).join(','),parse:parseUnhcr},
-    {url:'https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),parse:(body:unknown)=>parseWikidata(body,now)}
+    {url:'https://api.unhcr.org/population/v1/population/?limit=400&cf_type=ISO&yearFrom='+(year-2)+'&yearTo='+year+'&coo='+codes.map(c=>countries[c].iso3).join(','),parse:(text:string)=>parseUnhcr(JSON.parse(text))},
+    {url:'https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),parse:(text:string)=>parseWikidata(JSON.parse(text),now)},
+    {url:'https://ourworldindata.org/grapher/nuclear-warhead-stockpiles.csv?useColumnShortNames=true',parse:parseWarheads}
   ]
 }
 // Only successful answers are written, so a failing source leaves its last values.
@@ -35,7 +38,7 @@ export async function refreshCountries(env:Env,now:number,request:Get=get){
     try{
       const res=await request(url)
       if(!res.ok)throw new Error('HTTP '+res.status)
-      return parse(JSON.parse(await textBody(res,2_000_000)))
+      return parse(await textBody(res,2_000_000))
     }catch(error){
       console.warn('Country source unavailable',new URL(url).hostname,error instanceof Error?error.name:'')
       return []
@@ -66,4 +69,14 @@ export async function readCountries(env:Env,wanted:string[]){
   const read=await stmt(env,'SELECT code,field,data,checked FROM country_facts WHERE code IN ('+list.map(()=>'?').join(',')+')',...list)
     .all<{code:string;field:CountryField;data:string;checked:number}>()
   return list.map(code=>({code,name:countries[code].name,facts:Object.fromEntries(read.results.filter(r=>r.code===code).map(r=>[r.field,{...JSON.parse(r.data),checked:r.checked}]))}))
+}
+const forceList=forceFields.map(f=>"'"+f+"'").join(',')
+// Every value of the forces rankings, for every country that has one.
+export async function readForces(env:Env):Promise<ForceFact[]>{
+  const read=await stmt(env,'SELECT code,field,data,checked FROM country_facts WHERE field IN ('+forceList+') ORDER BY field,code')
+    .all<{code:string;field:ForceFact['field'];data:string;checked:number}>()
+  return read.results.filter(r=>world.has(r.code)).map(r=>{
+    const {value,year}=JSON.parse(r.data) as {value:number;year:number}
+    return {code:r.code,field:r.field,value,year,checked:r.checked}
+  })
 }

@@ -9,7 +9,7 @@ import {External,Tick} from './Shared'
 
 const groups:BlocGroup[]=['Military and defence','Political and economic','Regional']
 export const countryName=(code:string)=>new Intl.DisplayNames(['en'],{type:'region'}).of(code.toUpperCase())??code
-export function Blocs(){
+export function Blocs({legend=true}:{legend?:boolean}){
   const chosen=useStore(s=>s.blocs)
   const [open,setOpen]=useState(false),[query,setQuery]=useState('')
   const ref=useRef<HTMLDivElement>(null)
@@ -42,7 +42,7 @@ export function Blocs(){
         {picked.length>0&&<div className="bloc-sources">{picked.map(b=><p key={b.id}><b>{b.name}</b> source: <External url={b.source.url}>{b.source.name}</External></p>)}</div>}
       </div>}
     </div>
-    {picked.length>0&&<section className="bloc-legend glass" aria-label="Chosen blocs">
+    {legend&&picked.length>0&&<section className="bloc-legend glass" aria-label="Chosen blocs">
       {picked.map((b,i)=>{
         const conflicts=monitored.filter(c=>partyTo(c.parties,[b]).length).length
         return <div key={b.id}>
