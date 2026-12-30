@@ -24,7 +24,11 @@ function wrap(ctx:CanvasRenderingContext2D,text:string,width:number){
   return lines
 }
 async function draw(canvas:HTMLCanvasElement,c:Conflict,e:WarEvent){
-  const css=getComputedStyle(document.documentElement),tone=(name:string)=>css.getPropertyValue('--'+name).trim()
+  // Theme colors when the page defines them, otherwise the current dark palette.
+  const fallback:Record<string,string>={panel:'#0e141e',text:'#f1f4f9',muted:'#9ba6b7',faint:'#7d899d',line:'#ffffff16',border:'#ffffff24',
+    land:'#1d2633',ocean:'#0a1019',high:'#e0b44a'}
+  const css=getComputedStyle(document.documentElement),tone=(name:string)=>css.getPropertyValue('--'+name).trim()||fallback[name]
+  const sans=getComputedStyle(document.body).fontFamily,mono=tone('mono')||'ui-monospace,Consolas,monospace'
   const ctx=canvas.getContext('2d')!
   await document.fonts.ready
   ctx.fillStyle=tone('panel');ctx.fillRect(0,0,W,H)
@@ -62,9 +66,9 @@ async function draw(canvas:HTMLCanvasElement,c:Conflict,e:WarEvent){
   const outlets=e.assessment?.publishers??e.assessment?.independent??e.source_urls.length
   const status=isClaim(e)?statusNames[e.status]:e.status==='dataset'?'UCDP record':e.status==='candidate'?'UCDP candidate':'Record'
   ctx.textBaseline='top';ctx.fillStyle=e.status==='disputed'?tone('high'):tone('muted')
-  ctx.font='500 22px "IBM Plex Mono",monospace'
+  ctx.font='500 22px '+mono
   ctx.fillText(status+(outlets?' · '+outlets+(outlets===1?' source':' sources'):''),left,64)
-  ctx.fillStyle=tone('text');ctx.font='650 46px Archivo,sans-serif'
+  ctx.fillStyle=tone('text');ctx.font='650 46px '+sans
   const lines=wrap(ctx,conciseHeadline(e.title),width).slice(0,4)
   lines.forEach((l,i)=>ctx.fillText(l,left,112+i*56))
   let row=112+lines.length*56+30
@@ -72,13 +76,13 @@ async function draw(canvas:HTMLCanvasElement,c:Conflict,e:WarEvent){
   if(e.place)facts.push(['Where',e.place])
   if(e.coordinates&&e.precisionKm)facts.push(['Precision','about '+e.precisionKm+' km'])
   for(const [name,value] of facts){
-    ctx.font='400 20px "IBM Plex Mono",monospace';ctx.fillStyle=tone('faint');ctx.fillText(name,left,row)
-    ctx.font='500 25px Archivo,sans-serif';ctx.fillStyle=tone('text');ctx.fillText(value,left+140,row-3)
+    ctx.font='400 20px '+mono;ctx.fillStyle=tone('faint');ctx.fillText(name,left,row)
+    ctx.font='500 25px '+sans;ctx.fillStyle=tone('text');ctx.fillText(value,left+140,row-3)
     row+=40
   }
   ctx.fillStyle=tone('line');ctx.fillRect(left,H-104,width,1)
-  ctx.fillStyle=tone('text');ctx.font='700 30px Archivo,sans-serif';ctx.fillText('LIVEWAR',left,H-80)
-  ctx.font='400 18px "IBM Plex Mono",monospace';ctx.fillStyle=tone('muted')
+  ctx.fillStyle=tone('text');ctx.font='700 30px '+sans;ctx.fillText('LIVEWAR',left,H-80)
+  ctx.font='400 18px '+mono;ctx.fillStyle=tone('muted')
   const stamp=dateOf(Date.now(),true)+' '+atUTC(Date.now())+' UTC'
   ctx.fillText(stamp,W-56-ctx.measureText(stamp).width,H-72)
   ctx.fillText('livewar.org · '+c.name,left,H-40)
