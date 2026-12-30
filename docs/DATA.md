@@ -76,6 +76,51 @@ npx playwright test comparisons.pw.ts
 4. Add place coordinates, a locator and context for each dated map. Create a comparison only where two observations support it. Rebuild and test as described above.
 5. For a new campaign or changed source observations, bump the dataset edition in [storage](../worker/storage.ts), run `npm run verify`, check the replay visually and inspect the sources for each newly mapped stage. The Worker writes the new pack to R2 and its frame index to D1 on the next scheduled run.
 
+## Wall of days
+
+[Every day since 1914](https://livewar.org/archive/days) counts the days without a war on record from 1 January 1914 to 31 December 2025. The answer is 0 of 40,908. The page lists every war on record for the chosen day and shows what is left when one of them is not counted. Without the Chinese Civil War, the 110 days from 15 June to 2 October 1935 have no war in these records. No other single war opens a gap.
+
+A war is here once it reached 1,000 battle deaths in a year. A day of war is any day between its first and its last, with or without fighting. A day with no war here is not a day of peace.
+
+### Which dates count
+
+- **1914 to 1945.** The [early register](../data/days/early.ts) has 28 wars. Each opening and closing date links to a public source, mostly the Library of Congress country studies and the US Office of the Historian. The register is a selection from the [103 candidates](archive-1914-1945.csv), so days before 1946 can have more wars than the page lists. That cannot break the zero. It can break the claim about 1935. The candidate list has three wars with 1935 among their years, and all three are in the register.
+- **1946 to 2025.** The [UCDP inventory](archive-episodes.csv) supplies the 178 periods that reached 1,000 battle deaths in at least one calendar year. Only those years count, so many wars start or stop on 1 January. The first day is the date of the 25th death. Unlike the register, this half leaves out the quiet years inside a war.
+- **LiveWar pages.** World War I, World War II, Korea, Vietnam, the Gulf War and Bosnia use the clock of their replay. An active conflict uses the opening date of its page when its UCDP years start in the same year.
+- **Dates in doubt.** A source may give only a month or a year. Days that every reading of the date includes are certain. The others are uncertain and look faded. For the last day of a UCDP period, the day counts as certain only when the older UCDP termination file agrees with it or gives an earlier exact day. The zero holds with certain days alone. 15 short wars have no certain day, such as the Sino-Indian War.
+- **One correction.** UCDP dates the opening of the 1974 Cyprus war to 20 June. The page uses [20 July](https://countrystudies.us/cyprus/15.htm), the day of the Turkish landing.
+
+The evidence is thinnest from January to November 1946. Until 19 November the certain days rest on two wars, the Lithuanian and the Ukrainian partisan wars, because UCDP starts that year and its first exact dates come late. Removing either one still leaves no gap.
+
+### Names
+
+UCDP codes a place and two sides, never the name of a war. [The names](../data/days/names.ts) and the short descriptions of the sides are LiveWar's. A place with a well-known war has that name, so "Kenya" is the Mau Mau Uprising. Elsewhere the name says what the fighting was, such as "1948 coup in Yemen". 18 entries join two or more UCDP periods of the same war. **Sources** on the page gives the coded place beside every name.
+
+### One war per day
+
+The wall has room for one war per day, while a day has 6.4 on average and 16 on 1 January 1988. A war keeps the wall until it ends. Then the one with the most days ahead takes over. The world wars keep all their days. This rule chooses a color and says nothing about which war was worse. The full list for the day is beside the wall.
+
+### What is left out
+
+- Wars below the bar. The Falklands / Malvinas War has a replay and is not here.
+- After 1945, fighting between groups with no government on either side, and one-sided killing of civilians. UCDP counts both in other datasets.
+- Everything after 31 December 2025, where the annual UCDP release stops.
+
+### Terms
+
+- UCDP says that ["All datasets are free of charge and licensed under CC BY 4.0"](https://ucdp.uu.se/downloads/). The credits are in [Expanding the archive](ARCHIVE-IMPORT.md#data-credits).
+- The Correlates of War project publishes exact war dates for 1914 to 1945. Its [terms](https://correlatesofwar.org/data-sets/) say: "Users agree not to distribute the dataset to any third party without written permission of the COW director and data host. Users agree to ask permission for any dissemination, posting, or other use of the data that is not covered by the above restrictions." This repository records no such permission, so no Correlates of War day date is stored in the register or shown on the page.
+
+### Changing the records
+
+Edit [early.ts](../data/days/early.ts) or [names.ts](../data/days/names.ts), then rebuild [wars.json](../data/days/wars.json). The build stops when a UCDP period is missing, repeated or has no name.
+
+```sh
+npx tsx scripts/days.ts
+npx vitest run tests/days.test.ts
+npx playwright test days.pw.ts
+```
+
 ## Event records
 
 [Uppsala Conflict Data Program](https://ucdp.uu.se/downloads/) GED and UCDP/PRIO Armed Conflict Dataset 26.1, with provisional UCDP Candidate records for January–November 2026. Data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [builder](../scripts/catalog.py) groups conflicts, codes event labels, rounds locations to a quarter degree and compresses records. No endorsement is implied. Cite the applicable release and publications when reusing the files under public/history.
