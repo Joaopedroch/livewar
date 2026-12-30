@@ -25,19 +25,6 @@ export function openingFrame(time:number){
   return {approach,glide,aftermath}
 }
 
-// Keep the opening legible even as the rest of the war grows. The two
-// intervals together still take three minutes at 1×. Wall time bypasses this.
-export function overviewNext(c:Conflict,start:number,end:number,time:number,delta:number){
-  const duration=180000,span=end-start
-  if(c.id!=='cuba'||end<=havana.end)return time+delta*Math.max(1,span/duration)
-  const intro=havana.end-start
-  const screen=Math.max(9500,duration*intro/span)
-  const restRate=(end-havana.end)/(duration-screen)
-  if(time>=havana.end)return time+delta*restRate
-  const remaining=(havana.end-time)*screen/intro
-  return delta<=remaining?time+delta*intro/screen:havana.end+(delta-remaining)*restRate
-}
-
 // During rollout an older Worker or an open tab can still supply the rounded
 // first timestamp. Keep its assessments, with the reviewed chronology.
 export function reconcileOpening(events:WarEvent[]){

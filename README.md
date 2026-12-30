@@ -49,7 +49,7 @@ See the [archive inventory and review process](docs/ARCHIVE-IMPORT.md) for the o
 - **Evidence** groups repeated headlines, common wire reports, publisher editions and shared official statements. Conflicting accounts stay visible. The overview keeps the newest development for each UTC day. Replay retains the full event record.
 - **Outlook** shows relative scenario weights for the next 72 hours. Expand a scenario for the figures behind it and the matching headlines.
 - **Drone replay** plays the selected mapped report in a short 3D view. Pause, scrub, replay or switch to the full timeline. An illustrative approach shows a reported area without claiming a tracked route.
-- **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1× the overview takes three minutes. Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
+- **Replay** lets you drag the time slider, jump to a UTC date, step between events and copy a moment. At 1×, an overview takes three minutes for a war or 12 seconds for a short operation like [Venezuela](https://livewar.org/usa-venezuela-201). Real time follows elapsed seconds. Both scales support 1×, 5×, 10× and 50×.
 - **Orion Strait** is a fictional simulation with ten original 3D assets, animated paths, changing boundaries and a five-minute bulletin cycle.
 - **[Alert me](https://livewar.org/alerts)** lets you search for conflicts and cities. Choose major developments in selected conflicts or corroborated reports near major cities. A single-use email code verifies mailbox ownership before preferences take effect. No alerts go to an unconfirmed address. See [delivery and privacy](docs/ALERTS.md).
 

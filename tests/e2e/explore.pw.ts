@@ -126,6 +126,37 @@ test('archived dates, contemporaneous fronts and sector changes',async({page})=>
   await expect(track).toHaveAttribute('max',String((4*60+43)*60000))
 })
 
+test('Venezuela plays the approach, shows the strike and rewinds at 10×',async({page})=>{
+  await open(page,'/usa-venezuela-201')
+  await expect(page.locator('.timeline-date')).toContainText('12 sec overview')
+  await expect(map(page)).toHaveAttribute('data-strike','false')
+  await expect(page.locator('canvas#unit-models')).toHaveCSS('filter',/drop-shadow/)
+  const track=page.getByRole('slider',{name:'Replay date'})
+  await button(page,'10x speed').click()
+  await map(page).evaluate(el=>{
+    const observer=new MutationObserver(()=>{
+      if(el.getAttribute('data-strike')==='true'){
+        observer.disconnect()
+        el.setAttribute('data-observed-strike','yes')
+      }
+    })
+    observer.observe(el,{attributes:true,attributeFilter:['data-strike']})
+  })
+  await button(page,'Play replay').click()
+  await expect(button(page,'Restart replay')).toBeVisible()
+  await expect(map(page)).toHaveAttribute('data-observed-strike','yes')
+  await expect(track).toHaveAttribute('aria-valuetext',/08:29 UTC/)
+  await track.press('Home')
+  await expect(track).toHaveAttribute('aria-valuetext',/03:46 UTC/)
+  await expect(map(page)).toHaveAttribute('data-strike','false')
+  await page.setViewportSize({width:390,height:844})
+  await button(page,'Next event').click()
+  await expect(page.locator('.opening-clock')).toBeVisible()
+  await expect(page.locator('.opening-clock')).toHaveText('06:00 UTC')
+  await expect(map(page)).toHaveAttribute('data-strike','true')
+  await expect(page.locator('.map-warning,.gpu-error')).toHaveCount(0)
+})
+
 test('simulation, layers and the four playback speeds',async({page})=>{
   await open(page,'/orion-strait-simulation')
   await expect.poll(()=>axis(page,'models')).toBeGreaterThan(1)

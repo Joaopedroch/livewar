@@ -166,7 +166,7 @@ function Guide(){
     <section><h3>Regional views</h3><p>Select an event on the map or in the panel for dates, location precision and sources. The rings group activity in the same area. Use Recenter map to return to the whole region.</p>
     <p>On a phone, drag the panel grip up for the full list and down for the map.</p></section>
     <section><h3>Replay</h3>
-    <p>Use the histogram to scrub from day zero. Its bars show event density. Select the current date to enter a UTC date and time. The overview covers the whole conflict in three minutes at 1×. Switch to real time to follow elapsed seconds.</p>
+    <p>Use the histogram to scrub from day zero. Its bars show event density. Select the current date to enter a UTC date and time. At 1×, an overview takes three minutes for a war or 12 seconds for a short operation. Switch to real time to follow elapsed seconds.</p>
     <p>On the archive globe, click or drag the date axis, or enter a date. Arrow keys move one day at a time. Select All dates to clear the filter. Choose a war to open its replay.</p>
     <p>In a historical replay, choose Compare maps and switch between the two dates. Stripes identify the change. Play or scrub to resume the full timeline.</p>
     <p>Space plays or pauses. The [ and ] keys jump between events. The copy button shares a link to the current moment. Escape closes an open panel or returns to the globe.</p>

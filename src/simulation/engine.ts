@@ -1,7 +1,8 @@
 import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type RegionalPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
 import {clamp,through} from '../../shared/time'
 import {mapsAt,decodeMaps,hasTerritory,type ControlPack} from '../../shared/territory'
-import {openingPhase,overviewNext} from './airOpening'
+import {openingPhase} from './airOpening'
+import {archivePacing,jetRoute,overviewNext} from './playback'
 import {store,rangeOf} from '../app/store'
 import {campaign} from '../../data/historical/campaigns'
 import {attachAtlas,type ReplayAtlas} from './comparison'
@@ -104,6 +105,31 @@ export function samplePath(path:LonLat[],t:number){
   const [x,dx]=component(0),[y,dy]=component(1)
   return {position:[x,y] as LonLat,yaw:Math.atan2(dy,dx*Math.cos(y*Math.PI/180))*180/Math.PI}
 }
+
+// Equal time per waypoint slows jets down in the turns. Measure each spline
+// once and use distance along it for both the aircraft and its fading trail.
+const distances=new WeakMap<LonLat[],number[]>()
+export function sampleJet(path:LonLat[],t:number){
+  if(path.length<2||t<=0||t>=1)return samplePath(path,t)
+  let lengths=distances.get(path)
+  if(!lengths){
+    lengths=[0]
+    const steps=32*(path.length-1)
+    let [x,y]=path[0]
+    for(let i=1;i<=steps;i++){
+      const {position:[lon,lat]}=samplePath(path,i/steps)
+      const dx=(lon-x)*Math.cos((lat+y)*Math.PI/360)
+      lengths.push(lengths[i-1]+Math.hypot(dx,lat-y))
+      x=lon;y=lat
+    }
+    distances.set(path,lengths)
+  }
+  const last=lengths.length-1,target=t*lengths[last]
+  const i=through(lengths,target,d=>d)
+  if(i>last)return samplePath(path,1)
+  const u=(target-lengths[i-1])/(lengths[i]-lengths[i-1])
+  return samplePath(path,(i-1+u)/last)
+}
 export const replayWindow=(c:Conflict)=>c.views?120*DAY:c.mode==='archive'?13*DAY:c.mode==='simulation'?100*60000:30*DAY
 export function mapEvents(c:Conflict,events:WarEvent[],time:number){
   const end=eventCursor(events,time)
@@ -115,7 +141,12 @@ export function mapEvents(c:Conflict,events:WarEvent[],time:number){
   const reference=replay?time:events[end-1]?.timestamp??time
   for(let i=end-1;i>=Math.max(0,end-count);i--){
     const e=events[i]
-    if(e.timestamp<reference-lookback&&(points.size||replay))break
+    // Archive flights can outlast the map history window. Remove them at
+    // arrival without removing the record from the timeline or detail view.
+    if(c.mode==='archive'){
+      const expired=jetRoute(e)&&e.end ? time>=e.end : e.timestamp<reference-lookback
+      if(expired)continue
+    }else if(e.timestamp<reference-lookback&&(points.size||replay))break
     // Month/year-only cases are available in the event list, never as a particular day's map activity.
     if(!e.coordinates||e.calendarPrecision)continue
     if(c.mode==='simulation'&&e.unit_type!=='strike')continue
@@ -130,6 +161,7 @@ export function mapEvents(c:Conflict,events:WarEvent[],time:number){
 }
 export function advanceRealOrReplay(){
   let handle=0,previous=0
+  let lastArchive:WarEvent[]|undefined,intervals:ReturnType<typeof archivePacing>=[]
   function loop(now:number){
     const s=store()
     if(s.clip?.running&&!document.hidden&&!s.section){
@@ -137,10 +169,17 @@ export function advanceRealOrReplay(){
       if(dt>=16){s.setClip(s.clip.elapsed+Math.min(100,dt),true);previous=now}
     }else if(s.selected&&s.playing&&s.replay&&s.phase==='ready'&&!document.hidden&&!s.section){
       const [start,end]=rangeOf(s.selected)
+      const archive=s.selected.mode==='archive'?s.events:undefined
+      if(archive!==lastArchive){
+        lastArchive=archive
+        intervals=archive?archivePacing(s.selected,archive):[]
+      }
       const dt=Math.min(250,now-(previous||now))
-      if(now-previous>=(openingPhase(s.selected,s.time)?16:38)){
+      const fast=s.selected.shortOperation||s.selected.mode==='simulation'||openingPhase(s.selected,s.time)||
+        intervals.some(f=>s.time>=f.start&&s.time<f.end)
+      if(now-previous>=(fast?16:38)){
         const delta=dt*s.speed
-        const next=Math.min(end,s.realTime?s.time+delta:overviewNext(s.selected,start,end,s.time,delta))
+        const next=Math.min(end,s.realTime?s.time+delta:overviewNext(s.selected,start,end,s.time,delta,intervals))
         s.set({time:next,playing:next<end});previous=now
       }
     }else previous=now

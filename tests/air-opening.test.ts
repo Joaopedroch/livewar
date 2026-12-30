@@ -2,7 +2,8 @@ import {it,expect} from 'vitest'
 import {byId} from '../shared/catalog'
 import {DAY} from '../shared/types'
 import {flightGlyphs} from '../src/globe/layers/flight'
-import {havana,openingPhase,overviewNext,reconcileOpening} from '../src/simulation/airOpening'
+import {havana,openingPhase,reconcileOpening} from '../src/simulation/airOpening'
+import {overviewNext} from '../src/simulation/playback'
 import {initCatalog} from '../worker/storage'
 import {fixture} from './fixture'
 
@@ -43,10 +44,10 @@ it('shows only aircraft on approach and releases the symbol from the lead jet',(
 })
 it('keeps the approach legible as the conflict grows and the full overview at three minutes',()=>{
   const start=order.timestamp,now=start+250*DAY
-  expect(overviewNext(c,start,now,start,9500)).toBe(end)
+  expect(overviewNext(c,start,now,start,5500)).toBe(end)
   expect(overviewNext(c,start,now,start,180000)).toBeCloseTo(now,1)
-  const middle=overviewNext(c,start,now,start,9750)
-  expect(overviewNext(c,start,now,middle,180000-9750)).toBeCloseTo(now,1)
+  const middle=overviewNext(c,start,now,start,5750)
+  expect(overviewNext(c,start,now,middle,180000-5750)).toBeCloseTo(now,1)
   expect(overviewNext(c,start,start+DAY/3,start,90000)).toBe(start+DAY/6)
   expect(overviewNext(byId.get('ukraine')!,start,now,start,90000)).toBe(start+125*DAY)
 })

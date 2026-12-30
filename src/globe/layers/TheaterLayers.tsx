@@ -10,7 +10,8 @@ import {dateOf,atUTC,clamp} from '../../../shared/time'
 import {simUnits} from '../../../data/simulated/strait'
 import {store,useStore,type Toggles,isSmall} from '../../app/store'
 import {mapsAt} from '../../../shared/territory'
-import {mapEvents,samplePath} from '../../simulation/engine'
+import {mapEvents,sampleJet,samplePath} from '../../simulation/engine'
+import {jetRoute} from '../../simulation/playback'
 import {useEvents} from '../../simulation/hooks'
 import {reduced} from '../camera'
 import {attachRelief} from './relief'
@@ -18,6 +19,7 @@ import {historicalLayers} from './historical'
 import {archiveLabels} from './annotations'
 import {Mini} from '../../components/Shared'
 import {flightGlyphs,type Glyph} from './flight'
+import {styledUnit,unitFill,unitShadow} from './unitStyle'
 import {havana,openingFrame,openingPhase} from '../../simulation/airOpening'
 import {clipFrame,type EventClip} from '../../simulation/eventReplay'
 
@@ -31,7 +33,8 @@ function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
   const path=e.path??[e.coordinates!]
   const air=['airforce','drone','helicopter'].includes(e.unit_type??'')
   const progress=clamp((t-e.timestamp)/durationOf(e))
-  const {position,yaw}=samplePath(path,progress)
+  const sample=jetRoute(e)?sampleJet:samplePath
+  const {position,yaw}=sample(path,progress)
   const size=(chosen?1.27:1)*(isSmall()?.68:1)*(e.status==='simulated'?20.5:e.status==='reconstruction'?17:e.unit_type==='strike'?19.5:13)
   const altitude=(r:number)=>meter*(air?size*(.6+1.15*Math.sin(r*Math.PI)):size*.26)
   const loc:P=[...position,altitude(progress)]
@@ -44,7 +47,7 @@ function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
     const first=loop?Math.min(0,Math.floor((progress-trailLength/100)*steps)):0
     for(let i=first;i<=first+steps;i++){
       const u=(i<0?i+steps:i)/steps
-      const {position:p}=samplePath(path,u)
+      const {position:p}=sample(path,u)
       verts.push([...p,air?altitude(u):meter*.9])
       timestamps.push((i/steps-progress)*100)
     }
@@ -117,13 +120,13 @@ function controlLayer(frame:Snapshot){
     parameters:{depthWriteEnabled:false,depthCompare:'always'}})
 }
 function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:MapGL,replay:boolean,options:Toggles,
-               frames:Snapshot[],animated:boolean,annotate?:ReturnType<typeof archiveLabels>):Layer[]{
+               frames:Snapshot[],animated:boolean,annotate?:ReturnType<typeof archiveLabels>){
   const {pins,models}=selectDrawables(c,items,time,focus,map,replay)
   annotate?.(frames[0],[
     ...models.map(g=>({xy:[g.pos[0],g.pos[1]] as LonLat,radius:options.units?g.size*1.35:6})),
     ...options.rings?pins.map(p=>({xy:p.coordinates!,radius:7})):[]
   ])
-  const layers:Layer[]=[]
+  const layers:Layer[]=[],units:Layer[]=[]
   const opening=replay&&!store().clip&&openingPhase(c,time)
   const tick=opening?openingFrame(time).aftermath:animated?(performance.now()%2200)/2200:.4
   if(options.control)for(const frame of frames){
@@ -180,7 +183,9 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
   }
   if(options.rings){
     const ground=models.filter(g=>!g.visual&&g.e.unit_type!=='strike')
-    layers.push(new ScatterplotLayer<Glyph>({id:'unit-feet',data:ground,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:g=>clip?7:g.size*1.1,radiusUnits:'pixels',stroked:true,getLineWidth:1.45,lineWidthUnits:'pixels',getFillColor:g=>clip?[151,216,255,65]:color(g.e.side,55),getLineColor:g=>clip?[176,223,255,212]:color(g.e.side,218),parameters:depth}))
+    layers.push(new ScatterplotLayer<Glyph>({id:'unit-feet',data:ground,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:g=>clip?7:g.size*1.1,radiusUnits:'pixels',stroked:true,getLineWidth:1.45,lineWidthUnits:'pixels',
+      getFillColor:g=>clip?[151,216,255,65]:options.units?unitFill(g.e.model??g.e.unit_type!,g.e.side,color(g.e.side,55)):color(g.e.side,55),
+      getLineColor:g=>clip?[176,223,255,212]:color(g.e.side,218),parameters:depth}))
     const targets=models.filter(g=>g.e.unit_type==='strike')
     if(targets.length)layers.push(new ScatterplotLayer<Glyph>({id:'impact',data:targets,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:12+tick*37,radiusUnits:'pixels',stroked:true,getLineWidth:2,lineWidthUnits:'pixels',getFillColor:[255,103,23,Math.round(59*(1-tick))],getLineColor:[255,146,82,Math.round(244*(1-tick))],parameters:depth}))
   }
@@ -193,7 +198,8 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     }
     for(const [key,data] of groups){
       const size=data[0].size
-      layers.push(new ScenegraphLayer<Glyph>({id:'models-'+key,data,scenegraph:'/models/'+key+'.glb',getPosition:g=>g.pos,
+      const target=styledUnit(key)?units:layers
+      target.push(new ScenegraphLayer<Glyph>({id:'models-'+key,data,scenegraph:'/models/'+key+'.glb',getPosition:g=>g.pos,
         sizeScale:1,sizeMinPixels:size,sizeMaxPixels:size,getScale:g=>[g.size/size,g.size/size,g.size/size],
         getOrientation:g=>[g.pitch??0,g.angle,90+(g.bank??0)],pickable:true,_lighting:'pbr',_animations:animated?{'*':{speed:1}}:null,
         parameters:{depthCompare:'less-equal',depthWriteEnabled:true}}))
@@ -201,7 +207,7 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
   }else if(models.length){
     layers.push(new ScatterplotLayer<Glyph>({id:'unit-dots',data:models,pickable:true,getPosition:g=>g.pos,getRadius:4,radiusUnits:'pixels',getFillColor:g=>g.visual==='glide'?[255,197,72,255]:g.visual?color(0):color(g.e.side),parameters:depth}))
   }
-  return layers
+  return {layers,units}
 }
 function picked(info:PickingInfo|null):WarEvent|null{
   const obj=info?.object
@@ -217,33 +223,43 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
   useEffect(()=>{
     const release=attachRelief(map,c)
     const annotate=annotations.current?archiveLabels(map,c,annotations.current):undefined
-    const lighting=new LightingEffect({
+    const lighting=()=>new LightingEffect({
       ambient:new AmbientLight({color:[245,250,255],intensity:1.5}),
       sun:new DirectionalLight({color:[255,246,236],intensity:2.65,direction:[-.6,.45,-1]}),
       bounce:new DirectionalLight({color:[155,197,255],intensity:1.7,direction:[.55,-.8,-.4]})
     })
     let lastId=''
-    const overlay=new MapLibreOverlay({interleaved:false,layers:[],effects:[lighting],useDevicePixels:Math.min(2,devicePixelRatio),
+    const hovered:[PickingInfo|null,PickingInfo|null]=[null,null]
+    const makeOverlay=(index:0|1)=>new MapLibreOverlay({
+      id:index?'unit-models':'theater-map',interleaved:false,layers:[],effects:[lighting()],useDevicePixels:Math.min(2,devicePixelRatio),
+      style:index?{filter:unitShadow}:undefined,
       onHover:(info)=>{
-        const e=info.picked&&!store().focus&&!store().clip?picked(info):null
+        hovered[index]=info.picked?info:null
+        const hit=hovered[1]??hovered[0]
+        const e=hit&&!store().focus&&!store().clip?picked(hit):null
         const id=e?.id??''
         if(id===lastId)return
-        lastId=id;setTip(e?{e,x:info.x,y:info.y}:null)
+        lastId=id;setTip(e&&hit?{e,x:hit.x,y:hit.y}:null)
         map.getCanvas().style.cursor=e?'pointer':''
       },
       onError:err=>{console.warn('3D layer',err.message);setIssue(true)}
     })
+    const overlay=makeOverlay(0)
+    // Only the models receiving a shadow go on this transparent canvas. Allocate
+    // it on demand, so a theater with only reports or impacts uses one overlay.
+    let icons:MapLibreOverlay|undefined
     map.addControl(overlay)
     const canvas=map.getCanvas()
     let down:PointerEvent|null=null
     const press=(e:PointerEvent)=>{down=e.isPrimary&&e.button===0?e:null}
-    const clear=()=>{down=null;lastId='';setTip(null)}
+    const clear=()=>{down=null;hovered.fill(null);lastId='';setTip(null);canvas.style.cursor=''}
     const releasePick=(e:PointerEvent)=>{
       const start=down
       clear()
       if(!start||start.pointerId!==e.pointerId||Math.hypot(start.clientX-e.clientX,start.clientY-e.clientY)>5)return
       const rect=canvas.getBoundingClientRect()
-      const info=overlay.pickObject({x:e.clientX-rect.left,y:e.clientY-rect.top,radius:e.pointerType==='touch'?12:5})
+      const at={x:e.clientX-rect.left,y:e.clientY-rect.top,radius:e.pointerType==='touch'?12:5}
+      const info=icons?.pickObject(at)??overlay.pickObject(at)
       const item=picked(info)
       if(store().clip)return
       if(item)store().showEvent(item)
@@ -254,9 +270,9 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
     canvas.addEventListener('pointercancel',clear)
     canvas.addEventListener('pointerleave',clear)
 
-    let handle=0,last=0,dirty=true,stopped=false
+    let handle=0,last=0,dirty=true,stopped=false,flying=false
     const mark=()=>{dirty=true}
-    const moving=()=>{dirty=true;if(lastId){lastId='';setTip(null)}}
+    const moving=()=>{dirty=true;if(lastId)clear()}
     const un=useStore.subscribe(mark)
     map.on('move',moving)
     function draw(now:number){
@@ -266,11 +282,17 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       if(s.selected?.id!==c.id||document.hidden)return
       const anim=!reduced()&&(!s.replay||s.playing||!!s.clip?.running)
       const opening=s.replay&&!s.clip&&openingPhase(c,s.time)
-      if(!dirty&&!anim||now-last<(s.clip||opening?16:isSmall()?65:42))return
+      if(!dirty&&!anim||now-last<(s.clip||opening||flying?16:isSmall()?65:42))return
       dirty=false;last=now
       const time=s.replay?s.time:Date.now(),frames=mapsAt(s.snapshots,time,s.view)
-      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim,annotate)
+      const {layers,units}=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim,annotate)
+      flying=units.some(l=>l.id==='models-airforce')&&(s.playing||c.mode==='simulation'&&!s.replay)
       overlay.setProps({layers,_animate:anim})
+      if(units.length&&!icons){
+        icons=makeOverlay(1)
+        map.addControl(icons)
+      }
+      icons?.setProps({layers:units,_animate:anim&&units.length>0})
       const d=map.getContainer().dataset
       d.clip=s.clip?.event.id??''
       d.opening=opening||''
@@ -281,7 +303,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       d.comparison=s.comparison?.id??''
       d.hatched=String(layers.some(l=>l.id.endsWith('-change')))
       d.deep=String(map.getZoom()>=9.6&&c.mode==='monitored')
-      d.models=String(layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frames.map(f=>f.id).join(',');d.view=s.view
+      d.models=String(units.length+layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frames.map(f=>f.id).join(',');d.view=s.view
     }
     handle=requestAnimationFrame(draw)
     return ()=>{
@@ -290,7 +312,9 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       canvas.removeEventListener('pointercancel',clear)
       canvas.removeEventListener('pointerleave',clear)
       for(const field of ['deep','clip','opening','aircraft','gliding','strike','comparison','hatched','models','view','snapshot'])delete map.getContainer().dataset[field]
-      stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor='';overlay.finalize();release()}
+      stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor=''
+      icons?.finalize();overlay.finalize();release()
+    }
   },[map,c])
   useEffect(()=>{
     if(map.getLayer('replay-names'))map.setLayoutProperty('replay-names','visibility',toggles.labels?'visible':'none')

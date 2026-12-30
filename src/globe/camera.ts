@@ -62,11 +62,16 @@ export function padding(w:number,h:number,selected=store().selected){
     const bottom=Math.round(clamp(h-top-84,0,sheet+(small?134:174)))
     return {left:Math.min(left,Math.max(0,w-right-1)),right:Math.min(right,Math.max(0,w-1)),top,bottom}
   }
-  const timeline=selected&&store().replay?108:0
+  // Keep the southern Gulf approach above the timeline and the easterly
+  // Falklands entry clear of the phone's zoom and pan controls.
+  const phoneReplay=small&&!focused&&store().replay
+  const south=phoneReplay&&selected?.id==='gulf'
+  const east=phoneReplay&&selected?.id==='falklands'
+  const timeline=south?140:selected&&store().replay?108:0
   const bottom=small?(focused?Math.min(h*.67,store().focusHeight||255)+9:store().collapsed?44+timeline:selected?Math.min(h*.44,351)+timeline:Math.min(h*.45,376)):selected?(store().replay?117:40):0
   // A hidden or still-sizing container can report zero height during startup.
-  const topSpace=selected?.mode==='archive'&&!focused?130:timeline&&!focused?75:45
-  const right=small?0:clamp(w-1,0,17),top=small?clamp(h-1,0,topSpace):0
+  const topSpace=south?106:selected?.mode==='archive'&&!focused?130:timeline&&!focused?75:45
+  const right=clamp(w-1,0,east?68:small?0:17),top=small?clamp(h-1,0,topSpace):0
   return {left:Math.min(left,Math.max(0,w-right-1)),right,top,bottom:Math.round(clamp(h-100,0,bottom))}
 }
 export function earthZoom(w:number,h:number,lat=HOME[1]){

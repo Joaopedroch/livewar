@@ -9,6 +9,7 @@ import {atUTC,dateOf,clamp} from '../../shared/time'
 import {rangeOf,store,useStore,speeds} from '../app/store'
 import {useEvents} from '../simulation/hooks'
 import {openingPhase} from '../simulation/airOpening'
+import {overviewDuration} from '../simulation/playback'
 import {eventCursor,replayWindow} from '../simulation/engine'
 import {useNow} from '../app/clock'
 function bins(events:WarEvent[],start:number,end:number){
@@ -50,6 +51,8 @@ export function Timeline({c}:{c:Conflict}){
   const replay=useStore(s=>s.replay),playing=useStore(s=>s.playing),time=useStore(s=>s.time),speed=useStore(s=>s.speed),realTime=useStore(s=>s.realTime),phase=useStore(s=>s.phase)
   const events=useEvents(),now=useNow(),[first,last]=rangeOf(c)
   const opening=replay&&openingPhase(c,time)
+  const overview=overviewDuration(c)
+  const length=overview<60000?overview/1000+' sec':overview/60000+' min'
   const atEnd=time>=last-1
   const n=eventCursor(events,time),prev=events[n-1],next=events[n]
   const gap=phase==='ready'&&(c.mode==='monitored'||c.mode==='archive'&&c.views&&next)
@@ -91,10 +94,10 @@ export function Timeline({c}:{c:Conflict}){
       <div className="timeline-date">
         {editing?<input ref={edit} aria-label="Jump to UTC date" type="datetime-local" value={dateInput(time)} min={dateInput(first)} max={dateInput(last)} onKeyDown={e=>{if(e.key==='Enter'||e.key==='Escape')setEditing(false)}} onBlur={()=>setEditing(false)} onChange={e=>{if(e.target.value)store().seek(Date.parse(e.target.value+'Z'))}}/>:
         <button onClick={()=>{store().set({playing:false});setEditing(true)}} title="Jump to date (UTC)"><b>{dateOf(time)}</b> <span>{atUTC(time)} UTC</span></button>}
-        <small>{opening&&<em className="opening-clock">{atUTC(time)} UTC</em>}<em>Day {Math.floor((time-first)/DAY).toLocaleString('en-US')}</em><span> · {realTime?'Wall time':'3 min overview at 1×'}</span></small>
+        <small>{(opening||c.shortOperation)&&<em className="opening-clock">{atUTC(time)} UTC</em>}<em>Day {Math.floor((time-first)/DAY).toLocaleString('en-US')}</em><span> · {realTime?'Wall time':length+' overview at 1×'}</span></small>
       </div>
       <div className="replay-options">
-        <button className="time-mode" title={realTime?'Switch to a three-minute overview':'Switch to real-time playback'} aria-label="Change playback scale" onClick={()=>store().set({realTime:!realTime})}>{realTime?'Real time':'Overview'}</button>
+        <button className="time-mode" title={realTime?'Switch to the '+length+' overview':'Switch to real-time playback'} aria-label="Change playback scale" onClick={()=>store().set({realTime:!realTime})}>{realTime?'Real time':'Overview'}</button>
         <div className="speeds" aria-label="Playback speed">{speeds.map(n=><button key={n} aria-label={n+'x speed'} aria-pressed={speed===n} onClick={()=>store().set({speed:n})}>{n}×</button>)}</div>
         <SearchSelect className="mobile-select" label="Replay speed" search="Search speeds" value={String(speed)}
           options={speeds.map(s=>({id:String(s),label:s+'×'}))} onChange={v=>store().set({speed:Number(v)})}/>
