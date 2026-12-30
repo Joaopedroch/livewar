@@ -18,7 +18,7 @@ export function Sources({wars,onClose}:{wars:War[];onClose:()=>void}){
     <section>
       <h3>1946 to 2025</h3>
       <p>Adapted from the <External url="https://ucdp.uu.se/downloads/">UCDP/PRIO Armed Conflict Dataset 26.1</External> under <External url="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</External>. <External url="https://doi.org/10.1093/jopres/xjag046">Davies, Pettersson &amp; Öberg (2026)</External>, <External url="https://doi.org/10.1177/0022343302039005007">Gleditsch et al. (2002)</External>.</p>
-      <p>UCDP gives a place and two sides, not a name. LiveWar named these wars, wrote the sides in short and joined the periods of the same one. Wars with a LiveWar page use its dates.</p>
+      <p>UCDP gives a place and two sides, not a name. LiveWar named these wars, wrote the sides in short and joined the periods of the same one. A war with a LiveWar page starts on that page’s date when both start in the same year.</p>
       <p>The first certain day in UCDP is 20 November 1946. Before it, the certain days of 1946 come from the Ukrainian and Lithuanian wars, whose sources give only years.</p>
       <p><External url="https://github.com/Tokens4Humanity/livewar/blob/main/docs/DATA.md#wall-of-days">Rules and limits in full</External></p>
     </section>
