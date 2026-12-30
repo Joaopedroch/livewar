@@ -79,10 +79,10 @@ def helicopter():
 # Single-engine, twin-tail fighter for the illustrated Havana opening.
 # Match the existing miniatures' cool satin surfaces and bright canopy.
 def fighter():
-    skin=satin('afc0ce',.36)
-    wing=satin('cbd9e5',.38)
-    trim=satin('687f91',.44)
-    glass=satin('26425b',.3,.25)
+    skin=satin('8f979b',.36)
+    wing=satin('a9aea9',.38)
+    trim=satin('59666d',.44)
+    glass=satin('2b3a44',.3,.3)
     # Continuous faceted nose and spine.
     bm=bmesh.new()
     rings=[]

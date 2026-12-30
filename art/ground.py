@@ -48,13 +48,11 @@ def armor():
 def infantry(vintage=False):
     # A marching scout. Articulated thighs, knees, lower legs, boots and shoulders.
     skin=satin('b67b50',.03,.47)
-    # The legs and sleeves spend most of the walk cycle in shadow.
-    fabric=satin('99b469',.13,.54,.27)
     whole.location=(0,0,.13)
     body=group('Torso',(0,0,.038),whole)
     body.scale=(.9,.9,.96)
-    box((-.175,.18,.11),(.65,.347,.71),olive,.117,parent=body)
-    box((-.183,.345,.216),(.614,.114,.34),sand,.057,parent=body)
+    box((-.175,.18,.11),(.65,.347,.71),moss,.117,parent=body)
+    box((-.183,.345,.216),(.614,.114,.34),sage,.057,parent=body)
     box((0,0,.067),(.546,.44,.667),olive,.134,parent=body)
     box((.068,-.169,.157),(.486,.171,.409),moss,.049,parent=body)
     for k in (-1,1):
@@ -66,8 +64,8 @@ def infantry(vintage=False):
     head=group('Helmet',(.03,-.015,.575),body)
     head.scale=(.66,.66,.66)
     ball((.022,-.011,0),(.254,.242,.294),skin,head,n=20)
-    ball((0,0,.144),(.318,.31,.267),sage,head,n=22)
-    tube((.019,-.017,.064),(.019,-.017,.126),.347,olive,head,top=.322,n=24)
+    ball((0,0,.144),(.318,.31,.267),olive,head,n=22)
+    tube((.019,-.017,.064),(.019,-.017,.126),.347,sage,head,top=.322,n=24)
     if vintage:
         tube((0,0,.052),(0,0,.086),.405,olive,head,top=.383,n=28)
         for s in (-1,1):
@@ -87,19 +85,19 @@ def infantry(vintage=False):
     for s in (-1,1):
         leg=group('Hip',(.151*s,0,-.188),body)
         leg.scale=(.9,.9,1.34)
-        tube((0,0,0),(0,-.013,-.349),.127,fabric,leg,top=.107)
+        tube((0,0,0),(0,-.013,-.349),.127,olive,leg,top=.107)
         box((s*.092,.009,-.154),(.095,.186,.206),sage,.026,parent=leg)
         shin=group('Knee',(0,-.01,-.342),leg)
         ball((0,-.089,-.025),(.111,.066,.122),moss,shin)
-        tube((0,0,.006),(0,.004,-.311),.108,fabric,shin,top=.076)
-        tube((0,0,-.201),(0,0,-.365),.102,moss,shin,top=.112)
-        box((0,-.066,-.365),(.225,.344,.165),coal,.058,parent=shin)
+        tube((0,0,.006),(0,.004,-.311),.108,olive,shin,top=.076)
+        tube((0,0,-.201),(0,0,-.365),.102,coal,shin,top=.112)
+        box((0,-.066,-.365),(.225,.344,.165),black,.058,parent=shin)
         animate(leg,lambda o,t,i=s:setattr(o,'rotation_euler',(.39*cos(t)*i-.155,0,0)))
         animate(shin,lambda o,t,i=s:setattr(o,'rotation_euler',(.105+.497*max(0,sin(t)*i),0,0)))
         x=s*.308
-        tube((x,0,.276),(x*1.163,-.071,.019),.117,fabric,body)
+        tube((x,0,.276),(x*1.163,-.071,.019),.117,olive,body)
         ball((x,0,.272),(.141,.155,.142),sage,body)
-        tube((x*1.163,-.071,.017),(.016+s*.20,-.35,.107+s*.066),.111,fabric,body,top=.083)
+        tube((x*1.163,-.071,.017),(.016+s*.20,-.35,.107+s*.066),.111,olive,body,top=.083)
         ball((.016+s*.203,-.357,.095+s*.066),(.097,.108,.103),coal,body)
     box((0,-.306,.118),(.689,.091,.119),xtra if vintage else black,.024,(0,-.291,.021),body)
     tube((.265,-.308,.197),(.642,-.31,.326),.032,iron,body)

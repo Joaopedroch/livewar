@@ -16,16 +16,14 @@ near = (0,0,0)
 def rgb(value):
     return tuple(((int(value[i:i+2],16)/255+.055)/1.055)**2.4 for i in [0,2,4])
 
-# A little fill keeps the unlit faces readable in the map renderer.
-# Keep this in the material so the glTF and the Cycles sprites agree.
-def satin(color,metal=.24,rough=.4,glow=.18):
+def satin(color,metal=.24,rough=.62,glow=0):
     m=bpy.data.materials.new('Satin '+color)
     m.use_nodes=True
     p=m.node_tree.nodes.get('Principled BSDF')
     p.inputs['Base Color'].default_value=(*rgb(color),1)
     p.inputs['Emission Color'].default_value=(*rgb(color),1)
     p.inputs['Emission Strength'].default_value=glow
-    p.inputs['Metallic'].default_value=metal if glossy else min(metal,.3)
+    p.inputs['Metallic'].default_value=metal if high_contrast else min(metal,.3)
     p.inputs['Roughness'].default_value=rough
     p.inputs['Specular IOR Level'].default_value=.31
     m.diffuse_color=(*rgb(color),1)
@@ -33,10 +31,10 @@ def satin(color,metal=.24,rough=.4,glow=.18):
 
 def studio(key):
     global steel,iron,white,black,silver,sky,navy,azure,teal,glow,gold,orange,red,sun,sage,olive,moss,coal,sand,ice,xtra,sc,motions,whole
-    # Keep the original blue satin and rounded edges on the small
+    # Keep the original blue satin, fill and rounded edges on the small
     # rotor guards and radar dishes so they stand out over the terrain.
-    global glossy
-    glossy=key in ('drone','base')
+    global high_contrast
+    high_contrast=key in ('drone','base')
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc=bpy.context.scene
     sc.render.engine='CYCLES'
@@ -52,10 +50,10 @@ def studio(key):
     sc.frame_end=37
     sc.render.fps=24
     sc.view_settings.view_transform='Standard'
-    sc.view_settings.exposure=-.25 if glossy else -.34
+    sc.view_settings.exposure=-.25 if high_contrast else .15
     sc.render.use_persistent_data=True
     sc.world=bpy.data.worlds.new("Fill")
-    sc.world.color=(.56,.60,.69)
+    sc.world.color=(.56,.60,.69) if high_contrast else (.42,.43,.44)
     cam=bpy.data.objects.new('Icon',bpy.data.cameras.new('Studio'))
     sc.collection.objects.link(cam)
     cam.data.type='ORTHO'
@@ -74,7 +72,7 @@ def studio(key):
         sc.collection.objects.link(a)
         a.location=pos
         a.rotation_euler=(-Vector(pos)).to_track_quat('-Z','Y').to_euler()
-    if glossy:
+    if high_contrast:
         white=satin('eff8ff',rough=.27,glow=.18)
         silver=satin('a5bacd',.38,.27,.18)
         steel=satin('61748f',.42,.27,.18)
@@ -88,27 +86,27 @@ def studio(key):
         orange=satin('ff561c',.16,.27,.18)
         red=satin('de2636',.18,.27,.18)
     else:
-        white=satin('eff7fd')
-        silver=satin('afc2d0',.38)
-        steel=satin('748da8',.42)
-        iron=satin('415873',.46)
-        black=satin('182330',.14,.5)
-        coal=satin('303e49',.18)
-        sky=satin('71cbef',.26,.24)
-        navy=satin('274969',.51,.3)
-        azure=satin('477ead',.18)
-        teal=satin('539991',.28)
-        ice=satin('70e4ff',.14,.27,.68)
-        glow=satin('fb7929',.22,.3,1)
-        gold=satin('efaa3d',.27)
-        orange=satin('ed752d',.16)
-        red=satin('ce4840',.18)
-        sun=satin('ffda5a',.04,.3,1.25)
-        sage=satin('b4c883',.16,.5)
-        olive=satin('7e9a56',.23,.5)
-        moss=satin('476441',.18,.52)
-        sand=satin('d4b87b',.14,.5)
-        xtra=satin('694c34',.11,.5)
+        white=satin('c4c2b8')
+        silver=satin('8d918e',.38)
+        steel=satin('5a615e',.42)
+        iron=satin('3a3f3d',.46)
+        black=satin('1f2221',.14)
+        coal=satin('2d312f',.18)
+        sky=satin('6c848d',.26)
+        navy=satin('3f4b55',.51)
+        azure=satin('4e6373',.18)
+        teal=satin('577872',.28)
+        ice=satin('9fb7b6',.14,glow=.9)
+        glow=satin('c4652c',.22,glow=.9)
+        gold=satin('a3864a',.27)
+        orange=satin('a15a36',.16)
+        red=satin('8b3b33',.18)
+        sun=satin('d4b46e',.04,glow=.9)
+        sage=satin('7b8059',.16)
+        olive=satin('5a6140',.23)
+        moss=satin('3b4231',.18)
+        sand=satin('a69871',.14)
+        xtra=satin('4b3d31',.11)
     motions=[]
     whole=group('Display motion')
 
@@ -135,8 +133,8 @@ def part(bm,m,p,r,parent,name):
     return o
 
 def bevel(bm,r,segments=None):
-    if segments is None:segments=3 if glossy else 2
-    if not glossy:r*=.4
+    if segments is None:segments=3 if high_contrast else 2
+    if not high_contrast:r*=.4
     if r:
         bmesh.ops.bevel(bm,geom=list(bm.edges),offset=r,segments=segments,affect='EDGES',clamp_overlap=True)
         for f in bm.faces:
