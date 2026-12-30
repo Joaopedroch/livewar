@@ -7,6 +7,8 @@ import wars from '../data/days/wars.json'
 import {archive,byId} from '../shared/catalog'
 import {alone,countDays,dayCount,dayOf,daysEnd,daysLink,onDay,readDays,timeOf,wall,warYears,type War} from '../shared/days'
 import {eraStart} from '../shared/era'
+import {renderPage,sitemap} from '../shared/pages'
+import {daysPath,pageInfo,paths} from '../shared/routes'
 
 // Ways this page could mislead or break, checked here or in e2e/days.pw.ts:
 // a zero that rests on uncertain dates; a month or a year read as an exact day; a year below the
@@ -176,5 +178,19 @@ describe('Address of the page',()=>{
     expect(readDays(link.split('?')[1],all)).toEqual({day,out})
     expect(readDays('date=2026-01-01&without=nothing,vietnam-war',all)).toEqual({day:at('1935-07-01'),out:new Set(['vietnam-war'])})
     expect(readDays('',all)).toEqual({day:at('1935-07-01'),out:new Set()})
+  })
+  it('has its own title, address and sitemap entry, and reads without JavaScript',()=>{
+    expect(paths.filter(p=>p===daysPath)).toHaveLength(1)
+    expect(sitemap.split('<loc>https://livewar.org/archive/days</loc>')).toHaveLength(2)
+    const titles=paths.map(p=>pageInfo(p).title),texts=paths.map(p=>pageInfo(p).desc)
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(new Set(texts).size).toBe(texts.length)
+    const html=renderPage('<title>x</title><div id="root"></div>',daysPath)
+    expect(html).toContain('<link rel="canonical" href="https://livewar.org/archive/days">')
+    expect(html).toContain('0 of 40,908 days without a war on record')
+    expect(html).toContain('1 January 1914 to 31 December 2025')
+    for(const w of all)expect(html,w.id).toContain(w.name.replaceAll("'",'&#39;'))
+    expect(html).toContain('href="/world-war-i-204"')
+    expect(html).toContain('creativecommons.org/licenses/by/4.0')
   })
 })

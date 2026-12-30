@@ -1,7 +1,9 @@
 import type {Conflict,WarEvent} from './types'
 import {archive,monitored,simulation} from './catalog'
 import {atUTC,dateOf} from './time'
-import {pageInfo,paths,route,site,formPaths} from './routes'
+import {daysPath,pageInfo,paths,route,site,formPaths} from './routes'
+import {countDays,dayCount,timeOf,wall,warYears,type War} from './days'
+import wars from '../data/days/wars.json'
 import {campaign} from '../data/historical/campaigns'
 import cuba from '../public/history/cuba.json'
 
@@ -24,6 +26,19 @@ function timeline(events:WarEvent[]){
     return '<li><time datetime="'+new Date(e.timestamp).toISOString()+'">'+stamp+(e.end&&e.precision==='range'?' – '+dateOf(e.end):'')+'</time> · '+(e.id.startsWith('milestone-')?'Milestone':names[e.status]??'Event')+'<br>'+source(e.source_urls[0]??'',e.title)+(e.summary?'<p>'+escape(e.summary)+'</p>':'')+'</li>'
   }).join('')+'</ol>'
 }
+const daysHead=()=>countDays(wall(wars as War[])).empty+' of '+dayCount.toLocaleString('en-US')+' days without a war on record'
+// The same facts as the wall of days, for readers without JavaScript and for search engines.
+function daysText(){
+  const all=wars as War[],bands=wall(all),date=(day:number)=>dateOf(timeOf(day))
+  const row=(cells:string[],tag='td')=>'<tr>'+cells.map(c=>'<'+tag+'>'+c+'</'+tag+'>').join('')+'</tr>'
+  const name=(w:War,last=dayCount)=>w.page&&w.page[1]<=last?anchor(route(w.page[0]),w.name):escape(w.name)
+  return '<p>1 January 1914 to 31 December 2025. A war counts from its first day to its last once it reached 1,000 battle deaths in a year. It does not mean fighting on every one of those days.</p>'+
+    '<h2>One war for each day</h2><p>Most days have several wars on record. This table names one for each day, so that together they reach from the first day to the last.</p>'+
+    '<table>'+row(['War','From','To'],'th')+bands.map(b=>row([b.war?name(b.war,b.to):'No war on record',date(b.from),date(b.to)])).join('')+'</table>'+
+    '<h2>All '+all.length+' wars</h2><p>UCDP gives places and sides, not names. LiveWar named the wars after 1945. The list before 1946 is a selection.</p>'+
+    '<ul>'+all.map(w=>'<li>'+name(w)+' · '+warYears(w)+'<br>'+escape(w.sides)+(w.coded?'<br>Coded as '+escape(w.coded):'')+'<br>'+w.sources.map(([label,url])=>anchor(url,label)).join(' · ')+'</li>').join('')+'</ul>'+
+    '<p>1946 to 2025: '+anchor('https://ucdp.uu.se/downloads/','UCDP/PRIO Armed Conflict Dataset 26.1')+', adapted under '+anchor('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+'. '+anchor('https://github.com/Tokens4Humanity/livewar/blob/main/docs/DATA.md#wall-of-days','How the days are counted')+'.</p>'
+}
 export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
   const {c,title,desc,address,image}=pageInfo(path)
   const hide=formPaths.includes(path)
@@ -41,8 +56,9 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
     (hide?'':'<script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script>')
   const links=[anchor('/','LiveWar'),anchor('/archive','Archive')]
   if(!historical)links.push(anchor(route(simulation),'Simulation'))
-  let body='<main class="reader"><nav>'+links.join(' &nbsp; ')+'</nav><h1>'+escape(head)+'</h1>'
-  if(c){
+  let body='<main class="reader"><nav>'+links.join(' &nbsp; ')+'</nav><h1>'+escape(path===daysPath?daysHead():head)+'</h1>'
+  if(path===daysPath)body+=daysText()
+  else if(c){
     body+='<p>'+escape(intro[c.id]??c.subtitle??desc)+'</p><p>'+escape(c.parties.join(' · '))+'</p>'
     body+='<p>'+source(c.source,c.basis)+' · '+dateOf(c.start)+(c.precision==='minute'?' '+atUTC(Date.parse(c.start))+' UTC':'')+(c.end?' to '+dateOf(c.end):'')+'</p>'
     if(c.mode==='archive')body+='<h2>Campaign timeline</h2>'+timeline(campaign(c))
@@ -66,7 +82,7 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
   body+='<footer><a class="creator" href="https://tokens4humanity.com/" target="_blank" rel="noopener noreferrer" aria-label="Created by Tokens4Humanity">Created by <span><img src="/tokens.webp" alt="Tokens4Humanity"></span></a></footer></main>'
   return html.replace(/<link rel="canonical"[^>]*>/,'').replace(/<title>[^<]*<\/title>/,()=>tags)
     .replace(/<meta name="description" content="Explore global conflict reports[^>]*>/,'')
-    .replace('<div id="root">',()=>'<div id="root"'+(c?' data-theater':'')+'>'+body)
+    .replace('<div id="root">',()=>'<div id="root"'+(c?' data-theater':path===daysPath?' data-days':'')+'>'+body)
 }
 export const sitemap='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(path=>'<url><loc>'+site+path+'</loc></url>').join('')+'</urlset>'
 export const robots='User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+site+'/sitemap.xml\n'
