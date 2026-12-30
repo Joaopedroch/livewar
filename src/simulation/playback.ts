@@ -1,9 +1,33 @@
 import type {Conflict,WarEvent} from '../../shared/types'
 import {havana} from './airOpening'
+import {atDay,phases} from '../../data/simulated/campaign'
 
-export const overviewDuration=(c:Conflict)=>c.shortOperation?12000:180000
+const campaignDuration=60000
+export const overviewDuration=(c:Conflict)=>c.mode==='simulation'?campaignDuration:c.shortOperation?12000:180000
 export function jetRoute(e:WarEvent){
   return e.unit_type==='airforce'&&(!e.model||e.model==='airforce')&&(e.path?.length??0)>1
+}
+
+// The overview and scrubber share one two-way clock. Keep each change of
+// control visible for 4.5 seconds regardless of how long the truce lasts.
+// Reserve the last six seconds for relief work and the current watch.
+const stages=phases.map(({at},i)=>({at,elapsed:i*4500}))
+stages.push({at:atDay(18.85),elapsed:58000},{at:atDay(30),elapsed:59750})
+export function campaignClock(end:number){
+  const cuts=stages.filter(s=>s.at<end)
+  cuts.push({at:end,elapsed:campaignDuration})
+  function convert(value:number,from:'at'|'elapsed',to:'at'|'elapsed'){
+    if(value<=cuts[0][from])return cuts[0][to]
+    for(let i=1;i<cuts.length;i++){
+      const a=cuts[i-1],b=cuts[i]
+      if(value<=b[from])return a[to]+(b[to]-a[to])*((value-a[from])/(b[from]-a[from]))
+    }
+    return cuts.at(-1)![to]
+  }
+  return {
+    elapsed:(time:number)=>convert(time,'at','elapsed'),
+    date:(elapsed:number)=>convert(elapsed,'elapsed','at')
+  }
 }
 
 type Interval={start:number;end:number;screen:number}
@@ -36,6 +60,10 @@ export function archivePacing(c:Conflict,events:WarEvent[]):Interval[]{
 // refer to the same point on the route. Carry unused frame time across cuts.
 export function overviewNext(c:Conflict,start:number,end:number,time:number,delta:number,intervals:Interval[]=[]){
   const duration=overviewDuration(c),span=end-start
+  if(c.mode==='simulation'){
+    const clock=campaignClock(end)
+    return clock.date(clock.elapsed(time)+delta)
+  }
   if(c.id==='cuba'&&end>havana.end){
     const screen=Math.max(5500,duration*(havana.end-start)/span)
     intervals=[{start,end:havana.end,screen}]

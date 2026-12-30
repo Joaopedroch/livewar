@@ -133,6 +133,12 @@ export function sampleJet(path:LonLat[],t:number){
 export const replayWindow=(c:Conflict)=>c.views?120*DAY:c.mode==='archive'?13*DAY:c.mode==='simulation'?100*60000:30*DAY
 export function mapEvents(c:Conflict,events:WarEvent[],time:number){
   const end=eventCursor(events,time)
+  // Simulation positions come from the mission schedule. Only an impact
+  // within its authored time window adds a separate model to the map.
+  if(c.mode==='simulation'){
+    const last=events[end-1]
+    return last?.unit_type==='strike'&&last.end&&time<last.end?[last]:[]
+  }
   const count=c.mode==='monitored'?850:45
   const points=new Map<string,WarEvent>()
   const lookback=replayWindow(c)
@@ -149,13 +155,11 @@ export function mapEvents(c:Conflict,events:WarEvent[],time:number){
     }else if(e.timestamp<reference-lookback&&(points.size||replay))break
     // Month/year-only cases are available in the event list, never as a particular day's map activity.
     if(!e.coordinates||e.calendarPrecision)continue
-    if(c.mode==='simulation'&&e.unit_type!=='strike')continue
     const key=e.coordinates.join('/')+(c.mode==='archive'&&!c.views?e.id:'')
     const match=points.get(key)
     if(match){if(c.views)continue;match.weight=(match.weight||1)+1;continue}
     points.set(key,{...e,weight:1})
     if(c.mode==='archive'&&points.size>=7)break
-    if(c.mode==='simulation'&&points.size>=1)break
   }
   return [...points.values()]
 }
@@ -167,7 +171,7 @@ export function advanceRealOrReplay(){
     if(s.clip?.running&&!document.hidden&&!s.section){
       const dt=now-(previous||now)
       if(dt>=16){s.setClip(s.clip.elapsed+Math.min(100,dt),true);previous=now}
-    }else if(s.selected&&s.playing&&s.replay&&s.phase==='ready'&&!document.hidden&&!s.section){
+    }else if(s.selected&&s.playing&&s.replay&&s.phase==='ready'&&s.loaded&&!document.hidden&&!s.section){
       const [start,end]=rangeOf(s.selected)
       const archive=s.selected.mode==='archive'?s.events:undefined
       if(archive!==lastArchive){
@@ -180,7 +184,9 @@ export function advanceRealOrReplay(){
       if(now-previous>=(fast?16:38)){
         const delta=dt*s.speed
         const next=Math.min(end,s.realTime?s.time+delta:overviewNext(s.selected,start,end,s.time,delta,intervals))
-        s.set({time:next,playing:next<end});previous=now
+        if(s.selected.mode==='simulation'&&next>=end)s.goLive()
+        else s.set({time:next,playing:next<end})
+        previous=now
       }
     }else previous=now
     handle=requestAnimationFrame(loop)

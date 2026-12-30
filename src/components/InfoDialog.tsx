@@ -139,7 +139,8 @@ function ReportingCoverage(){
   useEffect(()=>{const cancel=new AbortController();fetch('/history/coverage.json',{signal:cancel.signal}).then(r=>r.json() as Promise<Gaps>).then(setGaps).catch(()=>{});return ()=>cancel.abort()},[])
   return <>
     {c?.mode==='simulation'?<section>
-      <h3>Orion Strait</h3><p>Northport Dispatch, Meridian Radio and Strait Observer are fictional outlets. A new bulletin appears every five minutes. No simulation data is eligible for email alerts.</p>
+      <h3>Orion Strait</h3><p>The one-minute replay follows 13 stages from the first road closure to the ceasefire. Choose a stage to inspect the map. The present view refreshes every five minutes and logs new developments only.</p>
+      <p>Northport Dispatch, Meridian Radio and Strait Observer are fictional. Simulation events never trigger email alerts.</p>
     </section>:c?.mode==='monitored'?<section>
       <h3>{c.name}</h3>
       <p>{c.parties.join(' · ')}</p>

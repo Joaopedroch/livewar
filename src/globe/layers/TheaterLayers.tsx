@@ -7,7 +7,7 @@ import {TripsLayer} from '@deck.gl/geo-layers'
 import {ScenegraphLayer} from '@deck.gl/mesh-layers'
 import {DAY,type Model,type Conflict,type WarEvent,type Snapshot,type LonLat} from '../../../shared/types'
 import {dateOf,atUTC,clamp} from '../../../shared/time'
-import {simUnits} from '../../../data/simulated/strait'
+import {simUnits,surfaceHeading} from '../../../data/simulated/movements'
 import {store,useStore,type Toggles,isSmall} from '../../app/store'
 import {mapsAt} from '../../../shared/territory'
 import {mapEvents,sampleJet,samplePath} from '../../simulation/engine'
@@ -32,7 +32,9 @@ const durationOf=(e:WarEvent)=>e.end?Math.max(1,e.end-e.timestamp):DAY
 function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
   const path=e.path??[e.coordinates!]
   const air=['airforce','drone','helicopter'].includes(e.unit_type??'')
-  const progress=clamp((t-e.timestamp)/durationOf(e))
+  const elapsed=clamp((t-e.timestamp)/durationOf(e))
+  const moving=e.status==='simulated'&&path.length>1
+  const progress=moving&&!air?elapsed*elapsed*(3-2*elapsed):elapsed
   const sample=jetRoute(e)?sampleJet:samplePath
   const {position,yaw}=sample(path,progress)
   const size=(chosen?1.27:1)*(isSmall()?.68:1)*(e.status==='simulated'?20.5:e.status==='reconstruction'?17:e.unit_type==='strike'?19.5:13)
@@ -52,7 +54,13 @@ function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
       timestamps.push((i/steps-progress)*100)
     }
   }
-  return {e,pos:loc,angle:path.length>1?yaw:chosen?28:-24,progress,path:verts,timestamps,size,air,chosen}
+  let bank=0
+  if(moving&&jetRoute(e)){
+    const turn=(sample(path,progress+.045).yaw-sample(path,progress-.045).yaw)*Math.PI/180
+    bank=clamp(35*Math.sin(turn),-26,26)
+  }
+  const angle=path.length>1?yaw:chosen?28:-24
+  return {e,pos:loc,angle:e.status==='simulated'&&!air?surfaceHeading(e,elapsed,angle):angle,bank,progress,path:verts,timestamps,size,air,chosen}
 }
 // A viewport-relative entrance is visual context, never a new geographic
 // observation. Keep it out of WarEvent.path, the feed and the saved record.
@@ -83,10 +91,15 @@ function selectDrawables(c:Conflict,events:WarEvent[],time:number,focus:WarEvent
   const clip=store().clip
   if(clip)return {pins:[],models:[droneGlyph(clip,map)]}
   const list=mapEvents(c,events,time)
-  const actors=c.mode==='simulation'?simUnits(time,replay):[]
-  // The card holds the lap that was clicked. Render the current lap even
-  // while that card stays open, keeping the selected unit first for picking.
-  const selected=focus&&(actors.find(a=>a.id===focus.id)??focus)
+  const sim=c.mode==='simulation'
+  const actors=sim?simUnits(time,replay&&!store().realTime):[]
+  // A report marks a place. Never clone the moving unit at the report's
+  // coordinates or leave a finished mission on the map while a card is open.
+  let selected=focus
+  if(sim&&focus){
+    const active=actors.find(a=>a.id===focus.id)??list.find(a=>a.id===focus.id)
+    selected=active??(focus.id.startsWith('mock-')?{...focus,unit_type:null}:null)
+  }
   const all=selected?[selected,...actors,...list]:[...actors,...list]
   const known=new Set<string>()
   const used:{x:number;y:number}[]=[]
@@ -123,12 +136,13 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
                frames:Snapshot[],animated:boolean,annotate?:ReturnType<typeof archiveLabels>){
   const {pins,models}=selectDrawables(c,items,time,focus,map,replay)
   annotate?.(frames[0],[
-    ...models.map(g=>({xy:[g.pos[0],g.pos[1]] as LonLat,radius:options.units?g.size*1.35:6})),
+    ...models.map(g=>({xy:[g.pos[0],g.pos[1]] as LonLat,radius:options.units?g.size*(c.mode==='simulation'?1.15:1.35):6})),
     ...options.rings?pins.map(p=>({xy:p.coordinates!,radius:7})):[]
   ])
   const layers:Layer[]=[],units:Layer[]=[]
   const opening=replay&&!store().clip&&openingPhase(c,time)
-  const tick=opening?openingFrame(time).aftermath:animated?(performance.now()%2200)/2200:.4
+  const impact=c.mode==='simulation'&&models.find(g=>g.e.unit_type==='strike')
+  const tick=impact?impact.progress:opening?openingFrame(time).aftermath:animated?(performance.now()%2200)/2200:.4
   if(options.control)for(const frame of frames){
     if(c.mode==='archive')layers.push(...historicalLayers(frame,store().atlas,store().comparison))
     else layers.push(controlLayer(frame))
@@ -161,13 +175,14 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     layers.push(new ScatterplotLayer<WarEvent>({id:'area-glow',data:pins,getPosition:e=>e.coordinates!,radiusUnits:'meters',getRadius:e=>(e.precisionKm??10)*1000,radiusMinPixels:8,radiusMaxPixels:28,
       getFillColor:e=>[...spot(e).slice(0,3),e.id===focus?.id?90:17] as Color,parameters:depth}))
     layers.push(new ScatterplotLayer<WarEvent>({id:'events',data:pins,pickable:true,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:e=>e.id===focus?.id?8:3.3+Math.min(5,Math.log(e.weight??1)),stroked:true,lineWidthUnits:'pixels',getLineWidth:1.05,getLineColor:[255,230,221,202],getFillColor:spot,parameters:depth}))
-    const pulses=pins.slice(0,6).filter(p=>!nonCombat(p))
+    const pulses=pins.slice(0,6).filter(p=>p.status!=='simulated'&&!nonCombat(p))
     layers.push(new ScatterplotLayer<WarEvent>({id:'event-ripples',data:pulses,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:7+22*tick,stroked:true,filled:false,lineWidthUnits:'pixels',getLineWidth:1.5,getLineColor:[255,132,79,Math.round(222*(1-tick))],parameters:depth}))
   }
   if(options.paths){
     const paths=models.filter(g=>g.path.length)
     const meters=40075016.68*Math.cos(map.getCenter().lat*Math.PI/180)/(512*2**map.getZoom())
-    const arrows=paths.filter(g=>!g.air&&g.progress<.9).map(g=>{
+    const vectors=paths.filter(g=>c.mode!=='simulation'||g.chosen||!g.air&&g.progress<.9)
+    const arrows=vectors.filter(g=>!g.air&&g.progress<.9).map(g=>{
       const idx=Math.min(g.path.length-1,Math.floor((g.path.length-1)*g.progress)+Math.max(3,Math.floor(g.path.length*.22)))
       const [x,y,z]=g.path[idx],prev=g.path[idx-1]
       const scale=meters*7.5/111320,co=Math.cos(y*Math.PI/180)
@@ -177,7 +192,9 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     })
     if(arrows.length)layers.push(new PathLayer<(typeof arrows)[number]>({id:'arrow-heads',data:arrows,getPath:g=>g.vertices,widthUnits:'pixels',getWidth:2,getColor:g=>color(g.e.side,251),capRounded:true,jointRounded:true,parameters:depth}))
     if(paths.length){
-      if(!opening&&(!clip||clip.event.path))layers.push(new PathLayer<Glyph>({id:'vectors',data:paths,getPath:g=>g.path,widthUnits:'pixels',getWidth:g=>g.air?1.65:1.55,getColor:g=>color(g.e.side,119),capRounded:true,jointRounded:true,parameters:depth}))
+      if(vectors.length&&!opening&&(!clip||clip.event.path))layers.push(new PathLayer<Glyph>({id:'vectors',data:vectors,
+        getPath:g=>c.mode==='simulation'&&!g.chosen?g.path.slice(Math.floor(g.progress*(g.path.length-1))):g.path,
+        widthUnits:'pixels',getWidth:g=>g.air?1.65:1.55,getColor:g=>color(g.e.side,119),capRounded:true,jointRounded:true,parameters:depth}))
       layers.push(new TripsLayer<Glyph>({id:'moving-trails',data:paths,getPath:g=>g.path,getTimestamps:g=>g.timestamps,currentTime:0,trailLength:opening?100:clip?52:trailLength,fadeTrail:true,widthUnits:'pixels',getWidth:g=>g.visual==='glide'?4.5:g.visual?2.45:clip?4.5:3.3,getColor:g=>g.visual==='glide'?[255,192,87]:g.visual||clip||g.e.side===0?[143,218,255]:[255,191,116],capRounded:true,jointRounded:true,parameters:depth}))
     }
   }
@@ -321,7 +338,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
     if(map.getLayer('period-borders'))map.setLayoutProperty('period-borders','visibility',toggles.borders?'visible':'none')
   },[map,toggles.labels,toggles.borders])
   return <>
-    {c.mode==='archive'&&<div className="historical-labels" ref={annotations}/>}
+    {(c.mode==='archive'||c.mode==='simulation')&&<div className={'historical-labels'+(c.mode==='simulation'?' simulation':'')} ref={annotations}/>}
     {tip&&!isSmall()&&<div className="unit-tip glass" style={{left:clamp(tip.x+12,12,innerWidth-246),top:clamp(tip.y-73,12,innerHeight-107)}}>{tip.e.unit_type&&<Mini kind={tip.e.model??tip.e.unit_type} size={36}/>}<div><b>{tip.e.title}</b><small>{tip.e.actor} · {dateOf(tip.e.timestamp,c.mode!=='archive')} {tip.e.precision==='minute'&&atUTC(tip.e.timestamp)}</small></div></div>}
     {issue&&<div className="map-warning">One or more 3D layers could not be drawn.</div>}
   </>

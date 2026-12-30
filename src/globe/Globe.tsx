@@ -128,7 +128,7 @@ export function Globe(){
       stars(background.current!)
       instance.resize()
       const now=store()
-      if((now.comparison||now.replay&&openingPhase(now.selected,now.time))&&!now.focus&&!now.clip)home(instance,now.selected,0)
+      if((now.comparison||now.replay&&(openingPhase(now.selected,now.time)||now.selected?.mode==='simulation'))&&!now.focus&&!now.clip)home(instance,now.selected,0)
       else if(!now.selected&&instance.getZoom()<3.35)home(instance,null,0)
       else instance.setPadding(padding(el.clientWidth,el.clientHeight))
     }
@@ -158,7 +158,7 @@ export function Globe(){
       home(map,selected,previous.current===undefined?0:1450,'initial')
       previous.current=id
       if(selected&&!map.getSource('places'))localDetail(map)
-    }else if((inOpening||wasOpening)&&!store().focus&&!inClip){
+    }else if((inOpening||wasOpening||selected?.mode==='simulation')&&!store().focus&&!inClip){
       home(map,selected,550)
     }else if(store().comparison&&!store().focus){
       home(map,selected,reduced()?0:290)
@@ -167,6 +167,34 @@ export function Globe(){
       map.easeTo({padding:padding(w,h),duration:reduced()?0:290,...(!selected&&map.getZoom()<3.35?{zoom:earthZoom(w,h,map.getCenter().lat)}:{})})
     }
   },[map,selected,collapsed,replay,focusHeight,comparing,inClip,inOpening,world,eraHeight])
+  useEffect(()=>{
+    if(!map||!replay||selected?.mode!=='simulation')return
+    // Drag, wheel, keyboard and manual camera buttons take priority. Resume
+    // following the campaign only on recenter or an explicit stage jump.
+    const canvas=map.getCanvas()
+    let follow=true
+    const stop=()=>{follow=false}
+    const key=(e:KeyboardEvent)=>{
+      if((e.target===canvas||e.target===document.body)&&/^(Arrow|[+=-])/.test(e.key))stop()
+    }
+    canvas.addEventListener('pointerdown',stop)
+    canvas.addEventListener('wheel',stop)
+    window.addEventListener('keydown',key)
+    const unsubscribe=useStore.subscribe((s,prev)=>{
+      if(s.mapAction!==prev.mapAction)follow=s.mapAction?.kind==='home'
+      if(!follow||s.selected!==selected||!s.replay||s.focus||s.clip||s.time===prev.time)return
+      if(s.playing&&(map.isMoving()||reduced()))return
+      const el=map.getContainer(),here=map.getCenter()
+      const {center,zoom}=cameraTarget(el.clientWidth,el.clientHeight,selected,null)
+      if(Math.abs(here.lng-center[0])+Math.abs(here.lat-center[1])+Math.abs(zoom-map.getZoom())>1e-7)map.jumpTo({center,zoom})
+    })
+    return ()=>{
+      unsubscribe()
+      canvas.removeEventListener('pointerdown',stop)
+      canvas.removeEventListener('wheel',stop)
+      window.removeEventListener('keydown',key)
+    }
+  },[map,selected,replay])
   useEffect(()=>{
     if(!map)return
     const sim=selected?.mode==='simulation',archive=selected?.mode==='archive'

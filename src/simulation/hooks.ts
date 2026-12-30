@@ -34,7 +34,8 @@ export function useTheater(){
 }
 export function useEvents(){
   const events=useStore(s=>s.events),view=useStore(s=>s.view)
-  const updates=useStore(s=>s.selected?s.live[s.selected.id]?.events:undefined)
+  // A stale Worker or an old D1 sample cannot introduce a second storyline.
+  const updates=useStore(s=>s.selected&&s.selected.mode!=='simulation'?s.live[s.selected.id]?.events:undefined)
   return useMemo(()=>{
     const combined=merged(events,updates)
     const list=combined[0]?.conflictId==='cuba'?reconcileOpening(combined):combined

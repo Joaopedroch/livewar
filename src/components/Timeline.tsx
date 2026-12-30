@@ -1,6 +1,5 @@
 import {DroneReplay,toggleClip} from './DroneReplay'
 import {SearchSelect} from './SearchSelect'
-import {route} from "../../shared/routes"
 import {replayPath} from '../simulation/comparison'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Pause,Play,SkipBack,SkipForward,History,Radio,Copy,Check,RotateCcw} from 'lucide-react'
@@ -9,12 +8,12 @@ import {atUTC,dateOf,clamp} from '../../shared/time'
 import {rangeOf,store,useStore,speeds} from '../app/store'
 import {useEvents} from '../simulation/hooks'
 import {openingPhase} from '../simulation/airOpening'
-import {overviewDuration} from '../simulation/playback'
+import {campaignClock,overviewDuration} from '../simulation/playback'
 import {eventCursor,replayWindow} from '../simulation/engine'
 import {useNow} from '../app/clock'
-function bins(events:WarEvent[],start:number,end:number){
+function bins(events:WarEvent[],ratio:(timestamp:number)=>number){
   const values=Array<number>(120).fill(0)
-  for(const e of events)values[Math.floor(clamp((e.timestamp-start)/(end-start),0,.999)*120)]++
+  for(const e of events)values[Math.floor(clamp(ratio(e.timestamp),0,.999)*120)]++
   const max=Math.log1p(Math.max(1,...values))
   return values.map(v=>Math.log1p(v)/max)
 }
@@ -30,20 +29,25 @@ function toggle(c:Conflict){
   else s.seek(s.replay&&s.time<end-10?s.time:start,true)
 }
 function Chart({events,c}:{events:WarEvent[];c:Conflict}){
-  const time=useStore(s=>s.time)
-  const [start,end]=rangeOf(c),max=Math.max(1,end-start),ratio=clamp((time-start)/max)
+  const time=useStore(s=>s.time),wall=useStore(s=>s.realTime)
+  const [start,end]=rangeOf(c)
+  const clock=c.mode==='simulation'&&!wall?campaignClock(end):null
+  const max=clock?overviewDuration(c):Math.max(1,end-start)
+  const elapsed=(t:number)=>clock?clock.elapsed(t):t-start
+  const date=(value:number)=>clock?clock.date(value):start+value
+  const ratio=clamp(elapsed(time)/max)
   const [tip,setTip]=useState<number|null>(null)
-  const data=useMemo(()=>bins(events,start,end),[events,start,Math.floor(end/DAY)])
+  const data=useMemo(()=>bins(events,t=>elapsed(t)/max),[events,start,wall,Math.floor(end/DAY)])
   const pos=(n:number)=>n*100+'%'
   return <div className="track">
     <div className="hist" aria-hidden>{data.map((n,i)=><i key={i} style={{height:(n?Math.max(n*88,4):0)+'%',background:i/data.length<=ratio?'#95b8ef':'#53647d'}}/>)}</div>
     <div className="time-line"><span style={{width:pos(ratio)}}/><b style={{left:pos(ratio)}}/></div>
-    <input type="range" min={0} max={max} value={clamp(Math.round(time-start),0,max)} step={1} aria-label="Replay date" aria-valuetext={dateOf(time)+' '+atUTC(time)+' UTC'}
-      onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();store().seek(time+(e.key==='ArrowRight'?1:-1)*(max<DAY*2?60000:DAY))}}}
-      onChange={e=>store().seek(start+Number(e.target.value))}
+    <input type="range" min={0} max={max} value={Math.round(ratio*max)} step={1} aria-label="Replay date" aria-valuetext={dateOf(time)+' '+atUTC(time)+' UTC'}
+      onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();store().seek(time+(e.key==='ArrowRight'?1:-1)*(end-start<DAY*2?60000:DAY))}}}
+      onChange={e=>store().seek(date(Number(e.target.value)))}
       onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();setTip(clamp((e.clientX-r.left)/r.width))}}
       onPointerLeave={()=>setTip(null)} onBlur={()=>setTip(null)}/>
-    {tip!==null&&<div className="track-tip" style={{left:'clamp(54px, '+pos(tip)+', 100% - 54px)'}}>{max<DAY?atUTC(start+tip*max,true)+' UTC':dateOf(start+tip*max)}</div>}
+    {tip!==null&&<div className="track-tip" style={{left:'clamp(54px, '+pos(tip)+', 100% - 54px)'}}>{end-start<DAY?atUTC(date(tip*max),true)+' UTC':dateOf(date(tip*max))}</div>}
   </div>
 }
 export function Timeline({c}:{c:Conflict}){
@@ -102,7 +106,7 @@ export function Timeline({c}:{c:Conflict}){
         <SearchSelect className="mobile-select" label="Replay speed" search="Search speeds" value={String(speed)}
           options={speeds.map(s=>({id:String(s),label:s+'×'}))} onChange={v=>store().set({speed:Number(v)})}/>
         <button title="Copy this moment" className="copy-link" aria-label="Copy replay link" onClick={link}>{copied?<Check size={16}/>:<Copy size={16}/>}</button>
-        {!c.end&&<button className="to-live" onClick={()=>{store().goLive();history.replaceState(null,'',route(c))}}><Radio size={15}/>Live</button>}
+        {!c.end&&<button className="to-live" onClick={()=>store().goLive()}><Radio size={15}/>Live</button>}
       </div>
     </div>
     <Chart c={c} events={events}/>

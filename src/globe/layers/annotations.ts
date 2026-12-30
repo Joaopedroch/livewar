@@ -3,6 +3,7 @@ import type {Conflict,LonLat,Snapshot} from '../../../shared/types'
 import {landmark,type Landmark} from '../../simulation/comparison'
 import {store} from '../../app/store'
 import {names} from './relief'
+import {phaseAt} from '../../../data/simulated/campaign'
 
 type Kind='objective'|'town'|'blue'|'red'|'region'
 type Label={kind:Kind;xy:LonLat;node:HTMLElement;caption:HTMLElement;w:number;h:number}
@@ -68,10 +69,11 @@ export function archiveLabels(map:MapGL,c:Conflict,root:HTMLDivElement){
   }
   function draw(frame:Snapshot|undefined,marks:Mark[]){
     const s=store()
-    const focus=landmark(s.atlas,frame,s.comparison)
+    const sim=c.mode==='simulation'
+    const focus=sim&&frame?{place:phaseAt(frame.timestamp).place,role:'',inset:''}:landmark(s.atlas,frame,s.comparison)
     const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight
     const small=w<=760||h<=590,pair=s.comparison
-    const show=s.toggles.labels&&!s.focus&&!!focus
+    const show=s.toggles.labels&&!s.focus&&!!focus&&(!sim||map.getZoom()>=4.55)
     const local=show&&!!pair&&map.getZoom()>=3.5
     setFilter(show?'*':'')
     const key=[show?focus.place:'',show?focus.role:'',local?pair.id:'',s.toggles.control,w,h].join('|')
@@ -98,7 +100,7 @@ export function archiveLabels(map:MapGL,c:Conflict,root:HTMLDivElement){
     }
     if(!show)return
     const occupied:Rect[]=[]
-    for(const element of document.querySelectorAll(reserved)){
+    for(const element of document.querySelectorAll(sim?reserved+',.territory-key,.quick-replay':reserved)){
       const rect=element.getBoundingClientRect()
       if(rect.width>0&&rect.height>0)occupied.push([rect.left-5,rect.top-5,rect.right+5,rect.bottom+5])
     }
@@ -130,9 +132,10 @@ export function archiveLabels(map:MapGL,c:Conflict,root:HTMLDivElement){
       const hasUnit=units.some(b=>overlaps(box,b))
       const face=kind==='objective'?orientation(focus,pair?.id,small):'above'
       const offsets:readonly (readonly number[])[]=city?directions[face].map(k=>positions[k]):[[0,0]]
-      const gap=hasUnit?(small?24:31):kind==='objective'?(small?13:18):9
+      const gap=hasUnit?(small?24:31):kind==='objective'?(sim&&w<360?10:small?13:18):9
       const layouts=kind==='objective'?[...offsets,[.42,-1],[-.42,-1],[.42,1],[-.42,1],
-        [1.22,0],[-1.22,0],[0,-1.62],[0,1.62],[-1,-1],[1,-1],[-1,1],[1,1],[0,-2.14],[0,2.14]]:offsets
+        [1.22,0],[-1.22,0],[0,-1.62],[0,1.62],[-1,-1],[1,-1],[-1,1],[1,1],[0,-2.14],[0,2.14],
+        ...(sim?[[-.85,-1],[.85,-1],[-.85,1],[.85,1],[0,2.7],[0,-2.7],[0,3.35],[0,-3.35]]:[])]:offsets
       let choice:{dx:number;dy:number;b:number;r:Rect}|undefined
       for(const [a,b] of layouts){
         let dx=Math.round(a*(width/2+gap)-width/2)

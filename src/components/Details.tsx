@@ -7,7 +7,8 @@ import {latestByDay} from '../../shared/daily'
 import {atUTC,dateOf,editionAt} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
 import {weightedOutlook} from '../../worker/intelligence/predictions'
-import {generateTraining} from '../../data/simulated/strait'
+import {generateTraining,watchBrief} from '../../data/simulated/strait'
+import {phaseAt,phases} from '../../data/simulated/campaign'
 import {store,useStore,type Panel} from '../app/store'
 import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
@@ -68,6 +69,21 @@ function ArchiveControls({c}:{c:Conflict}){
       ...atlas?.pairs.map(p=>({id:'pair:'+p.id,label:p.name+' · '+new Date(p.times[1]).getUTCFullYear(),group:'Compare maps'}))??[],
       ...frames.map((s,i)=>({id:'map:'+i,label:dateOf(s.timestamp)+' · '+s.label,group:'Dated maps'}))
     ]}/>
+  </div>
+}
+const stageOptions=phases.map(p=>({id:String(p.at),label:p.label,detail:dateOf(p.at,true),keywords:p.brief}))
+function SimulationChapter({time,replay}:{time:number;replay:boolean}){
+  const stage=phaseAt(time)
+  return <div className="chapter milestones simulation-stage" onFocusCapture={e=>{
+    if(e.target instanceof HTMLInputElement&&store().playing)store().set({playing:false})
+  }}>
+    <SearchSelect label="Jump to stage" search="Search stages or dates" value={String(stage.at)}
+      options={stageOptions.filter(p=>Number(p.id)<=Date.now())} onChange={id=>{
+        store().seek(Number(id))
+        store().set({expanded:false})
+        store().action('home')
+      }}/>
+    <p>{(!replay&&watchBrief(time))||stage.brief}</p>
   </div>
 }
 function Chapter({c,time}:{c:Conflict;time:number}){
@@ -146,7 +162,7 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
       <button className="link" onClick={()=>store().set({section:'sources'})}>{archive?'Sources':replay?'Coverage':c.mode==='simulation'?'5 min cycle':'Data notes'}<Info size={13}/></button></div>
     {!display.length&&<p className="inner-note">No events recorded by this date.{events[0]&&<><br/><button className="link" onClick={()=>store().seek(events[0].timestamp)}>Go to {dateOf(events[0].timestamp)} <ArrowRight size={14}/></button></>}</p>}
     {display.map((e,i)=><button key={e.id} ref={archive&&i===n-1?current:null} className={'event-row '+(selected===e.id||archive&&i===n-1?'current ':'')+(archive&&i>=n?'future':'')}
-      onClick={()=>{if(archive)store().seek(e.timestamp);store().showEvent(e)}}>
+      onClick={()=>{if(archive||c.mode==='simulation')store().seek(e.timestamp);store().showEvent(e)}}>
       <EventIcon e={e}/>
       <span className="event-text"><small>{eventDate(e)}</small><b>{conciseHeadline(e.title)}</b><span>{e.actor==='Attribution pending'?e.source:e.actor}{!replay&&e.status==='disputed'&&<em className="challenge"> · Disputed</em>}{!replay&&e.status==='corroborated'&&<em> · Corroborated</em>}</span></span>
       <ChevronRight size={14}/>
@@ -281,7 +297,9 @@ export function Details({c}:{c:Conflict}){
           })}</dl>
         </section>}
         {!replay&&c.history?.regional&&<p className="conflict-scope">{c.subtitle}</p>}
-        {replay?<Chapter c={c} time={time}/>:c.emerging&&!reading?.coverage?<p className="inner-note">Waiting for the first news assessment.</p>:live?.reading||reading?<Gauge r={live?.reading??reading} training={sim}/>:null}
+        {sim&&<SimulationChapter time={time} replay={replay}/>}
+        {replay&&!sim&&<Chapter c={c} time={time}/>}
+        {!replay&&(c.emerging&&!reading?.coverage?<p className="inner-note">Waiting for the first news assessment.</p>:live?.reading||reading?<Gauge r={live?.reading??reading} training={sim}/>:null)}
         <EventRows c={c} events={events} time={time} replay={replay}/>
       </>:panel==='countries'?<Countries c={c}/>:panel==='reports'?<Reports c={c} live={live}/>:<Scenarios live={live}/>}
     </div>

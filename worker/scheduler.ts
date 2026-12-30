@@ -26,8 +26,8 @@ export async function schedule(env:Env,at:number){
   if(!run)return
   if(full){
     const aligned=Math.floor(tick/PERIOD)*PERIOD
-    await writeSimulation(env,aligned)
-    await publish(env,{kind:'data',checked:tick,ids:['strait'],eventIds:['mock-'+aligned]}).catch(()=>{})
+    const current=await writeSimulation(env,aligned)
+    if(current)await publish(env,{kind:'data',checked:tick,ids:['strait'],eventIds:[current]}).catch(()=>{})
   }
   due.sort((a,b)=>Number(!!b.fast)-Number(!!a.fast))
   for(let i=0;i<due.length;i+=95)

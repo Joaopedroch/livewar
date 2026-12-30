@@ -65,6 +65,9 @@
   box-shadow:0 0 0 2px #f7fbff,0 0 0 8px #ffcf7838,0 0 20px 4px #ffce6b29
 }
 .map-note.with-unit:before{display:none}
+.simulation .map-note.objective.over-unit:before{display:none}
+.simulation .map-note.objective span{color:#ffe0a2}
+@media(max-width:359px){.simulation .map-note.objective span{font-size:14px}}
 .map-note.objective.over-unit:before{
   width:36px;height:36px;background:transparent;border:2px solid #ffdb95;
   box-shadow:0 0 0 1px #0f1729,0 0 0 5px #ffcf7838

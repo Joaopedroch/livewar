@@ -14,8 +14,8 @@ function Status(){
   const time=useStore(s=>s.replay?s.time:0),now=useNow(),sel=useStore(s=>s.selected),stream=useStore(s=>s.stream),replay=useStore(s=>s.replay),checked=useStore(s=>s.checked)
   if(archive)return <button className="status glass" onClick={()=>store().set({section:'sources'})} title="Historical coverage and sources"><BookOpen size={15}/><b>Archive</b></button>
   return <button className="status glass" onClick={()=>store().set({section:'sources'})} title="Time and data sources">
-    <i className={replay?'blue':sel?.mode==='simulation'?'purple':stream!=='connected'?'amber':''}/>
-    <b>{replay?'Replay':sel?.mode==='simulation'?'Simulation':stream==='connected'?'Live':stream==='connecting'?'Connecting':'Snapshot'}</b>
+    <i className={sel?.mode==='simulation'?'purple':replay?'blue':stream!=='connected'?'amber':''}/>
+    <b>{sel?.mode==='simulation'?'Simulation':replay?'Replay':stream==='connected'?'Live':stream==='connecting'?'Connecting':'Snapshot'}</b>
     <span>{replay?dateOf(time):atUTC(now,true)+' UTC'}</span>
   </button>
 }

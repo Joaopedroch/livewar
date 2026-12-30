@@ -77,7 +77,8 @@ function Evidence({e}:{e:WarEvent}){
   return <div className="evidence">
     {detail&&!claim?.sides&&e.id!=='cuba-impact'&&<p>{detail}</p>}
     {regional&&<p>{e.coordinates?'Approximate municipality location.':'No municipality location available.'}{e.calendarPrecision?' The exact date is unknown.':''}</p>}
-    {e.coordinates&&e.precisionKm!==null&&<p>Location ±{e.precisionKm} km{e.confidence!==null?' · '+Math.round(e.confidence*100)+'% confidence':''}</p>}
+    {e.status==='simulated'&&<p>{e.source}</p>}
+    {e.status!=='simulated'&&e.coordinates&&e.precisionKm!==null&&<p>Location ±{e.precisionKm} km{e.confidence!==null?' · '+Math.round(e.confidence*100)+'% confidence':''}</p>}
     {a&&!claim?.sides&&<strong>{opposition?a.independent+' supporting · '+opposition+' disputing':a.independent+(a.independent===1?' account':' accounts')}</strong>}
     {!claim&&!e.id.startsWith('cuba-')&&a&&<p>{a.reason}</p>}
     <div className="citations">{tracked.map(s=><div key={s.url}>
@@ -139,7 +140,9 @@ function Focus({e}:{e:WarEvent}){
       <details><summary><ChevronDown size={14}/>{e.source_urls.length?'Sources':'Details'}{(e.assessment?.publishers??0)>1?' · '+e.assessment?.publishers+' outlets':''}</summary>
         <Evidence e={e}/>
       </details>
-      {(openingEvent(e)||droneEvent(e)||!isTrack&&!replay)&&<button className="link" aria-label="Replay from this event" title={openingEvent(e)?'Replay the approach to Havana':droneEvent(e)?'Replay drone approach':'Replay from this event'} onClick={()=>store().replayEvent(e)}><History size={14}/>Replay</button>}
+      {e.status==='simulated'&&!isTrack&&!droneEvent(e)?
+        <button className="link" onClick={()=>{store().seek(e.timestamp,true);store().action('home')}}><History size={14}/>Play from here</button>:
+        (openingEvent(e)||droneEvent(e)||!isTrack&&!replay)&&<button className="link" aria-label="Replay from this event" title={openingEvent(e)?'Replay the approach to Havana':droneEvent(e)?'Replay drone approach':'Replay from this event'} onClick={()=>store().replayEvent(e)}><History size={14}/>Replay</button>}
     </div>
   </section>
 }

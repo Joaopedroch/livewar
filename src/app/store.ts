@@ -79,12 +79,15 @@ export const useStore=create<Store>((set,get)=>({
     const s=get()
     const page=c?(c.mode==='archive'?'archive':'active'):s.page
     const archiveDate=write&&page==='archive'?s.archiveDate:null
-    const replay=c?.mode==='archive'||at!==undefined
+    // The fictional demo plays once. Direct links to a moment always open
+    // paused and visitors who prefer reduced motion keep the live controls.
+    const playDemo=c?.mode==='simulation'&&at===undefined&&typeof window!=='undefined'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const replay=playDemo||c?.mode==='archive'||at!==undefined
     const now=Date.now(),start=c?Date.parse(c.start):now,finish=c?.end?Date.parse(c.end):now
     const time=replay?clamp(at??start,start,finish):now
     const view=write?'all':c?.views?.find(v=>v.id===new URLSearchParams(location.search).get('view'))?.id??'all'
     set({selected:c,page,view,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
-      archiveDate,query:write&&page==='archive'?s.query:'',focus:null,clip:null,playing:false,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
+      archiveDate,query:write&&page==='archive'?s.query:'',focus:null,clip:null,playing:playDemo,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
     if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?archivePath(archiveDate):'/')
   },
   seek:(t,play=false)=>{
@@ -94,7 +97,11 @@ export const useStore=create<Store>((set,get)=>({
     if(comparison||c.id==='cuba'&&location.search.includes('event='))history.replaceState(null,'',replayPath(c,time,view,null))
     set({comparison:null,replay:true,time,playing:play,focus:null,clip:null,...(clip?{collapsed:clip.previous.collapsed}:{})})
   },
-  goLive:()=>set({replay:false,time:Date.now(),playing:false,focus:null,clip:null}),
+  goLive:()=>{
+    const c=get().selected
+    if(c&&location.search)history.replaceState(null,'',route(c))
+    set({replay:false,time:Date.now(),playing:false,focus:null,clip:null})
+  },
   replayEvent:e=>{
     const s=get()
     if(s.selected?.id!==e.conflictId)return

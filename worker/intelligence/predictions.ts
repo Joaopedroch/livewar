@@ -19,18 +19,23 @@ const conflict=/\b(ataqu\w*|agresion|bombarde\w*|frappes?|combats?|enfrentamient
 function words(s:string){return s.toLowerCase().normalize('NFD').replace(/\p{Mark}/gu,'').replace(/[^\p{L}\d]+/gu,' ').trim()}
 const factor=(name:string,value:string)=>({name,value})
 export function weightedOutlook(c:Conflict,reading:Reading,events:WarEvent[],articles:NewsArticle[],now:number):Outlook|null{
-  const fresh=articles.filter(a=>editionAt(a)<=now&&editionAt(a)>now-7*DAY).sort((a,b)=>editionAt(b)-editionAt(a))
   const sim=c.mode==='simulation'
+  // Only the authored exercise has a known ceasefire in force. Reports from
+  // before that transition no longer describe what is happening on the map.
+  const truce=sim?events.find(e=>e.status==='simulated'&&e.event_type==='ceasefire'&&e.timestamp<=now&&
+    articles.some(a=>e.articleIds?.includes(a.id))):undefined
+  const since=Math.max(now-7*DAY,truce?truce.timestamp-1:0)
+  const fresh=articles.filter(a=>editionAt(a)<=now&&editionAt(a)>since).sort((a,b)=>editionAt(b)-editionAt(a))
   const seen=new Set<string>()
   const latest=fresh.map(a=>({a,text:words(a.title)})).filter(({text})=>{
     if(!text||seen.has(text))return false
     seen.add(text)
     return true
   }).slice(0,100)
-  const data=events.filter(e=>e.status!=='disputed'&&e.timestamp<=now&&e.timestamp>=now-7*DAY)
+  const data=events.filter(e=>e.status!=='disputed'&&e.timestamp<=now&&e.timestamp>=Math.max(now-7*DAY,truce?.timestamp??0))
   if(!latest.length||c.mode==='archive')return null
   const negotiation=latest.filter(r=>talks.test(r.text)&&!breakdown.test(r.text))
-  const aidNews=latest.filter(r=>aid.test(r.text))
+  const aidNews=latest.filter(r=>aid.test(r.text)||sim&&r.a.id==='news-orion-watch')
   const fighting=latest.filter(r=>conflict.test(r.text))
   const references=(rows:typeof latest)=>{
     const groups=new Set<string>(),ids:string[]=[]
@@ -49,13 +54,13 @@ export function weightedOutlook(c:Conflict,reading:Reading,events:WarEvent[],art
   const count=(n:number)=>n+' of '+latest.length
   const gauge=factor('Escalation',reading.score+'/100')
   const rows=[
-    {title:'Continued fighting',weight:20+pace*43+share*13,reason:count(fighting.length)+' headlines mention attacks or fighting.',
+    {title:truce?'Fighting resumes':'Continued fighting',weight:(truce?5:20)+pace*43+share*13,reason:count(fighting.length)+' headlines mention attacks or fighting.',
       factors:[factor('Fighting in headlines',count(fighting.length)),gauge],citations:references(fighting)},
     {title:'Diplomatic engagement',weight:9+communication*81+(1-pace)*14,reason:count(negotiation.length)+' headlines mention talks or a truce.',
       factors:[factor('Talks or truce in headlines',count(negotiation.length)),gauge],citations:references(negotiation)},
     {title:'Humanitarian access changes',weight:11+assistance*84+pace*6,reason:count(aidNews.length)+' headlines mention relief or displacement.',
       factors:[factor('Aid or displacement',count(aidNews.length)),gauge],citations:references(aidNews)},
-    {title:'Temporary lull',weight:7+(1-pace)*32+communication*14,reason:'Activity scores '+reading.kinetic+'/100. '+count(negotiation.length)+' headlines mention talks or a truce.',
+    {title:truce?'Ceasefire holds':'Temporary lull',weight:(truce?25:7)+(1-pace)*32+communication*14,reason:'Activity scores '+reading.kinetic+'/100. '+count(negotiation.length)+' headlines mention talks or a truce.',
       factors:[factor('Kinetic activity',reading.kinetic+'/100'),factor('Talks or truce in headlines',count(negotiation.length))],
       citations:references(negotiation.length?negotiation:fighting)}
   ].sort((a,b)=>b.weight-a.weight)

@@ -1,7 +1,7 @@
 import places from '../../../data/historical/places.json'
 import type {Map as MapGL} from 'maplibre-gl'
 import type {Conflict,LonLat} from '../../../shared/types'
-import {simPlaces} from '../../../data/simulated/strait'
+import {simPlaces} from '../../../data/simulated/campaign'
 import {store} from '../../app/store'
 type Corners=[LonLat,LonLat,LonLat,LonLat]
 export const names:Record<string,[string,LonLat][]>={

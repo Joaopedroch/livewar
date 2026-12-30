@@ -43,9 +43,17 @@ export function predictionStatement(env:Env,c:Conflict,p:Outlook,key:string){
     VALUES(?,?,?,?,?,?,?)`,c.id,p.asOf,p.model,p.horizon,JSON.stringify(p.scenarios),key,p.simulated?1:0)
 }
 export async function writeSimulation(env:Env,tick:number){
-  const {article,event}=simTick(tick)
-  if(tick<Date.parse(byId.get('strait')!.start))return
-  await env.DB.batch([articleStatement(env,article,'strait',article.id),eventStatement(env,event,tick)])
+  const current=simTick(tick)
+  if(!current)return
+  const {article,event,watch}=current
+  const writes=[articleStatement(env,article,'strait',article.id),eventStatement(env,event,tick)]
+  if(watch){
+    writes.push(articleStatement(env,watch,'strait',watch.id),stmt(env,
+      "UPDATE news_articles SET title=?,published=?,fetched=? WHERE id=? AND conflict_id='strait' AND simulated=1 AND fetched<?",
+      watch.title,watch.published,watch.fetched,watch.id,watch.fetched))
+  }
+  await env.DB.batch(writes)
+  return event.id
 }
 export async function initCatalog(env:Env,now:number){
   const found=await env.DB.prepare("SELECT value FROM system_meta WHERE key='edition'").first<string>('value')

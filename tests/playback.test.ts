@@ -1,6 +1,7 @@
 import {expect,it} from 'vitest'
 import {campaign} from '../data/historical/campaigns'
-import {tracks} from '../data/simulated/strait'
+import {simUnits} from '../data/simulated/movements'
+import {start} from '../data/simulated/campaign'
 import {byId} from '../shared/catalog'
 import {mapEvents,sampleJet} from '../src/simulation/engine'
 import {archivePacing,jetRoute,overviewDuration,overviewNext} from '../src/simulation/playback'
@@ -67,7 +68,7 @@ it.each(['venezuela','gulf','falklands'])('keeps %s aircraft on the map for the 
 
 it('keeps jets moving through turns and returns the same positions after a seek',()=>{
   const approach=replay('venezuela').events.find(jetRoute)!
-  for(const path of [approach.path!,tracks.find(t=>t.id==='patrol')!.path]){
+  for(const path of [approach.path!,simUnits(start).find(t=>t.id==='patrol')!.path]){
     const points=Array.from({length:101},(_,i)=>sampleJet(path,i/100).position)
     const steps=points.slice(1).map(([x,y],i)=>Math.hypot((x-points[i][0])*Math.cos(y*Math.PI/180),y-points[i][1]))
     expect(Math.max(...steps)/Math.min(...steps)).toBeLessThan(1.05)

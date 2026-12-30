@@ -52,6 +52,15 @@ api.get('/conflicts/:id',async c=>{
   const id=c.req.param('id'),conflict=byId.get(id)
   if(!conflict)return json({error:'Unknown conflict'},404)
   const now=Date.now(),env=c.env
+  if(conflict.mode==='simulation'){
+    // Build the same deterministic timeline as the browser, including on a
+    // cold start or a deployment with samples from an older scenario in D1.
+    const tick=Math.floor(now/PERIOD)*PERIOD
+    const {records,articles}=generateTraining(tick)
+    const reading=measure(conflict,records,articles,tick)
+    return json({seq:now,events:records.slice(-500),articles:articles.slice(0,144),lastCheck:tick,
+      updated:records.at(-1)?.timestamp,reading,outlook:weightedOutlook(conflict,reading,records,articles,tick)??undefined} satisfies LiveState)
+  }
   const [events,articles,latest,score]=await env.DB.batch([
     stmt(env,'SELECT details FROM events WHERE conflict_id=? AND occurred<=? ORDER BY occurred DESC,id DESC LIMIT 500',id,now),
     stmt(env,reportSelect+' WHERE conflict_id=? AND coalesce(observed_update,revised,published)>? ORDER BY coalesce(observed_update,revised,published) DESC,id DESC LIMIT ?',id,now-7*DAY,feedSize),
@@ -64,14 +73,7 @@ api.get('/conflicts/:id',async c=>{
     articles:(articles.results as Parameters<typeof parseArticle>[0][]).map(parseArticle).filter(a=>!otherEpisode(a.conflictId,a.title)),
     reading:reading?JSON.parse(reading):undefined,configured:!!env.OPENAI_API_KEY}
   if(p&&p.as_of+p.horizon*3600000>now)state.outlook=parseOutlook(p)
-  if(conflict.mode==='simulation'){
-    const tick=Math.floor(now/PERIOD)*PERIOD
-    const training=generateTraining(tick)
-    state.articles=training.articles.slice(0,144)
-    state.lastCheck=state.events.at(-1)?.timestamp??tick
-    state.reading=measure(conflict,training.records,training.articles,tick)
-    if(!state.outlook||state.outlook.asOf<tick)state.outlook=weightedOutlook(conflict,state.reading,training.records,training.articles,tick)??undefined
-  }else if(conflict.mode==='monitored'){
+  if(conflict.mode==='monitored'){
     state.sources=await getFeedStatuses(env,id)
     state.lastCheck=Math.max(0,...state.sources.map(s=>s.lastCheck??0))||undefined
     if(state.outlook){
@@ -115,6 +117,12 @@ api.get('/conflicts/:id/events',async c=>{
   const [date,marker]=key.split(':')
   if(key&&(!Number.isSafeInteger(Number(date))||!/^[a-zA-Z0-9-]{1,100}$/.test(marker)))return json({error:'Invalid cursor'},400)
   const before=key?Number(date):Date.now()+1
+  if(byId.get(id)?.mode==='simulation'){
+    const now=Math.floor(Date.now()/PERIOD)*PERIOD
+    const data=generateTraining(now).records.filter(e=>e.timestamp<before||e.timestamp===before&&e.id<marker)
+    const events=data.slice(-500)
+    return json({events,next:data.length>500?events[0].timestamp+':'+events[0].id:null})
+  }
   const query=await stmt(c.env,'SELECT details,occurred,id FROM events WHERE conflict_id=? AND (occurred,id)<(?,?) ORDER BY occurred DESC,id DESC LIMIT 501',id,before,marker??'').all<{details:string;occurred:number;id:string}>()
   const records=query.results.slice(0,500),last=records.at(-1)
   const events=records.map(parseEvent).reverse()

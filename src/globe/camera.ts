@@ -2,6 +2,8 @@ import type {Map as MapGL} from 'maplibre-gl'
 import type {Conflict,LonLat} from '../../shared/types'
 import bbox from '@turf/bbox'
 import {clamp} from '../../shared/time'
+import {DAY} from '../../shared/types'
+import {start as simulationStart} from '../../data/simulated/campaign'
 import {openingPhase,havana} from '../simulation/airOpening'
 import {store,isSmall} from '../app/store'
 import {archiveRows} from '../app/archive'
@@ -112,7 +114,7 @@ function fitTarget(w:number,h:number,bounds:Bounds,inset=padding(w,h)){
   const zoom=clamp(Math.log2(360/512*Math.min(horizontal,vertical)*.955),1.52,12)
   return {center,zoom,pitch:0,bearing:0,padding:inset}
 }
-// Focus a simulated patrol on its circuit. The first waypoint can be a
+// Fit a selected mission to its route. The first waypoint can be a
 // long way from the aircraft, especially just before a turn.
 export function patrolTarget(map:MapGL,path:LonLat[]){
   const {clientWidth:w,clientHeight:h}=map.getContainer()
@@ -129,8 +131,33 @@ export function patrolTarget(map:MapGL,path:LonLat[]){
   return {center:fit.center,padding:pad,offset,zoom:Math.min(fit.zoom-.6,Math.max(8.2,map.getZoom()))}
 }
 type Jump='campaign'|'locate'|'initial'|null
+// Hold each view long enough to read the front. Interpolate only when the
+// action changes islands, independent of frame rate or playback speed.
+const views:[number,number,number,number][]=[
+  [0,9.12,41.35,0],[.7,9.12,41.35,0],
+  [1.71,9.19,41.162,.72],[2.65,9.19,41.162,.72],
+  [3.77,9.148,41.334,1.08],[5.3,9.148,41.334,1.08],
+  [5.82,9.18,41.242,.58],[6.24,9.18,41.242,.58],
+  [7.28,9.109,41.65,1.26],[14.67,9.109,41.65,1.26],
+  [15.55,9.09,41.721,1.53],[16.18,9.09,41.721,1.53],
+  [16.95,9.152,41.525,.86],[17.78,9.19,41.32,0]
+]
+export function simulationView(time:number){
+  const day=(time-simulationStart)/DAY
+  const i=views.findIndex(v=>v[0]>day)
+  const [a,x,y,z]=views[i<0?views.length-1:Math.max(0,i-1)]
+  const [b,u,v,w]=views[Math.max(0,i)]
+  const t=i>0?(day-a)/(b-a):0,f=t*t*(3-2*t)
+  return {center:[x+f*(u-x),y+f*(v-y)] as LonLat,zoom:z+f*(w-z)}
+}
 export function cameraTarget(w:number,h:number,c:Conflict|null,jump:Jump){
   const {comparison,atlas,snapshots,time,view:sector}=store()
+  if(c?.mode==='simulation'&&store().replay&&!store().clip){
+    const view=simulationView(time)
+    const inset=padding(w,h,c),room=h-inset.bottom-inset.top
+    const zoom=theaterZoom(w,h,c)+view.zoom*(room<260?1.26:1)
+    return {center:view.center,zoom,pitch:isSmall()?26:35,bearing:0,padding:inset}
+  }
   if(store().replay&&openingPhase(c,time)&&!store().clip){
     // Frame the Straits with both the Florida coast and the Havana area in view.
     const inset=padding(w,h,c),width=w-inset.left-inset.right,height=h-inset.bottom-inset.top
