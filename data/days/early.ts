@@ -41,7 +41,7 @@ export const early:EarlyWar[]=[
   {id:'italo-senussi-war',name:'Second Italo-Senussi War',sides:'Italy · Libyan resistance',list:['extra-state-447'],
     from:['1923',loc('libya',21)],to:['1932-01-24','https://www.avvenire.it/agora/cultura/libia-gli-italiani-che-fecero-il-muro_11718']},
   {id:'great-syrian-revolt',name:'Great Syrian Revolt',sides:'France · Syrian rebels',list:['extra-state-451'],
-    from:['1925-07-20',loc('syria',9)],to:['1926-12-08',frus('frus1926v02/ch22')]},
+    from:['1925-07-20',loc('syria',9)],to:['1926-12',frus('frus1926v02/d103')]},
   {id:'cristero-war',name:'Cristero War',sides:'Mexican government · Cristero rebels',list:['intra-state-701'],
     from:['1926','https://www.laits.utexas.edu/jaime/cwp5/crg/english/history'],
     to:['1929-06','https://www.laits.utexas.edu/jaime/cwp5/crg/english/history']},
