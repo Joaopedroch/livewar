@@ -130,7 +130,8 @@ test('Venezuela plays the approach, shows the strike and rewinds at 10×',async(
   await open(page,'/usa-venezuela-201')
   await expect(page.locator('.timeline-date')).toContainText('12 sec overview')
   await expect(map(page)).toHaveAttribute('data-strike','false')
-  await expect(page.locator('canvas#unit-models')).toHaveCSS('filter',/drop-shadow/)
+  await expect(page.locator('canvas#unit-models')).toHaveCSS('filter','drop-shadow(rgba(0, 5, 14, 0.86) 0px 1.5px 1.6px)')
+  await expect(page.locator('canvas#theater-map')).toHaveCSS('filter','none')
   const track=page.getByRole('slider',{name:'Replay date'})
   await button(page,'10x speed').click()
   await map(page).evaluate(el=>{

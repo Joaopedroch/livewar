@@ -19,7 +19,7 @@ import {historicalLayers} from './historical'
 import {archiveLabels} from './annotations'
 import {Mini} from '../../components/Shared'
 import {flightGlyphs,type Glyph} from './flight'
-import {styledUnit,unitFill,unitShadow} from './unitStyle'
+import {styledUnit,unitShadow} from './unitStyle'
 import {havana,openingFrame,openingPhase} from '../../simulation/airOpening'
 import {clipFrame,type EventClip} from '../../simulation/eventReplay'
 
@@ -184,7 +184,7 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
   if(options.rings){
     const ground=models.filter(g=>!g.visual&&g.e.unit_type!=='strike')
     layers.push(new ScatterplotLayer<Glyph>({id:'unit-feet',data:ground,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:g=>clip?7:g.size*1.1,radiusUnits:'pixels',stroked:true,getLineWidth:1.45,lineWidthUnits:'pixels',
-      getFillColor:g=>clip?[151,216,255,65]:options.units?unitFill(g.e.model??g.e.unit_type!,g.e.side,color(g.e.side,55)):color(g.e.side,55),
+      getFillColor:g=>clip?[151,216,255,65]:color(g.e.side,55),
       getLineColor:g=>clip?[176,223,255,212]:color(g.e.side,218),parameters:depth}))
     const targets=models.filter(g=>g.e.unit_type==='strike')
     if(targets.length)layers.push(new ScatterplotLayer<Glyph>({id:'impact',data:targets,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:12+tick*37,radiusUnits:'pixels',stroked:true,getLineWidth:2,lineWidthUnits:'pixels',getFillColor:[255,103,23,Math.round(59*(1-tick))],getLineColor:[255,146,82,Math.round(244*(1-tick))],parameters:depth}))

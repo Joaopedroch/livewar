@@ -4,7 +4,7 @@ import {tracks} from '../data/simulated/strait'
 import {byId} from '../shared/catalog'
 import {mapEvents,sampleJet} from '../src/simulation/engine'
 import {archivePacing,jetRoute,overviewDuration,overviewNext} from '../src/simulation/playback'
-import {styledUnit,unitFill} from '../src/globe/layers/unitStyle'
+import {styledUnit} from '../src/globe/layers/unitStyle'
 
 function replay(id:string){
   const c=byId.get(id)!,events=campaign(c)
@@ -14,15 +14,13 @@ function replay(id:string){
   return {start,end,duration,events,intervals,advance}
 }
 
-it('keeps the approved tint on units and the original treatment on exempt models',()=>{
-  const original:[number,number,number,number]=[255,95,84,55]
+it('keeps the shadow off drones, bases, impacts and the Havana sequence',()=>{
   for(const key of ['drone','base','strike','fighter','glide'] as const){
     expect(styledUnit(key)).toBe(false)
-    expect(unitFill(key,1,original)).toBe(original)
   }
-  expect(unitFill('armor',0,original)).toEqual([137,201,255,77])
-  expect(unitFill('airforce',1,original)).toEqual([255,165,148,77])
-  expect(unitFill('rifleman',2,original)).toEqual([255,221,158,77])
+  for(const key of ['armor','airforce','rifleman','naval','helicopter'] as const){
+    expect(styledUnit(key)).toBe(true)
+  }
 })
 
 it('compresses the Venezuela overview while keeping the two distinct Caracas times visible',()=>{
