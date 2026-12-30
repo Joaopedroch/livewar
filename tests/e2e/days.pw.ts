@@ -113,6 +113,9 @@ test('the keyboard moves by day, year and decade, and reaches every control',asy
   await expect(page).toHaveURL(/date=2025-12-31$/)
   await expect(page.getByRole('button',{name:'Next day'})).toBeDisabled()
   await page.getByRole('button',{name:'Choose a day'}).click()
+  // There is no room above the button here, so the chooser opens below it.
+  const below=(await page.getByRole('button',{name:'Choose a day'}).boundingBox())!
+  await expect.poll(async()=>(await page.getByRole('dialog',{name:'Choose a day'}).boundingBox())!.y).toBeGreaterThanOrEqual(below.y+below.height)
   await page.getByRole('textbox',{name:'Year or date in UTC'}).fill('2026-01-01')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('alert')).toContainText('between 1914 and 2025')
