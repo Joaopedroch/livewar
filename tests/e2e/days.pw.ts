@@ -52,6 +52,15 @@ test('lists every war of a day beside the one its color stands for',async({page}
   await expect(page.getByRole('heading',{name:'16 wars on record'})).toBeVisible()
 })
 
+test('says that the years beside a war are the ones on record',async({page})=>{
+  // UCDP keeps Indonesia below 1,000 battle deaths a year from 1946, while the war ended in 1949.
+  await open(page,'?date=1945-12-31')
+  const war=wars(page).filter({hasText:'Indonesian National Revolution'})
+  await expect(war.locator('small')).toHaveText('On record 1945')
+  await war.getByRole('button',{name:/Indonesian/}).click()
+  await expect(war.getByRole('link',{name:/To 27 Dec 1949/})).toBeVisible()
+})
+
 test('says when only an uncertain date covers a day',async({page})=>{
   await open(page,'?date=1939-05-01&without=sino-japanese-war')
   await expect(title(page)).toHaveText('0 of 40,908 days without a war on record')

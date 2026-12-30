@@ -36,7 +36,7 @@ function daysText(){
     '<h2>One war for each day</h2><p>Most days have several wars on record. This table names one for each day, so that together they reach from the first day to the last.</p>'+
     '<table>'+row(['War','From','To'],'th')+bands.map(b=>row([b.war?name(b.war,b.to):'No war on record',date(b.from),date(b.to)])).join('')+'</table>'+
     '<h2>All '+all.length+' wars</h2><p>UCDP gives places and sides, not names. LiveWar named the wars after 1945. The list before 1946 is a selection.</p>'+
-    '<ul>'+all.map(w=>'<li>'+name(w)+' · '+warYears(w)+'<br>'+escape(w.sides)+(w.coded?'<br>Coded as '+escape(w.coded):'')+'<br>'+w.sources.map(([label,url])=>anchor(url,label)).join(' · ')+'</li>').join('')+'</ul>'+
+    '<ul>'+all.map(w=>'<li>'+name(w)+' · On record '+warYears(w)+'<br>'+escape(w.sides)+(w.coded?'<br>Coded as '+escape(w.coded):'')+'<br>'+w.sources.map(([label,url])=>anchor(url,label)).join(' · ')+'</li>').join('')+'</ul>'+
     '<p>1946 to 2025: '+anchor('https://ucdp.uu.se/downloads/','UCDP/PRIO Armed Conflict Dataset 26.1')+', adapted under '+anchor('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+'. '+anchor('https://github.com/Tokens4Humanity/livewar/blob/main/docs/DATA.md#wall-of-days','How the days are counted')+'.</p>'
 }
 export function renderPage(html:string,path:string,updates:WarEvent[]=[]){

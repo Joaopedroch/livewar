@@ -41,7 +41,7 @@ export function WarList({wars,out,day,holder,colors,open,onOpen,onLight,onToggle
           <button className="days-war" aria-expanded={active} disabled={gone} onClick={()=>{onOpen(active?null:war.id);onLight(active?null:war.id)}}
             onFocus={e=>{if(e.currentTarget.matches(':focus-visible'))onLight(war.id)}} onBlur={()=>onLight(null)}>
             <i style={war===holder?{background:fillOf(war,colors),boxShadow:'none'}:undefined}/>
-            <span><b>{war.name}</b><small>{warYears(war,day)}{!sure&&' · date uncertain'}</small></span>
+            <span><b>{war.name}</b><small>On record {warYears(war,day)}{!sure&&' · date uncertain'}</small></span>
             {!gone&&list.length>1&&<ChevronDown size={15}/>}
           </button>
           {active&&<div className="days-more">
