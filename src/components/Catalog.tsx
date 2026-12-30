@@ -6,6 +6,8 @@ import {archivePeriod,matchesConflict,useArchiveRows} from '../app/archive'
 import {store,useStore,isSmall,archiveDrawer,resizePanel,type Page} from '../app/store'
 import {Flags,Mini,Spark,Score} from './Shared'
 import {dateOf,elapsed} from '../../shared/time'
+import {eraDate} from '../../shared/era'
+import {daysPath} from '../../shared/routes'
 import {level,levels} from '../../worker/intelligence/escalation'
 import {useNow} from '../app/clock'
 import type {Conflict} from '../../shared/types'
@@ -106,6 +108,7 @@ function Catalog(){
       {!active&&!query&&day===null&&<div className="archive-blurb">Filter completed wars by date or choose a war to open its replay.</div>}
     </div>
     {active&&<div className="catalog-foot"><a href={route(simulation)} className="demo-link" onClick={navigate(()=>store().select(simulation))}><Mini kind="airforce" size={40}/><span><b>Explore simulation</b><small>Fictional conflict · Orion Strait</small></span><CirclePlay size={22}/></a></div>}
+    {!active&&<div className="catalog-foot"><a href={daysPath+(day===null?'':'?date='+eraDate(day))} className="days-link"><i className="days-mark" aria-hidden/>Every day since 1914<ChevronRight size={18}/></a></div>}
   </>
 }
 export function Sidebar(){

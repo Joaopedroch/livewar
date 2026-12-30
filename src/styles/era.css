@@ -4,6 +4,11 @@
 .era-head{margin-bottom:8px}
 .era-head b{font-size:13.5px;font-weight:595;letter-spacing:-.02em;color:#eef3fb}
 .era-hint{font-size:11.5px;color:#acb9cc}
+.era-days{font-size:12px;font-weight:540}
+.days-link{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px 10px 12px;border:1px solid #7899cb33;border-radius:12px;background:linear-gradient(95deg,#2236538a,#2533485c);color:inherit;font-size:13.5px;font-weight:585;letter-spacing:-.028em;text-decoration:none!important;transition:background .16s ease,border-color .16s ease}
+.days-link:hover{background:#273c5b;border-color:#7899cb77}
+.days-link svg{margin-left:auto;color:#b4c6de}
+.days-mark{flex:none;width:36px;height:30px;border-radius:5px;background:linear-gradient(#d9ab58 0 9%,#0b1420 0 13%,#efe5d6 0 26%,#0b1420 0 30%,#da4b42 0 45%,#0b1420 0 49%,#a81f38 0 62%,#0b1420 0 66%,#da4b42 0 88%,#0b1420 0 92%,#d9ab58 0)}
 .era-actions{margin-left:auto;gap:8px}
 .era-picker{gap:0;border:1px solid #9dbbe638;border-radius:10px;background:#20304880}
 .era-actions button{height:31px;padding:0 7px;border-radius:8px;font-size:12px;font-weight:540}
@@ -53,12 +58,13 @@
  .browsing-archive .catalog-list{min-height:62px}
  .browsing-archive .catalog-foot{padding-block:6px}
  .browsing-archive .demo-link{padding-block:3px}
+ .days-link{padding-block:5px}
  .browsing-archive .rail footer{padding-bottom:7px}
  .browsing-archive .rail footer button{padding-block:5px}
 }
 @container(max-width:420px){
  .era-head{gap:4px}
- .era.dated .era-head b{display:none}
+ .era.dated .era-head b,.era.dated .era-days{display:none}
  .dated .era-actions{width:100%;justify-content:space-between;gap:3px}
  .era-actions button{padding:0 5px;gap:5px}
  .era-picker .era-date{padding-inline:6px;min-width:112px}
@@ -87,6 +93,9 @@
  .browsing-archive .rail:not(.expanded) .catalog-title h1{font-size:14px}
  .browsing-archive{--era-bottom:8px}
  .browsing-archive .era{left:274px}
+}
+@container(max-width:350px){
+ .era-days{display:none}
 }
 @container(max-width:268px){
  .era-head b{font-size:12px}

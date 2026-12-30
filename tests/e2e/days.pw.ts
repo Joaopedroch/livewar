@@ -112,6 +112,28 @@ test('the keyboard moves by day, year and decade, and reaches every control',asy
   await expect(page.getByRole('button',{name:'Sources'})).toBeFocused()
 })
 
+test('connects the archive, the wall and the replays',async({page})=>{
+  await page.goto('/archive?date=1944-06-06',{waitUntil:'domcontentloaded'})
+  await page.getByRole('region',{name:'Wars since 1914'}).getByRole('link',{name:'Every day since 1914'}).click()
+  await expect(page).toHaveURL(/\/archive\/days\?date=1944-06-06$/)
+  await expect(page.locator('.maplibregl-canvas')).toHaveCount(0)
+  await wars(page).first().getByRole('link',{name:/World War II/}).click()
+  await expect(page).toHaveURL(/\/world-war-ii-205$/)
+  await page.goBack({waitUntil:'domcontentloaded'})
+  await expect(wall(page)).toHaveAttribute('aria-valuetext',/^6 Jun 1944/)
+  await page.getByRole('link',{name:'Archive',exact:true}).click()
+  await expect(page).toHaveURL(/\/archive$/)
+  await page.setViewportSize({width:390,height:844})
+  await page.locator('.catalog-foot').getByRole('link',{name:'Every day since 1914'}).click()
+  await expect(title(page)).toBeVisible()
+  // A LiveWar page is offered only for the days it covers.
+  await open(page,'?date=1990-01-01')
+  await expect(wars(page).first()).toContainText('War in Afghanistan')
+  await expect(wars(page).first().getByRole('link',{name:/on LiveWar/})).toHaveCount(0)
+  await open(page,'?date=2021-10-01')
+  await expect(wars(page).first().getByRole('link',{name:/on LiveWar/})).toHaveAttribute('href','/afghanistan-119')
+})
+
 for(const [width,height] of [[320,568],[390,844],[768,1024],[1280,720]]){
   test('fits '+width+' px without sideways scroll or overlap',async({page})=>{
     await page.setViewportSize({width,height})

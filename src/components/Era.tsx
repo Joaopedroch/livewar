@@ -1,8 +1,8 @@
 import {useLayoutEffect,useRef,useState,type MouseEvent,type PointerEvent,type KeyboardEvent} from 'react'
 import {archive} from '../../shared/catalog'
-import {route} from '../../shared/routes'
+import {daysPath,route} from '../../shared/routes'
 import {DAY} from '../../shared/types'
-import {coversDay,eraDayAt,eraLayout,eraRatio,eraStart,eraTicks} from '../../shared/era'
+import {coversDay,eraDate,eraDayAt,eraLayout,eraRatio,eraStart,eraTicks} from '../../shared/era'
 import {clamp,dateOf,dayFloor} from '../../shared/time'
 import {store,useStore,isSmall} from '../app/store'
 import {archivePeriod,matchesConflict} from '../app/archive'
@@ -98,6 +98,7 @@ export function Era(){
     <div className="era-head">
       <b>Wars since 1914</b>
       <span className="era-hint">Click or drag to explore by date</span>
+      <a className="era-days" href={daysPath+(day===null?'':'?date='+eraDate(day))}>Every day since 1914</a>
       <DateChooser day={day} end={end} setDay={setDay} label="Choose archive date" range="1914 and today" openings={openings}/>
     </div>
     <div ref={track} className="era-scrub" onPointerDown={down} onPointerMove={move}
