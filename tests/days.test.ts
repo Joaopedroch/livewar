@@ -132,6 +132,11 @@ describe('Every day since 1914',()=>{
     const gaps=all.map(w=>[w.id,countDays(wall(all,new Set([w.id]))).empty] as const).filter(([,n])=>n)
     expect(gaps).toEqual([['chinese-civil-war',110]])
   })
+  it('leaves only uncertain days without two other wars',()=>{
+    // April has 30 days and May has 30 until the 30th. 21 July to 31 December is 11+31+30+31+30+31.
+    const doubt=all.map(w=>[w.id,countDays(wall(all,new Set([w.id]))).doubt] as const).filter(([,n])=>n)
+    expect(doubt).toEqual([['sino-japanese-war',60],['mau-mau-uprising',164]])
+  })
 })
 
 describe('The war each day shows',()=>{
