@@ -74,8 +74,12 @@ test('the pointer reads the day under it and writes one address on release',asyn
   // One row per year from 1914 and one column per day of a leap year, with 11 gaps of 2 px.
   const day=(box.width-36-22)/366,row=(box.height-19)/112
   const at=(column:number,month:number,year:number)=>[box.x+36+(column+.5)*day+month*2,box.y+18+(year-1914+.5)*row] as const
-  const urls:string[]=[],depth=await page.evaluate(()=>history.length)
-  page.on('framenavigated',f=>urls.push(f.url()))
+  const depth=await page.evaluate(()=>{
+    const write=history.replaceState.bind(history),root=document.documentElement
+    root.dataset.writes='0'
+    history.replaceState=(...args)=>{root.dataset.writes=String(Number(root.dataset.writes)+1);write(...args)}
+    return history.length
+  })
   // 6 June is day 157 of a leap year, counting from 0. 1 January is day 0. 31 December is day 365.
   await page.mouse.move(...at(157,5,1944))
   await expect(page.locator('.days-tip')).toContainText('6 Jun 1944')
@@ -95,7 +99,7 @@ test('the pointer reads the day under it and writes one address on release',asyn
   })
   expect(edge[3]).toBeGreaterThan(0)
   expect(edge[0]).toBeLessThan(60)
-  expect(urls).toHaveLength(1)
+  expect(await page.locator('html').getAttribute('data-writes')).toBe('1')
   expect(await page.evaluate(()=>history.length)).toBe(depth)
 })
 
