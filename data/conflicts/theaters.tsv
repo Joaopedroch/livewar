@@ -1,4 +1,5 @@
 # slug|name|map label|ISO|region|lng|lat|zoom|primary combatants|UCDP conflict IDs|start override|basis URL|search terms
+# Conflict IDs: a number is a state-based conflict, XXX an uncoded one, #Country its non-state violence, @Country its attacks on civilians.
 ukraine|Russia–Ukraine war|Ukraine|ua,ru|Europe|31.6|48.24|5.04|Ukraine;Russia|13243|2022-02-24|https://ukraine.un.org/en/173380-ukraine-humanitarian-impact-situation-report-no-1-500-pm-26-february-2022|ukraine,kyiv,kharkiv,donetsk,zelensky,україн,украин,київ
 sudan|Sudan civil war|Sudan|sd|Africa|29.6|14.15|5.4|Sudanese Armed Forces;Rapid Support Forces|309|2023-04-15|https://digitallibrary.un.org/record/4091792/files/A_HRC_57_CRP.6-EN.pdf#page=17|sudan,darfur,khartoum,kordofan,السودان,الفاشر
 gaza|Israel–Gaza war|Gaza|ps,il|Middle East|34.42|31.41|9.05|Israel;Hamas;Palestinian armed groups|234|2023-10-07T03:30|https://www.un.org/unispal/en/document/unrwa-situation-report-1-on-the-situation-in-the-gaza-strip|gaza,hamas,rafah,palestin,غزة,עזה,فلسطين
@@ -18,7 +19,7 @@ niger|Niger insurgency|Niger|ne|Africa|4.71|16.32|5.85|Niger;IS Sahel;JNIM|13639
 afghanistan-pakistan|Afghanistan–Pakistan|Border conflict|af,pk|Asia|69.8|32.31|6.06|Afghanistan;Pakistan|11639|||durand line,pakistan border,afghan border,torkham,chaman
 afghanistan|Afghanistan conflict|Afghanistan|af|Asia|66.1|35.15|6|Taliban authorities;NRF;IS Khorasan;Other groups|333,13637|2021-08-15|https://ucdp.uu.se/downloads/|afghanistan,kabul,taliban,panjshir,افغانستان
 syria|Syria conflict|Syria|sy|Middle East|38.42|35.28|6.5|Syrian authorities;SDF;IS;Armed factions|299,13604,13809,16732,XXX652|||syria,syrian,aleppo,idlib,damascus,sweida,سوريا,دمشق
-haiti|Haiti gang conflict|Haiti|ht|Americas|-72.34|18.56|7.25|Haitian authorities;Viv Ansanm;Armed gangs|381|||haiti,port-au-prince,haïti,viv ansanm
+haiti|Haiti gang conflict|Haiti|ht|Americas|-72.34|18.56|7.25|Haitian authorities;Viv Ansanm;Armed gangs|381,@Haiti|||haiti,port-au-prince,haïti,viv ansanm
 colombia|Colombia conflict|Colombia|co|Americas|-74.49|4.5|5.45|Colombia;ELN;FARC dissidents;Armed groups|289,XXX100|||colombia,cauca,catatumbo,disidencias,farc,guerrilla,eln
 mozambique|Cabo Delgado insurgency|Mozambique|mz|Africa|40.11|-12.14|6.64|Mozambique;IS Mozambique|14845,332|||mozambique,cabo delgado,moçambique,pemba,mocímboa
 cameroon|Cameroon conflicts|Cameroon|cm|Africa|11.54|5.73|6|Cameroon;Ambazonian separatists;Boko Haram|14129,353,13638|||cameroon,cameroun,ambazonia,bamenda,extrême-nord

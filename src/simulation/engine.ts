@@ -1,4 +1,4 @@
-import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type RegionalPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
+import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type HistoryRow,type RegionalPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
 import {clamp,through} from '../../shared/time'
 import {mapsAt,decodeMaps,hasTerritory,type ControlPack} from '../../shared/territory'
 import {openingPhase} from './airOpening'
@@ -29,13 +29,15 @@ function decodeRegional(c:Conflict,pack:RegionalPack,url:string):WarEvent[]{
 export function decode(c:Conflict,d:HistoryPack):WarEvent[]{
   // Packed day offsets are relative to the original UCDP anchor, even when the replay starts earlier.
   const start=Date.parse(c.history?.epoch??c.start),base=Math.floor(start/DAY)*DAY
-  const ucdp=d.rows.map(([days,x,y,region,code,actors,precisionKm,id,sources,prec,duration]):WarEvent=>{
+  if((c.attacks??0)!==(d.attacks?.length??0))throw Error('Missing attacks on civilians for '+c.id)
+  const records:[...HistoryRow,number?][]=d.attacks?[...d.rows,...d.attacks]:d.rows
+  const ucdp=records.map(([days,x,y,region,code,actors,precisionKm,id,sources,prec,duration,violence]):WarEvent=>{
     const timestamp=Math.max(start,base+days*DAY)
-    const event_type=eventTypes[code]
+    const event_type=violence===3?'civilian_attack':eventTypes[code]
     const candidate=timestamp>=Date.UTC(2026,0,1)
     return {id:'ucdp-'+id,conflictId:c.id,timestamp,end:duration?timestamp+duration*DAY:undefined,event_type,unit_type:unitFor[event_type],actor:d.names[actors],title:eventNames[event_type]+' · '+d.names[region],place:d.names[region],coordinates:[x,y],precisionKm,precision:prec===1?'day':'range',source_urls:[source],source:d.names[sources]||'UCDP',confidence:null,status:candidate?'candidate':'dataset'}
   })
-  if(!c.history)return ucdp
+  if(!c.history)return d.attacks?ucdp.sort(byTime):ucdp
   const {regional,milestones}=c.history
   if(regional&&regional.count!==d.regional?.rows.length)throw Error('Missing regional history for '+c.id)
   const prior=regional&&d.regional?decodeRegional(c,d.regional,regional.url):[]
@@ -50,10 +52,11 @@ async function loadJSON<T>(path:string,signal:AbortSignal,version=''):Promise<T>
 }
 async function loadHistory(c:Conflict,signal:AbortSignal){
   const path='/history/'+c.id+'.json',expected=c.history?.regional?.count
-  const version=expected?'?regional='+expected:''
+  const query=[expected&&'regional='+expected,c.attacks&&'attacks='+c.attacks].filter(Boolean).join('&')
+  const version=query&&'?'+query
   let pack=await loadJSON<HistoryPack>(path,signal,version)
   // During a rolling deployment R2 or the browser can still have the previous pack.
-  if(expected&&pack.regional?.rows.length!==expected){
+  if(expected&&pack.regional?.rows.length!==expected||c.attacks&&pack.attacks?.length!==c.attacks){
     const fresh=await fetch(path+version,{signal,cache:'reload'})
     if(fresh.ok)pack=await fresh.json()
   }
