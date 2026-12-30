@@ -15,7 +15,7 @@ import {useEvents} from '../../simulation/hooks'
 import {reduced} from '../camera'
 import {attachRelief} from './relief'
 import {historicalLayers} from './historical'
-import {archiveLabels} from './annotations'
+import {archiveLabels,unitClearance} from './annotations'
 import {Mini} from '../../components/Shared'
 import {flightGlyphs,type Glyph} from './flight'
 import {havana,openingFrame,openingPhase} from '../../simulation/airOpening'
@@ -25,6 +25,8 @@ type P=[number,number,number]
 type Color=[number,number,number,number]
 const colors=[[74,161,255],[255,95,84],[255,202,99]] as const
 const color=(n:number|undefined,a=255):Color=>[...(colors[n??1]??colors[2]),a]
+// A dark center separates the model from the terrain. The rim carries the side color.
+const unitDiscs:Color[]=[[20,43,69,206],[48,25,36,206],[47,37,23,206]]
 const trailLength=29
 const durationOf=(e:WarEvent)=>e.end?Math.max(1,e.end-e.timestamp):DAY
 function glyph(e:WarEvent,t:number,meter:number,chosen:boolean):Glyph{
@@ -116,10 +118,12 @@ function controlLayer(frame:Snapshot){
     getLineWidth:f=>f.properties?.side===-1?2.45:1.04,lineWidthUnits:'pixels',lineJointRounded:true,
     parameters:{depthWriteEnabled:false,depthCompare:'always'}})
 }
+type Labels={archive?:ReturnType<typeof archiveLabels>;units?:ReturnType<typeof unitClearance>}
 function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:MapGL,replay:boolean,options:Toggles,
-               frames:Snapshot[],animated:boolean,annotate?:ReturnType<typeof archiveLabels>):Layer[]{
+               frames:Snapshot[],animated:boolean,labels:Labels):Layer[]{
   const {pins,models}=selectDrawables(c,items,time,focus,map,replay)
-  annotate?.(frames[0],[
+  labels.units?.draw(options.units&&options.labels?models:[])
+  labels.archive?.(frames[0],[
     ...models.map(g=>({xy:[g.pos[0],g.pos[1]] as LonLat,radius:options.units?g.size*1.35:6})),
     ...options.rings?pins.map(p=>({xy:p.coordinates!,radius:7})):[]
   ])
@@ -180,7 +184,9 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
   }
   if(options.rings){
     const ground=models.filter(g=>!g.visual&&g.e.unit_type!=='strike')
-    layers.push(new ScatterplotLayer<Glyph>({id:'unit-feet',data:ground,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:g=>clip?7:g.size*1.1,radiusUnits:'pixels',stroked:true,getLineWidth:1.45,lineWidthUnits:'pixels',getFillColor:g=>clip?[151,216,255,65]:color(g.e.side,55),getLineColor:g=>clip?[176,223,255,212]:color(g.e.side,218),parameters:depth}))
+    layers.push(new ScatterplotLayer<Glyph>({id:'unit-feet',data:ground,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:g=>clip?7:g.size*1.1,radiusUnits:'pixels',stroked:true,getLineWidth:1.45,lineWidthUnits:'pixels',
+      getFillColor:g=>clip?[151,216,255,65]:options.units?(unitDiscs[g.e.side??1]??unitDiscs[2]):color(g.e.side,55),
+      getLineColor:g=>clip?[176,223,255,212]:color(g.e.side,238),parameters:depth}))
     const targets=models.filter(g=>g.e.unit_type==='strike')
     if(targets.length)layers.push(new ScatterplotLayer<Glyph>({id:'impact',data:targets,getPosition:g=>[g.pos[0],g.pos[1]],getRadius:12+tick*37,radiusUnits:'pixels',stroked:true,getLineWidth:2,lineWidthUnits:'pixels',getFillColor:[255,103,23,Math.round(59*(1-tick))],getLineColor:[255,146,82,Math.round(244*(1-tick))],parameters:depth}))
   }
@@ -216,7 +222,10 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
   const toggles=useStore(s=>s.toggles)
   useEffect(()=>{
     const release=attachRelief(map,c)
-    const annotate=annotations.current?archiveLabels(map,c,annotations.current):undefined
+    const labels:Labels={
+      units:c.mode==='monitored'?unitClearance(map):undefined,
+      archive:annotations.current?archiveLabels(map,c,annotations.current):undefined
+    }
     const lighting=new LightingEffect({
       ambient:new AmbientLight({color:[245,250,255],intensity:1.5}),
       sun:new DirectionalLight({color:[255,246,236],intensity:2.65,direction:[-.6,.45,-1]}),
@@ -269,7 +278,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       if(!dirty&&!anim||now-last<(s.clip||opening?16:isSmall()?65:42))return
       dirty=false;last=now
       const time=s.replay?s.time:Date.now(),frames=mapsAt(s.snapshots,time,s.view)
-      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim,annotate)
+      const layers=scene(c,ref.current,time,s.focus,map,s.replay,s.toggles,frames,anim,labels)
       overlay.setProps({layers,_animate:anim})
       const d=map.getContainer().dataset
       d.clip=s.clip?.event.id??''
@@ -290,7 +299,9 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       canvas.removeEventListener('pointercancel',clear)
       canvas.removeEventListener('pointerleave',clear)
       for(const field of ['deep','clip','opening','aircraft','gliding','strike','comparison','hatched','models','view','snapshot'])delete map.getContainer().dataset[field]
-      stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor='';overlay.finalize();release()}
+      stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor=''
+      overlay.finalize();labels.units?.release();release()
+    }
   },[map,c])
   useEffect(()=>{
     if(map.getLayer('replay-names'))map.setLayoutProperty('replay-names','visibility',toggles.labels?'visible':'none')

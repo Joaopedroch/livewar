@@ -1,8 +1,9 @@
-import type {Map as MapGL} from 'maplibre-gl'
+import type {Map as MapGL,GeoJSONSource} from 'maplibre-gl'
 import type {Conflict,LonLat,Snapshot} from '../../../shared/types'
 import {landmark,type Landmark} from '../../simulation/comparison'
 import {store} from '../../app/store'
 import {names} from './relief'
+import type {Glyph} from './flight'
 
 type Kind='objective'|'town'|'blue'|'red'|'region'
 type Label={kind:Kind;xy:LonLat;node:HTMLElement;caption:HTMLElement;w:number;h:number}
@@ -164,4 +165,33 @@ function orientation(focus:Landmark,id:string|undefined,small:boolean){
   if(id==='amiens'||id==='marne'&&!small)return 'left'
   if(focus.place==='Paris'||id==='quang-tri')return 'below'
   return 'above'
+}
+
+// MapLibre cannot see deck.gl's models. A transparent symbol reserves their
+// screen space so MapLibre can place a city name beside a stationary unit.
+export function unitClearance(map:MapGL){
+  const id='unit-clearance'
+  map.addImage(id,{width:1,height:1,data:new Uint8Array(4)})
+  map.addSource(id,{type:'geojson',data:{type:'FeatureCollection',features:[]}})
+  map.addLayer({id,type:'symbol',source:id,minzoom:4.65,layout:{
+    'icon-image':id,'icon-size':['get','size'],'icon-allow-overlap':true,'icon-padding':0
+  }})
+  const src=map.getSource<GeoJSONSource>(id)!
+  let key=''
+  function draw(models:Glyph[]){
+    // Keep labels stable during flight animations and skip unchanged frames.
+    const units=models.filter(g=>!g.visual&&!g.path.length)
+    const next=units.map(g=>[g.pos[0],g.pos[1],g.size].join(',')).join('|')
+    if(next===key)return
+    key=next
+    src.setData({type:'FeatureCollection',features:units.map(({pos,size})=>({
+      type:'Feature',properties:{size:size*2.7},geometry:{type:'Point',coordinates:[pos[0],pos[1]]}
+    }))})
+  }
+  function release(){
+    if(map.getLayer(id))map.removeLayer(id)
+    if(map.getSource(id))map.removeSource(id)
+    if(map.hasImage(id))map.removeImage(id)
+  }
+  return {draw,release}
 }

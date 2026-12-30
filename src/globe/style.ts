@@ -30,7 +30,10 @@ export function localDetail(map:Map){
     {id:'lakes',type:'fill',source:'lakes',minzoom:4.7,paint:{'fill-color':'#0a1e35','fill-opacity':.82}},
     {id:'rivers',type:'line',source:'rivers',minzoom:5,paint:{'line-color':'#71acd5','line-opacity':.47,'line-width':['interpolate',['linear'],['zoom'],5,.72,9,1.6]}},
     {id:'cities',type:'circle',source:'places',minzoom:5,filter:['<=',['get','rank'],['+', ['zoom'],1]],paint:{'circle-radius':['case',['get','capital'],3,1.9],'circle-color':'#d6e4f2','circle-stroke-width':1,'circle-stroke-color':'#293644'}},
-    {id:'city-names',type:'symbol',source:'places',minzoom:4.65,filter:['<=',['get','rank'],['+', ['zoom'],1.7]],layout:{'text-font':['Inter'],'text-field':['get','name'],'text-radial-offset':1.32,'text-variable-anchor':['top','bottom','right','left'],'symbol-sort-key':['get','rank'],'text-size':['interpolate',['linear'],['zoom'],4.65,11,8,13.4,11,15],'text-padding':5},paint:{'text-color':'#eef4ff','text-halo-color':'#0e1c2a','text-halo-width':1.5,'text-opacity':.92}}
+    {id:'city-names',type:'symbol',source:'places',minzoom:4.65,filter:['<=',['get','rank'],['+', ['zoom'],1.7]],layout:{'text-font':['Inter'],'text-field':['get','name'],'text-variable-anchor-offset':[
+      'top',[0,1.32],'bottom',[0,-1.32],'right',[-1.32,0],'left',[1.32,0],
+      'top',[0,2.4],'bottom',[0,-2.4],'right',[-2.4,0],'left',[2.4,0]
+    ],'symbol-sort-key':['get','rank'],'text-size':['interpolate',['linear'],['zoom'],4.65,11,8,13.4,11,15],'text-padding':5},paint:{'text-color':'#eef4ff','text-halo-color':'#0e1c2a','text-halo-width':1.5,'text-opacity':.92}}
   ]
   for(const layer of overlays)map.addLayer(layer,'countries')
 }
