@@ -26,6 +26,8 @@ export const route=(c:Conflict|string)=>'/'+slugs[typeof c==='string'?c:c.id]
 export const slugIndex=new Map(allConflicts.map(c=>[route(c),c]))
 export const paths=['/','/archive',...slugIndex.keys()]
 export const formPaths=['/alerts','/unsubscribe']
+// The wall of days is a page of its own under the archive.
+export const daysPath='/archive/days'
 export function lookup(path:string){
   const key=path.replace(/\/+$/,'')||'/'
   return slugIndex.get(key)??byId.get(key.slice(1))
