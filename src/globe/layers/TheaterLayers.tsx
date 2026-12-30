@@ -20,6 +20,7 @@ import {archiveLabels} from './annotations'
 import {Mini} from '../../components/Shared'
 import {flightGlyphs,type Glyph} from './flight'
 import {styledUnit,unitShadow} from './unitStyle'
+import {modelOf} from '../../../shared/models'
 import {havana,openingFrame,openingPhase} from '../../simulation/airOpening'
 import {clipFrame,type EventClip} from '../../simulation/eventReplay'
 
@@ -119,7 +120,7 @@ function selectDrawables(c:Conflict,events:WarEvent[],time:number,focus:WarEvent
     const p=map.project(g.pos.slice(0,2) as LonLat)
     const collides=used.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(isSmall()?29:42))
     const local=p.x>0&&p.x<map.getContainer().clientWidth&&p.y>0&&p.y<map.getContainer().clientHeight
-    const show=item.unit_type&&(chosen||c.mode==='simulation'||(!collides&&local&&models.length<11))
+    const show=modelOf(item)&&(chosen||c.mode==='simulation'||(!collides&&local&&models.length<11))
     if(show){models.push(g);used.push(p)}
     else pins.push(item)
   }
@@ -209,7 +210,7 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
   if(options.units){
     const groups=new Map<Model,Glyph[]>()
     for(const g of models){
-      const k=clip?'drone':g.visual??g.e.model??g.e.unit_type!
+      const k=clip?'drone':g.visual??modelOf(g.e)!
       if(!groups.has(k))groups.set(k,[])
       groups.get(k)!.push(g)
     }
@@ -339,7 +340,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
   },[map,toggles.labels,toggles.borders])
   return <>
     {(c.mode==='archive'||c.mode==='simulation')&&<div className={'historical-labels'+(c.mode==='simulation'?' simulation':'')} ref={annotations}/>}
-    {tip&&!isSmall()&&<div className="unit-tip glass" style={{left:clamp(tip.x+12,12,innerWidth-246),top:clamp(tip.y-73,12,innerHeight-107)}}>{tip.e.unit_type&&<Mini kind={tip.e.model??tip.e.unit_type} size={36}/>}<div><b>{tip.e.title}</b><small>{tip.e.actor} · {dateOf(tip.e.timestamp,c.mode!=='archive')} {tip.e.precision==='minute'&&atUTC(tip.e.timestamp)}</small></div></div>}
+    {tip&&!isSmall()&&<div className="unit-tip glass" style={{left:clamp(tip.x+12,12,innerWidth-246),top:clamp(tip.y-73,12,innerHeight-107)}}>{modelOf(tip.e)&&<Mini kind={modelOf(tip.e)!} size={36}/>}<div><b>{tip.e.title}</b><small>{tip.e.actor} · {dateOf(tip.e.timestamp,c.mode!=='archive')} {tip.e.precision==='minute'&&atUTC(tip.e.timestamp)}</small></div></div>}
     {issue&&<div className="map-warning">One or more 3D layers could not be drawn.</div>}
   </>
 }

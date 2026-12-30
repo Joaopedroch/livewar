@@ -85,6 +85,22 @@ npx playwright test comparisons.pw.ts
 - Gleditsch, Nils Petter, Peter Wallensteen, Mikael Eriksson, Margareta Sollenberg and Håvard Strand (2002). Armed Conflict 1946–2001. A New Dataset. Journal of Peace Research 39(5).
 - Davies, Shawn, Therése Pettersson and Magnus Öberg (2026). [Organized violence 1989–2025, and violent political protests](https://doi.org/10.1093/jopres/xjag046). Journal of Peace Research.
 
+### Models named in a report
+
+A news record keeps its event type. When its title or summary names the equipment, the map draws that model instead of the generic one. [The rule](../shared/models.ts) checks the event type first and then whole words, in this order:
+
+| Model | Event types | Words |
+|---|---|---|
+| Humanitarian convoy | humanitarian | convoy, aid trucks |
+| Submarine | naval activity | submarine |
+| Air defence | airstrike, drone, base | air defence, surface-to-air, anti-aircraft, intercept |
+| Fortification | troop movement, change of control, fighting, base | trench, fortification, bunker, defensive line, dragon's teeth |
+| Rocket launcher | shelling, airstrike | rocket launcher, multiple rocket, MLRS, HIMARS, Grad, rocket fire or salvo |
+| Missile | airstrike | missile |
+| Smoke | airstrike, shelling, drone | smoke, blaze, on fire, burning |
+
+The first match wins, so a named weapon is drawn before the smoke it leaves. Datasets, archive packs and simulations are never reread: their labels are generic or their model is chosen by hand. The words are English, so a record whose title stays untranslated keeps the generic model. A humanitarian convoy is drawn without a red cross, red crescent or United Nations emblem, which are protected.
+
 ## Territory and cartography
 
 [VIINA 2.0](https://github.com/zhukovyuri/VIINA) by Yuri Zhukov and Natalie Ayers (2023) provides dated estimates of territorial control in Ukraine. The independent [derived database](../public/territory/ukraine.json) is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Cells are grouped, generalized and sampled by [the build script](../scripts/viina.py). Unobserved intervals hold the prior frame. Estimates imply no legal determination or recognition of a boundary.
