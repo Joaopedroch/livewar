@@ -1,13 +1,13 @@
 import {useLayoutEffect,useRef,useState,type MouseEvent,type PointerEvent,type KeyboardEvent} from 'react'
-import {ArrowRight,CalendarDays,ChevronLeft,ChevronRight,RotateCcw} from 'lucide-react'
 import {archive} from '../../shared/catalog'
 import {route} from '../../shared/routes'
 import {DAY} from '../../shared/types'
-import {coversDay,eraDate,eraDayAt,eraLayout,eraRatio,eraStart,eraTicks,parseEraDate} from '../../shared/era'
+import {coversDay,eraDayAt,eraLayout,eraRatio,eraStart,eraTicks} from '../../shared/era'
 import {clamp,dateOf,dayFloor} from '../../shared/time'
 import {store,useStore,isSmall} from '../app/store'
 import {archivePeriod,matchesConflict} from '../app/archive'
 import {useNow} from '../app/clock'
+import {DateChooser,useKeyboardDate} from './DateChooser'
 
 const span=(start:string,end?:string)=>{
   const from=start.slice(0,4),to=end?.slice(0,4)
@@ -15,98 +15,8 @@ const span=(start:string,end?:string)=>{
 }
 const wars=archive.map(c=>({...c,label:c.name+'  '+span(c.start,c.end)}))
 const byId=new Map(archive.map(c=>[c.id,c]))
+const openings=archive.slice().reverse()
 const percent=(value:number)=>value*100+'%'
-
-// Keyboard repeat can exceed the browser's history write limit. Keep the
-// globe responsive during a hold, then publish the final day on release.
-function useKeyboardDate(){
-  const pending=useRef(false)
-  const step=(e:KeyboardEvent,day:number|null)=>{
-    e.preventDefault()
-    pending.current=true
-    store().setArchiveDate(day,false)
-  }
-  const commit=()=>{
-    if(!pending.current)return
-    pending.current=false
-    store().setArchiveDate(store().archiveDate)
-  }
-  return {step,onKeyUp:commit,onBlur:commit}
-}
-
-function DateChooser({day,end}:{day:number|null;end:number}){
-  const button=useRef<HTMLButtonElement>(null),popup=useRef<HTMLFormElement>(null),field=useRef<HTMLInputElement>(null)
-  const [open,setOpen]=useState(false),[error,setError]=useState(false)
-  const setDay=useStore(s=>s.setArchiveDate)
-  const {step,...finishKey}=useKeyboardDate()
-  function dayButton(value:number){
-    return {...finishKey,onClick:()=>setDay(value),onKeyDown:(e:KeyboardEvent)=>{
-      if(e.key==='Enter')step(e,value)
-    }}
-  }
-  function pick(value:number){
-    popup.current?.hidePopover()
-    setDay(value)
-    button.current?.focus({preventScroll:true})
-  }
-  function show(){
-    const form=popup.current!,input=field.current!
-    setError(false)
-    input.value=day===null?'':eraDate(day)
-    form.showPopover()
-    input.focus({preventScroll:true});input.select()
-  }
-  useLayoutEffect(()=>{
-    const form=popup.current!
-    const place=()=>{
-      const v=window.visualViewport,b=button.current!.getBoundingClientRect()
-      const left=(v?.offsetLeft??0)+8,top=(v?.offsetTop??0)+8
-      const w=(v?.width??innerWidth)-16,h=(v?.height??innerHeight)-16
-      const width=Math.min(w,334)
-      Object.assign(form.style,{width:width+'px',maxHeight:h+'px',left:clamp(b.right-width,left,left+w-width)+'px'})
-      form.style.top=clamp(b.top-9-form.offsetHeight,top,top+h-form.offsetHeight)+'px'
-    }
-    const toggle=()=>{const visible=form.matches(':popover-open');setOpen(visible);if(visible)place()}
-    const observer=new ResizeObserver(()=>{if(form.matches(':popover-open'))place()})
-    observer.observe(form)
-    form.addEventListener('toggle',toggle)
-    window.addEventListener('resize',place)
-    window.visualViewport?.addEventListener('resize',place)
-    return ()=>{
-      observer.disconnect()
-      form.removeEventListener('toggle',toggle)
-      window.removeEventListener('resize',place)
-      window.visualViewport?.removeEventListener('resize',place)
-    }
-  },[])
-  return <div className="era-actions">
-    {day!==null&&<button type="button" className="era-reset" onClick={()=>setDay(null)} title="Show all dates"><RotateCcw size={13}/>All dates</button>}
-    <div className="era-picker">
-      {day!==null&&<button aria-label="Previous day" disabled={day<=eraStart} {...dayButton(day-DAY)}><ChevronLeft size={16}/></button>}
-      <button ref={button} className="era-date" aria-haspopup="dialog" aria-expanded={open} aria-label="Choose archive date"
-        onClick={show}><CalendarDays size={15}/>{day===null?'Pick a date':dateOf(day)}</button>
-      {day!==null&&<button aria-label="Next day" disabled={day>=end} {...dayButton(day+DAY)}><ChevronRight size={16}/></button>}
-    </div>
-    <form className="era-popup glass" popover="auto" ref={popup} role="dialog" aria-label="Choose archive date"
-      onSubmit={e=>{
-        e.preventDefault()
-        const text=field.current!.value.trim()
-        const value=parseEraDate(text.length===4?text+'-01-01':text,end)
-        if(value===null){setError(true);field.current!.select()}
-        else pick(value)
-      }}>
-      <label htmlFor="era-entry">Year or date in UTC</label>
-      <div className="era-entry">
-        <input ref={field} id="era-entry" placeholder="1944 or 1944-06-06" autoComplete="off" maxLength={10} aria-invalid={error} onChange={()=>setError(false)}/>
-        <button type="submit" className="solid">Go <ArrowRight size={14}/></button>
-      </div>
-      {error&&<p role="alert">Enter a year or YYYY-MM-DD between 1914 and today.</p>}
-      <strong>Jump to an opening date</strong>
-      {archive.slice().reverse().map(c=><button type="button" key={c.id} onClick={()=>pick(dayFloor(Date.parse(c.start)))}>
-        <span>{c.name}</span><time>{dateOf(c.start)}</time></button>)}
-    </form>
-  </div>
-}
 
 // The date cursor and the individual replay links are separate hit targets.
 export function Era(){
@@ -116,7 +26,7 @@ export function Era(){
   const [width,setWidth]=useState(0),[compact,setCompact]=useState(false)
   const [tip,setTip]=useState<number|null>(null)
   const drag=useRef<{id:number;previous:number|null}|null>(null)
-  const {step,...finishKey}=useKeyboardDate()
+  const {step,...finishKey}=useKeyboardDate(setDay)
   useLayoutEffect(()=>{
     const panel=body.current!,el=track.current!
     const measure=()=>{
@@ -188,7 +98,7 @@ export function Era(){
     <div className="era-head">
       <b>Wars since 1914</b>
       <span className="era-hint">Click or drag to explore by date</span>
-      <DateChooser day={day} end={end}/>
+      <DateChooser day={day} end={end} setDay={setDay} label="Choose archive date" range="1914 and today" openings={openings}/>
     </div>
     <div ref={track} className="era-scrub" onPointerDown={down} onPointerMove={move}
       onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={finish} onPointerLeave={()=>{if(!drag.current)setTip(null)}}>
