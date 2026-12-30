@@ -79,6 +79,13 @@ test('the pointer reads the day under it and writes one address on release',asyn
   await page.mouse.up()
   await expect(wall(page)).toHaveAttribute('aria-valuetext',/^31 Dec 2025/)
   await expect(page).toHaveURL(/date=2025-12-31$/)
+  // The marker keeps its dark outline at the right edge, so the edge does not cut it.
+  const edge=await wall(page).locator('canvas').last().evaluate((el:HTMLCanvasElement)=>{
+    const k=el.width/el.clientWidth
+    return [...el.getContext('2d')!.getImageData(el.width-1,Math.round((el.clientHeight-4)*k),1,1).data]
+  })
+  expect(edge[3]).toBeGreaterThan(0)
+  expect(edge[0]).toBeLessThan(60)
   expect(urls).toHaveLength(1)
   expect(await page.evaluate(()=>history.length)).toBe(depth)
 })

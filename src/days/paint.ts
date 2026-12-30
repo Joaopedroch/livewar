@@ -160,7 +160,9 @@ export function drawDay(c:Ink,g:Grid,day:number,hover:number|null){
     c.fillText(String(year),edge,y);above=y
   }
   const mark=(i:number)=>{
-    const x=(g.x[colOf[i]]+g.x2[colOf[i]])/2,y=center(rowOf[i])-g.line/2,w=Math.max(g.day+2,5),h=g.row+4
+    // Whole at both edges, with room for its outline.
+    const w=Math.max(g.day+2,5),h=g.row+4,y=center(rowOf[i])-g.line/2
+    const x=clamp((g.x[colOf[i]]+g.x2[colOf[i]])/2,g.left+w/2,g.width-w/2-2)
     c.fillStyle='#04070c';c.beginPath();c.roundRect(x-w/2-2,y-h/2-2,w+4,h+4,3);c.fill()
     c.fillStyle='#fff';c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,1.5);c.fill()
   }
