@@ -54,7 +54,8 @@ export function DateChooser({day,end,setDay,label,range,openings,clearable=true}
       const w=(v?.width??innerWidth)-16,h=(v?.height??innerHeight)-16
       const width=Math.min(w,334)
       Object.assign(form.style,{width:width+'px',maxHeight:h+'px',left:clamp(b.right-width,left,left+w-width)+'px'})
-      form.style.top=clamp(b.top-9-form.offsetHeight,top,top+h-form.offsetHeight)+'px'
+      const tall=form.offsetHeight,above=b.top-9-tall,below=b.bottom+9
+      form.style.top=clamp(above<top&&below+tall<=top+h?below:above,top,top+h-tall)+'px'
     }
     const toggle=()=>{const visible=form.matches(':popover-open');setOpen(visible);if(visible)place()}
     const observer=new ResizeObserver(()=>{if(form.matches(':popover-open'))place()})
