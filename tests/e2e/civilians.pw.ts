@@ -85,6 +85,12 @@ test('a replay without these records says what it leaves out',async({page})=>{
   await expect(row('Russia–Ukraine war')).toContainText('<1%')
   await expect(row('Haiti gang conflict')).toHaveCount(0)
 })
+test('an older coverage file without these records does not take the notes down',async({page})=>{
+  await page.route('**/history/coverage.json',r=>r.fulfill({json:{through:'2026-11-30',unresolved:[],archived:{}}}))
+  await open(page,'/haiti-121?t='+Date.parse('2026-06-30'))
+  await page.getByRole('button',{name:'Coverage'}).click()
+  await expect(page.getByRole('dialog')).toContainText('384 UCDP records')
+})
 test('the Haiti methods name the share, the UCDP threshold and what still sits elsewhere',async({page})=>{
   await open(page,'/haiti-121?t='+Date.parse('2026-06-30'))
   await page.getByRole('button',{name:'Coverage'}).click()

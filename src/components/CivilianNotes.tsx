@@ -8,7 +8,8 @@ type Range=[low:number,best:number,high:number]
 type Row={id:string;country:string;since:string;records:number;deaths:Range;recorded:Range;shown:boolean}
 function useRows(){
   const [rows,setRows]=useState<Row[]>([])
-  useEffect(()=>{const cancel=new AbortController();fetch('/history/coverage.json',{signal:cancel.signal}).then(r=>r.json() as Promise<{civilians:Row[]}>).then(r=>setRows(r.civilians)).catch(()=>{});return ()=>cancel.abort()},[])
+  // During a rolling deployment the previous list can still arrive, without these rows.
+  useEffect(()=>{const cancel=new AbortController();fetch('/history/coverage.json',{signal:cancel.signal}).then(r=>r.json() as Promise<{civilians?:Row[]}>).then(r=>setRows(r.civilians??[])).catch(()=>{});return ()=>cancel.abort()},[])
   return rows
 }
 const number=(n:number)=>n.toLocaleString('en-US')
