@@ -6,7 +6,7 @@ import {dateOf,atUTC} from '../../shared/time'
 import {useNow} from '../app/clock'
 import {store,useStore} from '../app/store'
 import {mapsAt} from '../../shared/territory'
-import {violenceOf} from '../../shared/violence'
+import {isAttack} from '../../shared/violence'
 import {External} from './Shared'
 import {EventIcon,eventDate} from './Details'
 import {ArchiveContext} from './ArchiveContext'
@@ -102,12 +102,12 @@ function Facts({e,compare,replay}:{e:WarEvent;compare:boolean;replay:boolean}){
   }else{
     facts.push(...reportedFigures(e))
     if(e.place&&!e.title.includes(e.place))facts.push({name:'Area',value:e.place})
-    if(violenceOf(e)==='attacks')facts.push({name:'Attributed to',value:e.actor==='Attribution pending'?'Group not identified':e.actor},{name:'UCDP type',value:'One-sided violence'})
+    if(isAttack(e))facts.push({name:'Attributed to',value:e.actor==='Attribution pending'?'Group not identified':e.actor},{name:'UCDP type',value:'One-sided violence'})
     else if(e.relations)facts.push({name:'Diplomatic ties',value:{sever:'Break',suspend:'Suspension',restore:'Restoration'}[e.relations.action]},{name:'Parties',value:e.actor+' · '+e.relations.partner})
     else if(e.actor&&e.actor!=='Attribution pending')facts.push({name:e.event_type==='statement'&&!openingEvent(e)?'Speaker':e.timeBasis==='publication'||e.timeBasis==='observation'?'Mentioned':'Party',value:e.actor})
     if(e.unit_type&&e.unit_type!=='strike'&&e.status==='simulated')facts.push({name:'Unit',value:descriptions[e.unit_type]})
     // The card describes one record. The others at this place can have other attackers.
-    if(e.weight&&e.weight>1)facts.push(violenceOf(e)==='attacks'?{name:'Other attacks here',value:e.weight-1+' within 30 days'}:{name:'Events',value:e.weight.toLocaleString('en-US')})
+    if(e.weight&&e.weight>1)facts.push(isAttack(e)?{name:'Other attacks here',value:e.weight-1+' within 30 days'}:{name:'Events',value:e.weight.toLocaleString('en-US')})
     facts.push({name:e.assessment&&replay?'Status now':'Status',value:e.id.startsWith('cnmh-')?'CNMH record':e.id.startsWith('milestone-')?'Historical milestone':names[e.status],kind:e.status==='disputed'||e.status==='corroborated'?e.status:undefined})
   }
   return <>

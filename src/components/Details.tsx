@@ -4,7 +4,7 @@ import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveS
 import {claimTabs,conciseHeadline,sourceFigures,groupedReports,reportKey,commonHeadline,reportLabel} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
 import {latestByDay} from '../../shared/daily'
-import {violenceOf} from '../../shared/violence'
+import {isAttack} from '../../shared/violence'
 import {atUTC,dateOf,editionAt} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
 import {weightedOutlook} from '../../worker/intelligence/predictions'
@@ -20,7 +20,6 @@ import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
 
-const isAttack=(e:WarEvent)=>violenceOf(e)==='attacks'
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
   if(isAttack(e))return <span className="event-icon attack"><Mark.attacks/></span>
   const Icon=e.event_type==='map_observation'?MapIcon:e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair

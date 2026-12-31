@@ -1,9 +1,7 @@
 import {IconLayer,ScatterplotLayer} from '@deck.gl/layers'
 import type {Layer} from '@deck.gl/core'
 import type {LonLat,WarEvent} from '../../../shared/types'
-import {violenceOf} from '../../../shared/violence'
 
-export const isAttack=(e:WarEvent)=>violenceOf(e)==='attacks'
 // A triangle, so the type never depends on color alone.
 const triangle={id:'attack',width:64,height:64,url:'data:image/svg+xml,'+encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path d="M32 8 58 54H6Z" fill="#b78cff" stroke="#f1e8ff" stroke-width="5" stroke-linejoin="round"/></svg>')}
