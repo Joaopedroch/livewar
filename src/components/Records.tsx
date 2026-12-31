@@ -1,5 +1,5 @@
 import {ofType,violenceOf,type Violence} from '../../shared/violence'
-import type {Conflict,WarEvent} from '../../shared/types'
+import type {Conflict} from '../../shared/types'
 import {store,useStore} from '../app/store'
 import '../styles/records.css'
 
@@ -21,8 +21,10 @@ export function RecordChoice({c}:{c:Conflict}){
     })}
   </div>
 }
-// The two rows of bars in numbers, for screen readers.
-export function RecordTable({events}:{events:WarEvent[]}){
+// The two rows of bars in numbers, for screen readers. It holds both types whatever
+// the filter shows, so a hidden type never reads as zero.
+export function RecordTable(){
+  const events=useStore(s=>s.events)
   const years=new Map<number,Record<Violence,number>>()
   for(const e of events){
     const type=violenceOf(e),year=new Date(e.timestamp).getUTCFullYear()

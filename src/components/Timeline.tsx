@@ -128,7 +128,7 @@ export function Timeline({c}:{c:Conflict}){
       </div>
     </div>
     <Chart c={c} events={events}/>
-    {!!c.attacks&&<RecordTable events={events}/>}
+    {!!c.attacks&&<RecordTable/>}
     <div className="track-ends"><button onClick={()=>{store().seek(first);if(c.mode==='monitored')store().action('home')}}>{last-first<DAY?atUTC(first)+' UTC':dateOf(first)}</button>
       {opening?<button className="flight-source" onClick={()=>store().set({section:'sources'})} title="How the Havana approach was reconstructed">
         <img alt="US" src="/flags/us.svg"/>Illustrative flight path

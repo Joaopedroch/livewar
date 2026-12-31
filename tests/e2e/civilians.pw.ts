@@ -67,6 +67,10 @@ test('the timeline has a table of the same records for screen readers',async({pa
   // Counted in the UCDP files by start year.
   await expect(page.getByRole('table',{name:'UCDP records by year'}).getByRole('row')).toHaveText(
     ['YearFightingAttacks on civilians','20244757','202582106','20265042'])
+  // A filter hides markers. It must not turn the other type into zeros.
+  await choice(page,/^Attacks on civilians/).click()
+  await expect.poll(()=>marks(page,'fighting')).toBe(0)
+  await expect(page.getByRole('table',{name:'UCDP records by year'}).getByRole('row').nth(1)).toHaveText('20244757')
 })
 test('a replay without these records says what it leaves out',async({page})=>{
   await open(page,'/sudan-civil-war-103?t='+Date.parse('2025-11-01'))
