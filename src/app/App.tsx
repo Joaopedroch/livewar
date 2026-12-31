@@ -13,6 +13,7 @@ import {Sidebar} from '../components/Catalog'
 import {Blocs} from '../components/Blocs'
 import {ForcesCompare} from '../components/Forces'
 import '../styles/forces.css'
+import {EmbedFrame} from '../components/Embed'
 import '../styles/blocs.css'
 import {store,useStore,openRoute,resizePanel,forcesPath} from './store'
 export function App(){
@@ -22,7 +23,7 @@ export function App(){
   const inClip=useStore(s=>!!s.clip)
   const page=useStore(s=>s.page),section=useStore(s=>s.section),blocs=useStore(s=>s.blocs)
   const measure=useStore(s=>s.measure),compare=useStore(s=>s.compare)
-  const eraHeight=useStore(s=>s.page==='archive'&&!s.selected?s.eraHeight:0)
+  const eraHeight=useStore(s=>s.page==='archive'&&!s.selected?s.eraHeight:0),embed=useStore(s=>s.embed)
   // The chosen blocs live in the address, so a comparison can be shared.
   useEffect(()=>{
     const url=new URL(location.href)
@@ -76,6 +77,7 @@ export function App(){
     window.addEventListener('popstate',openRoute);window.addEventListener('keydown',escape,true)
     return ()=>{window.removeEventListener('popstate',openRoute);window.removeEventListener('keydown',escape,true)}
   },[])
+  if(embed)return <main className="app embed collapsed selected"><Globe/>{chosen&&<><MapContext c={chosen}/><EmbedFrame c={chosen}/></>}</main>
   return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')+(!chosen&&page==='forces'?' browsing-forces':'')}
     style={eraHeight?{'--era-height':eraHeight+'px'} as CSSProperties:undefined}>
     <Globe/><Controls/><Sidebar/>

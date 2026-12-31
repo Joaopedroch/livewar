@@ -22,6 +22,13 @@ export const slugs:Record<string,string>={
   korea:'korean-war-207',angola:'angolan-civil-war-208',bosnia:'bosnian-war-209',strait:'orion-strait-simulation'
 }
 export const site='https://livewar.org'
+// A map without the panels, for other sites. Monitored and archived wars only.
+export const embedPath=(c:Conflict)=>'/embed'+route(c)
+export function embedded(path:string){
+  if(!path.startsWith('/embed/'))return null
+  const c=lookup(path.slice(6))
+  return c&&c.mode!=='simulation'?c:null
+}
 export const route=(c:Conflict|string)=>'/'+slugs[typeof c==='string'?c:c.id]
 export const slugIndex=new Map(allConflicts.map(c=>[route(c),c]))
 export const paths=['/','/archive','/forces',...slugIndex.keys()]

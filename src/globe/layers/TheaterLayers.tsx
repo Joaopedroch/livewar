@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import type {Map as MapGL} from 'maplibre-gl'
 import {MapLibreOverlay} from '@deck.gl/maplibre'
 import {AmbientLight,DirectionalLight,LightingEffect,type Layer,type PickingInfo} from '@deck.gl/core'
-import {PathLayer,ScatterplotLayer,GeoJsonLayer} from '@deck.gl/layers'
+import {PathLayer,ScatterplotLayer,GeoJsonLayer,IconLayer} from '@deck.gl/layers'
 import {TripsLayer} from '@deck.gl/geo-layers'
 import {ScenegraphLayer} from '@deck.gl/mesh-layers'
 import {DAY,type Model,type Conflict,type WarEvent,type Snapshot,type LonLat} from '../../../shared/types'
@@ -25,9 +25,27 @@ import {styledUnit,unitShadow} from './unitStyle'
 import {modelOf} from '../../../shared/models'
 import {havana,openingFrame,openingPhase} from '../../simulation/airOpening'
 import {clipFrame,type EventClip} from '../../simulation/eventReplay'
+import {isClaim} from '../../../shared/insight'
 
 type P=[number,number,number]
 type Color=[number,number,number,number]
+// Claims are diamonds that read by shape, as in the panel: filled when
+// corroborated, outlined when reported, half filled when disputed.
+const diamonds=new Map<string,{id:string;url:string;width:number;height:number}>()
+export function diamond(status:string,[r,g,b,a]:Color){
+  const id=status+':'+[r,g,b,a].join(',')
+  let icon=diamonds.get(id)
+  if(!icon){
+    const ink='rgba('+r+','+g+','+b+','+(a/255).toFixed(3)+')',rim='rgba(255,234,226,.85)',hollow='rgba(6,10,16,.6)'
+    const outer='M24 2 46 24 24 46 2 24Z',inner='M24 7 41 24 24 41 7 24Z'
+    const body=status==='corroborated'?'<path d="'+outer+'" fill="'+ink+'" stroke="'+rim+'" stroke-width="3"/>':
+      '<path d="'+outer+'" fill="'+rim+'"/><path d="'+inner+'" fill="'+hollow+'" stroke="'+ink+'" stroke-width="6"/>'+
+      (status==='disputed'?'<path d="M24 7 41 24 24 41Z" fill="'+ink+'"/>':'')
+    icon={id,url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">'+body+'</svg>'),width:48,height:48}
+    diamonds.set(id,icon)
+  }
+  return icon
+}
 const colors=[[74,161,255],[255,95,84],[255,202,99]] as const
 const color=(n:number|undefined,a=255):Color=>[...(colors[n??1]??colors[2]),a]
 const trailLength=29
@@ -178,7 +196,11 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
   if(options.rings&&pins.length){
     layers.push(new ScatterplotLayer<WarEvent>({id:'area-glow',data:pins,getPosition:e=>e.coordinates!,radiusUnits:'meters',getRadius:e=>(e.precisionKm??10)*1000,radiusMinPixels:8,radiusMaxPixels:28,
       getFillColor:e=>[...spot(e).slice(0,3),e.id===focus?.id?90:17] as Color,parameters:depth}))
-    layers.push(new ScatterplotLayer<WarEvent>({id:'events',data:pins,pickable:true,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:e=>e.id===focus?.id?8:3.3+Math.min(5,Math.log(e.weight??1)),stroked:true,lineWidthUnits:'pixels',getLineWidth:1.05,getLineColor:[255,230,221,202],getFillColor:spot,parameters:depth}))
+    const claims=pins.filter(isClaim),dots=pins.filter(p=>!isClaim(p))
+    const radius=(e:WarEvent)=>e.id===focus?.id?8:3.3+Math.min(5,Math.log(e.weight??1))
+    if(claims.length)layers.push(new IconLayer<WarEvent>({id:'event-claims',data:claims,pickable:true,getPosition:e=>e.coordinates!,
+      getIcon:e=>diamond(e.status,spot(e)),sizeUnits:'pixels',getSize:e=>radius(e)*2.9,updateTriggers:{getSize:focus?.id},parameters:depth}))
+    layers.push(new ScatterplotLayer<WarEvent>({id:'events',data:dots,pickable:true,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:radius,stroked:true,lineWidthUnits:'pixels',getLineWidth:1.05,getLineColor:[255,230,221,202],getFillColor:spot,parameters:depth}))
     const pulses=pins.slice(0,6).filter(p=>p.status!=='simulated'&&!nonCombat(p))
     layers.push(new ScatterplotLayer<WarEvent>({id:'event-ripples',data:pulses,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:7+22*tick,stroked:true,filled:false,lineWidthUnits:'pixels',getLineWidth:1.5,getLineColor:[255,132,79,Math.round(222*(1-tick))],parameters:depth}))
   }

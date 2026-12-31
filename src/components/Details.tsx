@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
-import {ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Map as MapIcon, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
+import {Code2,ChevronLeft, ChevronRight, PanelLeftClose, Info, ChevronDown, History, Newspaper, Map as MapIcon, Crosshair, Flag, Handshake, Activity, Radio, ArrowRight} from 'lucide-react'
 import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveState} from '../../shared/types'
 import {claimTabs,conciseHeadline,sourceFigures,groupedReports,reportKey,commonHeadline,reportLabel} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
@@ -17,9 +17,12 @@ import {modelOf} from '../../shared/models'
 import {havana,openingPhase} from '../simulation/airOpening'
 import {Countries} from './Countries'
 import {Mark} from './Records'
+import {EmbedSheet} from './Embed'
 import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
+import {Claim,FeedFilters,inPeriod} from './Feed'
+import {isClaim,spanOf,statusNames,updatedAt,age} from '../../shared/insight'
 
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
   if(isAttack(e))return <span className="event-icon attack"><Mark.attacks/></span>
@@ -137,11 +140,15 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
   const phase=useStore(s=>s.phase)
   const selected=useStore(s=>s.focus?.id??s.clip?.event.id)
   const [limit,setLimit]=useState(24)
+  const period=useStore(s=>s.period)
   const n=eventCursor(events,time),archive=c.mode==='archive'
-  const daily=c.mode==='monitored'&&!replay
+  // "All" keeps one line per UTC day. A shorter period lists every event in it.
+  const live=c.mode==='monitored'&&!replay
+  const daily=live&&period==='all'
   const days=useMemo(()=>daily?latestByDay(events,n,limit,c.attacks?isAttack:undefined):null,[events,n,limit,daily,c])
-  const display=archive?events:days?.rows??events.slice(Math.max(0,n-limit),n).reverse()
-  const more=days?.more??(n>limit)
+  const recent=useMemo(()=>live&&!daily?inPeriod(events.slice(0,n),time,spanOf(period)).reverse():null,[events,n,time,period,live,daily])
+  const display=archive?events:days?.rows??recent?.slice(0,limit)??events.slice(Math.max(0,n-limit),n).reverse()
+  const more=days?.more??(recent?recent.length>limit:n>limit)
   const current=useRef<HTMLButtonElement>(null)
   useEffect(()=>{
     if(!archive||phase!=='ready')return
@@ -164,11 +171,12 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
   return <div className="activity" data-group={daily?'utc-day':'event'}>
     <div className="row-between activity-head"><h2 title={daily?c.attacks?'Latest development of each type per UTC day':'Latest development per UTC day':undefined}>{archive?'Campaign events':replay?'Events to this point':c.mode==='simulation'?'Simulation log':'Latest events'}</h2>
       <button className="link" onClick={()=>store().set({section:'sources'})}>{archive?'Sources':replay?'Coverage':c.mode==='simulation'?'5 min cycle':'Data notes'}<Info size={13}/></button></div>
-    {!display.length&&<p className="inner-note">No events recorded by this date.{events[0]&&<><br/><button className="link" onClick={()=>store().seek(events[0].timestamp)}>Go to {dateOf(events[0].timestamp)} <ArrowRight size={14}/></button></>}</p>}
+    {!display.length&&recent&&<p className="inner-note">No events in this period.</p>}
+    {!display.length&&!recent&&<p className="inner-note">No events recorded by this date.{events[0]&&<><br/><button className="link" onClick={()=>store().seek(events[0].timestamp)}>Go to {dateOf(events[0].timestamp)} <ArrowRight size={14}/></button></>}</p>}
     {display.map((e,i)=><button key={e.id} ref={archive&&i===n-1?current:null} className={'event-row '+(selected===e.id||archive&&i===n-1?'current ':'')+(archive&&i>=n?'future':'')}
       onClick={()=>{if(archive||c.mode==='simulation')store().seek(e.timestamp);store().showEvent(e)}}>
       <EventIcon e={e}/>
-      <span className="event-text"><small>{eventDate(e)}</small><b>{conciseHeadline(e.title)}</b><span>{e.actor==='Attribution pending'?isAttack(e)?'Group not identified':e.source:isAttack(e)?'Attributed to '+e.actor:e.actor}{!replay&&e.status==='disputed'&&<em className="challenge"> · Disputed</em>}{!replay&&e.status==='corroborated'&&<em> · Corroborated</em>}</span></span>
+      <span className="event-text"><small>{eventDate(e)}</small><b>{conciseHeadline(e.title)}</b><span>{!replay&&isClaim(e)&&<em className={'status-mark'+(e.status==='disputed'?' challenge':'')}><Claim kind={e.status} size={9}/>{statusNames[e.status]}</em>}{!replay&&isClaim(e)&&' · '}{e.actor==='Attribution pending'?isAttack(e)?'Group not identified':e.source:isAttack(e)?'Attributed to '+e.actor:e.actor}</span></span>
       <ChevronRight size={14}/>
     </button>)}
     {!archive&&more&&<button className="load-more" onClick={()=>setLimit(l=>l+30)}>{daily?'Earlier days':'Earlier events'}<ChevronDown size={14}/></button>}
@@ -204,6 +212,7 @@ function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:W
       {headingVisible&&<b className="shared-headline" dir="auto">{heading}</b>}
       <span>{reportLabel(a,related.length)}</span>
       <small>{a.observedUpdate?'Seen ':''}{dateOf(at,true)} · {atUTC(at)}</small><ChevronDown size={13}/>
+      {updatedAt(a)&&<small className="revised-tag" title={'First published '+dateOf(a.published,true)+' · '+atUTC(a.published)+' UTC'}>{a.observedUpdate?'Headline changed':'Updated'} {age(a.published,updatedAt(a)!).replace(' ago','')} later</small>}
     </summary>
       {grouped&&<External className="group-lead" url={a.url}><span dir="auto">{repeatsHeading(a)?'Read on '+a.source:a.title}</span></External>}
       <dl className="fact-table">
@@ -223,16 +232,22 @@ function Report({a,related,events}:{a:NewsArticle;related:NewsArticle[];events:W
   </article>
 }
 function Reports({live,c}:{live?:LiveState;c:Conflict}){
-  const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24)
+  const [filter,setFilter]=useState('All perspectives'),[limit,setLimit]=useState(24),[changed,setChanged]=useState(false)
   const host=useRef<HTMLDivElement>(null)
   const articles=live?.articles??[]
-  const filtered=useMemo(()=>groupedReports(articles,filter),[articles,filter])
+  const grouped=useMemo(()=>groupedReports(articles,filter),[articles,filter])
+  // Stories their publishers changed after first publishing them.
+  const updated=grouped.filter(g=>[g.lead,...g.related].some(a=>updatedAt(a)))
+  const filtered=changed?updated:grouped
   return <div ref={host} className="reports">
     <div className="row-between"><h2>News reports</h2><button className="link" onClick={()=>store().set({section:'coverage'})}>Source coverage <ChevronRight size={13}/></button></div>
     <p>{c.mode==='simulation'?'Simulated reports':live?.lastCheck?'Checked '+dateOf(live.lastCheck,true)+' · '+atUTC(live.lastCheck)+' UTC':'Awaiting first check'}</p>
     {articles.length>0&&<SearchSelect className="select-field" label="Report perspective" value={filter}
       search="Search perspectives" options={optionsOf(['All perspectives',...new Set(articles.map(a=>a.perspective))])}
       onChange={value=>{setFilter(value);setLimit(24);host.current?.closest('.detail-scroll')?.scrollTo(0,0)}}/>}
+    {articles.length>0&&c.mode==='monitored'&&<button className="changed-toggle" aria-pressed={changed} onClick={()=>{setChanged(!changed);setLimit(24)}}
+      title="Reports whose publisher changed the story or its headline after first publishing it. Both times stay on the report.">
+      <span>Changed after publication</span><b>{updated.length}</b></button>}
     {!filtered.length&&<div className="away"><Newspaper size={23}/><h3>No matching reports yet</h3></div>}
     {filtered.slice(0,limit).map(({lead,related})=><Report a={lead} related={related} events={live?.events??[]} key={reportKey(lead)}/>)}
     {filtered.length>limit&&<button className="load-more" onClick={()=>setLimit(l=>l+24)}>Earlier articles<ChevronDown size={14}/></button>}
@@ -265,7 +280,7 @@ export function Details({c}:{c:Conflict}){
   const logged=useStore(s=>s.live[c.id])
   const reading=useStore(s=>s.readings[c.id])
   const sim=c.mode==='simulation',archive=c.mode==='archive'
-  const events=useEvents()
+  const events=useEvents(),everything=useEvents(true)
   const opening=!replay&&c.id==='cuba'?events.find(e=>e.id==='cuba-onset'&&e.timestamp<=time):undefined
   const currentTick=Math.floor(now/300000)*300000
   const live=useMemo<LiveState|undefined>(()=>{
@@ -274,7 +289,7 @@ export function Details({c}:{c:Conflict}){
     const reading=measure(c,records,articles,currentTick)
     return {events:records.slice(-72),articles:articles.slice(0,144),reading,lastCheck:currentTick,seq:currentTick,outlook:weightedOutlook(c,reading,records,articles,currentTick)??undefined}
   },[sim,c,currentTick,logged])
-  const panel=useStore(s=>s.panel)
+  const panel=useStore(s=>s.panel),[embedding,setEmbedding]=useState(false)
   const content=useRef<HTMLDivElement>(null)
   useEffect(()=>{if(c.mode!=='archive')content.current?.scrollTo(0,0)},[panel,replay,c])
   const anchor=c.history?.regional?'Marquetalia · ':c.history||c.basis==='UCDP episode threshold'?'Tracked episode · ':'Since '
@@ -282,8 +297,10 @@ export function Details({c}:{c:Conflict}){
   return <>
     <div className="detail-top row-between">
       <button className="back" onClick={()=>store().select(null)}><ChevronLeft size={17}/>{backToArchive?'Archive':'All conflicts'}</button>
-      <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true,expanded:false})}><PanelLeftClose size={18}/></button>
+      <span className="detail-actions">{!sim&&<button className="plain-btn" title="Embed this map on another site" aria-label="Embed this map" onClick={()=>setEmbedding(true)}><Code2 size={18}/></button>}
+      <button className="plain-btn" title="Collapse panel" aria-label="Collapse panel" onClick={()=>store().set({collapsed:true,expanded:false})}><PanelLeftClose size={18}/></button></span>
     </div>
+    {embedding&&<EmbedSheet c={c} close={()=>setEmbedding(false)}/>}
     <div className="identity"><Flags c={c}/><div><h1>{c.name}</h1><p>{c.history?.regional&&replay?'Armed groups and state forces':c.parties.join(' · ')}</p></div></div>
     <div className="clock-area">
       <button className="anchor" onClick={()=>store().set({section:'sources'})} title={c.basis+' · See date precision'}>{replay&&!archive?<><History size={13}/>Replay · {dateOf(time)}</>:header}<Info size={13}/></button>
@@ -304,6 +321,7 @@ export function Details({c}:{c:Conflict}){
         {sim&&<SimulationChapter time={time} replay={replay}/>}
         {replay&&!sim&&<Chapter c={c} time={time}/>}
         {!replay&&(c.emerging&&!reading?.coverage?<p className="inner-note">Waiting for the first news assessment.</p>:live?.reading||reading?<Gauge r={live?.reading??reading} training={sim}/>:null)}
+        {c.mode==='monitored'&&!replay&&everything.length>0&&<FeedFilters all={everything} time={time}/>}
         <EventRows c={c} events={events} time={time} replay={replay}/>
       </>:panel==='countries'?<Countries c={c}/>:panel==='reports'?<Reports c={c} live={live}/>:<Scenarios live={live}/>}
     </div>

@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef} from 'react'
+import type {StatusKind} from '../../shared/insight'
 import {useStore,store} from '../app/store'
 import {ofType} from '../../shared/violence'
 import {havana,openingEvent,reconcileOpening} from './airOpening'
@@ -33,13 +34,15 @@ export function useTheater(){
   },[c,ready,events,updates])
   useEffect(()=>advanceRealOrReplay(),[])
 }
-export function useEvents(){
-  const events=useStore(s=>s.events),view=useStore(s=>s.view),only=useStore(s=>s.only)
+export function useEvents(all=false){
+  const events=useStore(s=>s.events),view=useStore(s=>s.view),hide=useStore(s=>s.hide),only=useStore(s=>s.only)
   // A stale Worker or an old D1 sample cannot introduce a second storyline.
   const updates=useStore(s=>s.selected&&s.selected.mode!=='simulation'?s.live[s.selected.id]?.events:undefined)
   return useMemo(()=>{
     const combined=merged(events,updates)
     const list=combined[0]?.conflictId==='cuba'?reconcileOpening(combined):combined
-    return ofType(view==='all'?list:list.filter(e=>!e.theater||e.theater===view),only)
-  },[events,updates,view,only])
+    // Status chips hide claims of that status everywhere: list, map and timeline.
+    const shown=hide.length&&!all?list.filter(e=>!hide.includes(e.status as StatusKind)):list
+    return ofType(view==='all'?shown:shown.filter(e=>!e.theater||e.theater===view),only)
+  },[events,updates,view,hide,all,only])
 }

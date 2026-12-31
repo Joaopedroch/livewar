@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {ChevronDown,History,X} from 'lucide-react'
+import {ChevronDown,History,X,Share2} from 'lucide-react'
 import {type Conflict,type WarEvent,descriptions,type EvidencePage} from '../../shared/types'
 import {claimTabs,conciseHeadline,havanaClaims,reportedFigures,type Fact} from '../../shared/briefing'
 import {dateOf,atUTC} from '../../shared/time'
@@ -13,6 +13,8 @@ import {ArchiveContext} from './ArchiveContext'
 import {RecordChoice} from './Records'
 import {openingEvent} from '../simulation/airOpening'
 import {droneEvent} from '../simulation/eventReplay'
+import {useEvents} from '../simulation/hooks'
+import {ShareCard} from './ShareCard'
 
 const names={dataset:'UCDP GED',candidate:'UCDP candidate',reported:'Reported',disputed:'Disputed',corroborated:'Corroborated',reconstruction:'Reconstruction',simulated:'Simulation'}
 function Compare({e}:{e:WarEvent}){
@@ -115,8 +117,9 @@ function Facts({e,compare,replay}:{e:WarEvent;compare:boolean;replay:boolean}){
     {claim?.sides&&<div className="claim-sides">{claim.sides.map(s=><div key={s.flag}><b><img alt="" src={'/flags/'+s.flag+'.svg'}/>{s.party}</b><p>{s.account}</p></div>)}</div>}
   </>
 }
-function Focus({e}:{e:WarEvent}){
+function Focus({e,c}:{e:WarEvent;c:Conflict}){
   const replay=useStore(s=>s.replay)
+  const [sharing,setSharing]=useState(false)
   const isTrack=e.status==='simulated'&&!e.id.startsWith('mock-')
   const compare=!replay&&!!havanaClaims[e.id]
   const card=useRef<HTMLElement>(null)
@@ -147,7 +150,9 @@ function Focus({e}:{e:WarEvent}){
       {e.status==='simulated'&&!isTrack&&!droneEvent(e)?
         <button className="link" onClick={()=>{store().seek(e.timestamp,true);store().action('home')}}><History size={14}/>Play from here</button>:
         (openingEvent(e)||droneEvent(e)||!isTrack&&!replay)&&<button className="link" aria-label="Replay from this event" title={openingEvent(e)?'Replay the approach to Havana':droneEvent(e)?'Replay drone approach':'Replay from this event'} onClick={()=>store().replayEvent(e)}><History size={14}/>Replay</button>}
+      {!isTrack&&c.mode!=='simulation'&&<button className="link" aria-label="Share this event" title="Image and link for this event" onClick={()=>setSharing(true)}><Share2 size={14}/>Share</button>}
     </div>
+    {sharing&&<ShareCard c={c} e={e} close={()=>setSharing(false)}/>}
   </section>
 }
 export function MapContext({c}:{c:Conflict}){
@@ -156,6 +161,14 @@ export function MapContext({c}:{c:Conflict}){
   const now=useNow(),view=useStore(s=>s.view)
   const current=mapsAt(frames,replay?time:now,view)
   const frame=current[0]
+  // A shared link names one event. Open its card once the event has loaded.
+  const all=useEvents(true),linked=useRef(new URLSearchParams(location.search).get('event'))
+  useEffect(()=>{
+    const id=linked.current
+    if(!id||c.id==='cuba')return
+    const e=all.find(x=>x.id===id)
+    if(e){linked.current=null;store().showEvent(e)}
+  },[all,c.id])
   const groups=new Map(current.flatMap(f=>f.data.features.map(g=>[g.properties.side,g.properties.label] as const)))
   return <>
     <RecordChoice c={c}/>
@@ -164,6 +177,6 @@ export function MapContext({c}:{c:Conflict}){
       {[...groups].sort(([a],[b])=>(a===-1?3:a)-(b===-1?3:b)).map(([side,label])=><span key={side} className={side===-1?'front-key':''}><i className={'group-'+side}/>{side===-1&&!c.views?'Frontline':c.id==='ukraine'&&side===0?'Ukraine':label}</span>)}
       <small>{c.id==='ukraine'?'VIINA · ':''}{current.length>1&&current.at(-1)!.timestamp!==frame.timestamp?dateOf(current.at(-1)!.timestamp)+' – ':''}{dateOf(frame.timestamp)}</small>
     </button>}
-    {focus&&<Focus key={focus.id} e={focus}/>}
+    {focus&&<Focus key={focus.id} e={focus} c={c}/>}
   </>
 }

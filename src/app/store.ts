@@ -1,7 +1,7 @@
 import {create} from 'zustand'
 import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
 import {havana,openingEvent} from '../simulation/airOpening'
-import {lookup,route,formPaths} from '../../shared/routes'
+import {lookup,route,formPaths,embedded} from '../../shared/routes'
 import {parseBlocs,pickBloc} from '../../shared/blocs'
 import {parseForces,pickCountry,forcesQuery,type ForceFact,type Measure} from '../../shared/forces'
 import {archive,monitored} from '../../shared/catalog'
@@ -10,6 +10,7 @@ import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/ty
 import type {Violence} from '../../shared/violence'
 import {baseline} from '../../worker/intelligence/escalation'
 import {clamp} from '../../shared/time'
+import type {StatusKind,Period} from '../../shared/insight'
 import {pairForMap,replayPath,type ReplayAtlas,type Comparison} from '../simulation/comparison'
 export const isSmall=()=>window.matchMedia('(max-width: 760px)').matches
 const shortScreen=()=>window.matchMedia('(max-height: 590px)').matches
@@ -27,6 +28,7 @@ type Action='zoomIn'|'zoomOut'|'campaign'|'locate'|'home'|'north'|'focus'|'clip'
 interface Store{
   selected:Conflict|null; page:Page; panel:Panel; collapsed:boolean; expanded:boolean; hovered:string|null; query:string
   archiveDate:number|null; setArchiveDate:(day:number|null,write?:boolean)=>void; eraHeight:number
+  hide:StatusKind[]; period:Period; embed:boolean
   section:Section; blocs:string[]; toggleBloc:(id:string)=>void
   measure:Measure; compare:string[]; toggleCompare:(code:string)=>void; forces:ForceFact[]|'failed'|null; loadForces:()=>void
   toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
@@ -41,7 +43,7 @@ interface Store{
 let loadingForces=false
 export const useStore=create<Store>((set,get)=>({
   measure:'spending',compare:[],forces:null,
-  selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
+  selected:null,hide:[],period:'all',embed:false,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],only:null,snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   archiveDate:null,eraHeight:0,
@@ -101,7 +103,7 @@ export const useStore=create<Store>((set,get)=>({
     const now=Date.now(),start=c?Date.parse(c.start):now,finish=c?.end?Date.parse(c.end):now
     const time=replay?clamp(at??start,start,finish):now
     const view=write?'all':c?.views?.find(v=>v.id===new URLSearchParams(location.search).get('view'))?.id??'all'
-    set({selected:c,page,view,only:null,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
+    set({selected:c,hide:[],period:'all',page,view,only:null,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
       archiveDate,query:write&&page==='archive'?s.query:'',focus:null,clip:null,playing:playDemo,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
     if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?archivePath(archiveDate):page==='forces'?forcesPath():'/')
   },
@@ -148,6 +150,13 @@ export const store=useStore.getState
 export function openRoute(){
   const legacy=location.hash.startsWith('#/')
   const url=legacy?new URL(location.hash.slice(1),location.origin):new URL(location.href)
+  const framed=embedded(url.pathname.replace(/\/+$/,''))
+  if(framed){
+    // The embed keeps its own address. The page around it owns the history.
+    store().select(framed,undefined,false)
+    store().set({embed:true,collapsed:true})
+    return
+  }
   const path=url.pathname.replace(/\/+$/,'')||'/'
   const c=lookup(path)??null
   const archiveDate=path==='/archive'?parseEraDate(url.searchParams.get('date')):null
