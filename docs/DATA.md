@@ -22,9 +22,9 @@ Run `python3 scripts/colombia.py` to refresh the regional section of the existin
 
 ## Attacks on civilians
 
-UCDP splits its records into state-based conflict, non-state conflict and one-sided violence (`type_of_violence` 1, 2 and 3). [One-sided violence](https://www.uu.se/en/department/peace-and-conflict-research/research/ucdp/ucdp-definitions) is the deliberate use of armed force against civilians by a government or a formally organized group. The final data include a group once it causes at least 25 such deaths in a year. The replays show it as attacks on civilians, and only the Haiti replay includes it so far. Its 205 records join 179 records of fighting. The other 35 replays built on UCDP leave these records out.
+UCDP splits its records into state-based conflict, non-state conflict and one-sided violence (`type_of_violence` 1, 2 and 3). [One-sided violence](https://www.uu.se/en/department/peace-and-conflict-research/research/ucdp/ucdp-definitions) is the deliberate use of armed force against civilians by a government or a formally organized group. UCDP excludes extrajudicial killings in government facilities. The final data include a group once it causes at least 25 such deaths in a year. The replays show it as attacks on civilians, and only the Haiti replay includes it so far. Its 205 records join 179 records of fighting. The other 35 replays built on UCDP leave these records out.
 
-The share of deaths this hides varies by country. [coverage.json](../public/history/coverage.json) lists it for each replay, and the Coverage panel shows the same figures. Each share divides the deaths in attacks on civilians by all deaths UCDP records in the country over the replay dates, once for each UCDP estimate.
+The share of deaths this hides varies by country. [coverage.json](../public/history/coverage.json) lists it for each replay, and the Coverage panel shows the same figures. Each share divides the deaths in attacks on civilians by all deaths UCDP records in the country from the date shown, once for each UCDP estimate.
 
 | Country | Records | Deaths, best (low–high) | Low | Best | High |
 | --- | --- | --- | --- | --- | --- |
@@ -39,9 +39,10 @@ The share of deaths this hides varies by country. [coverage.json](../public/hist
 - Two records from El Fasher that begin on 25 October 2025 hold 56,678 of the 68,153 deaths in Sudan. One has a low estimate of zero. Without them the share is 24–25%.
 - 19,880 of the 20,017 deaths in Iran date from January 2026, in records that name the Government of Iran as the attacker. UCDP does not link attacks on civilians to a conflict, so every count covers the whole country.
 - These are not all civilian deaths. Civilians killed in fighting stay in the fighting records. [Broache, Cronin-Furman, Lake and Yu (2025)](https://doi.org/10.1093/jogss/ogaf013) find that UCDP tends to code civilians killed by governments as battle deaths.
-- The 2026 records are provisional. UCDP includes them [regardless of the threshold](https://ucdp.uu.se/downloads/candidateged/ucdp-candidate-codebook1.5.pdf) and may recode them. It has not marked 21 of the records in Haiti as clear yet.
-- 38 of the 205 records in Haiti cover two to three months, 37 of them from reports by the UN office in Haiti (BINUH). They sit on the first day of their period, like the long fighting records.
-- 27 records in Haiti stay outside the replay: 10 of fighting between gangs and 17 against a group UCDP has not coded. They hold 153 deaths.
+- The 2026 records are provisional. UCDP includes them [regardless of the threshold](https://ucdp.uu.se/downloads/candidateged/ucdp-candidate-codebook1.5.pdf) and may recode them. It has not marked 21 of the records in Haiti as clear yet. In 4 of those the type of violence is still open, and in 2 the group named is only the most probable attacker.
+- 38 of the 205 records in Haiti cover two to three months, 37 of them from reports by the UN office in Haiti (BINUH). They sit on the first day of their period, like the long fighting records, so 1 July 2025 alone holds 11 of them.
+- 27 records in Haiti stay outside the replay: 10 of fighting between gangs and 17 of government fighting that UCDP has not assigned to a conflict yet. They hold 153 deaths.
+- The Haiti replay opens on 29 February 2024, but its UCDP records start on 6 March, the date of the UCDP episode threshold. Five records of fighting and one attack on civilians before that date stay outside.
 
 Each record keeps the UCDP type in the pack, in a separate `attacks` list with the same columns as `rows` and the type last. It never comes from a headline. The `trend`, `mentions` and `types` arrays in the catalog count fighting only, so attacks on civilians do not change the escalation baseline or the sparklines.
 
