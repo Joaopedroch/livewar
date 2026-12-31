@@ -20,6 +20,33 @@ The replay begins at the [Marquetalia operation](https://www.govinfo.gov/content
 
 Run `python3 scripts/colombia.py` to refresh the regional section of the existing pack. The full catalog build also calls it. Remove the local `work/coverage/colombia-early.json` cache to refetch the public records.
 
+## Attacks on civilians
+
+UCDP splits its records into state-based conflict, non-state conflict and one-sided violence (`type_of_violence` 1, 2 and 3). [One-sided violence](https://www.uu.se/en/department/peace-and-conflict-research/research/ucdp/ucdp-definitions) is the deliberate use of armed force against civilians by a government or a formally organized group. The final data include a group once it causes at least 25 such deaths in a year. The replays show it as attacks on civilians, and only the Haiti replay includes it so far. Its 205 records join 179 records of fighting. The other 35 replays built on UCDP leave these records out.
+
+The share of deaths this hides varies by country. [coverage.json](../public/history/coverage.json) lists it for each replay, and the Coverage panel shows the same figures. Each share divides the deaths in attacks on civilians by all deaths UCDP records in the country over the replay dates, once for each UCDP estimate.
+
+| Country | Records | Deaths, best (low–high) | Low | Best | High |
+| --- | --- | --- | --- | --- | --- |
+| Sudan, since 15 April 2023 | 602 | 68,153 (13,717–84,972) | 29.3% | 66.6% | 67.3% |
+| DR Congo, since 8 August 2016 | 4,359 | 23,491 (21,168–26,666) | 47.8% | 47.7% | 31.7% |
+| Iran, since 15 December 2023 | 59 | 20,017 (20,008–20,017) | 79.7% | 79.3% | 79.0% |
+| Mozambique, since 7 August 2019 | 766 | 2,983 (2,496–3,485) | 53.2% | 46.7% | 42.8% |
+| Thailand, since 27 October 2003 | 1,458 | 1,948 (1,921–2,042) | 46.8% | 46.0% | 46.4% |
+| Haiti, since 6 March 2024 (included) | 205 | 2,360 (2,264–2,422) | 57.4% | 55.8% | 53.5% |
+| Ukraine, since 24 February 2022 | 246 | 1,511 (736–2,175) | 0.2% | 0.3% | 0.3% |
+
+- Two records from El Fasher that begin on 25 October 2025 hold 56,678 of the 68,153 deaths in Sudan. One has a low estimate of zero. Without them the share is 24–25%.
+- 19,880 of the 20,017 deaths in Iran date from January 2026, in records that name the Government of Iran as the attacker. UCDP does not link attacks on civilians to a conflict, so every count covers the whole country.
+- These are not all civilian deaths. Civilians killed in fighting stay in the fighting records. [Broache, Cronin-Furman, Lake and Yu (2025)](https://doi.org/10.1093/jogss/ogaf013) find that UCDP tends to code civilians killed by governments as battle deaths.
+- The 2026 records are provisional. UCDP includes them [regardless of the threshold](https://ucdp.uu.se/downloads/candidateged/ucdp-candidate-codebook1.5.pdf) and may recode them. It has not marked 21 of the records in Haiti as clear yet.
+- 38 of the 205 records in Haiti cover two to three months, 37 of them from reports by the UN office in Haiti (BINUH). They sit on the first day of their period, like the long fighting records.
+- 27 records in Haiti stay outside the replay: 10 of fighting between gangs and 17 against a group UCDP has not coded. They hold 153 deaths.
+
+Each record keeps the UCDP type in the pack, in a separate `attacks` list with the same columns as `rows` and the type last. It never comes from a headline. The `trend`, `mentions` and `types` arrays in the catalog count fighting only, so attacks on civilians do not change the escalation baseline or the sparklines.
+
+To add a country, append `@` and its UCDP name to the conflict IDs in [theaters.tsv](../data/conflicts/theaters.tsv), for example `309,@Sudan`. Then run `python3 scripts/catalog.py` and raise the pack edition as described in [DEPLOYMENT.md](DEPLOYMENT.md). Ukraine is the one replay that also has a territorial key in the corner where this filter sits, so it needs a layout for both first.
+
 ## Historical maps
 
 The [archive expansion plan](ARCHIVE-IMPORT.md) lists potential additions and their source coverage separately from the published replays.
