@@ -41,6 +41,8 @@ export const blocById=new Map(blocs.map(b=>[b.id,b]))
 export const membersOf=(bloc:Bloc,year=new Date(bloc.checked).getUTCFullYear())=>
   bloc.members.filter(m=>(m.from??0)<=year&&(m.to===undefined||year<m.to)).map(m=>m.code)
 export const blocsOf=(code:string)=>blocs.filter(b=>membersOf(b).includes(code))
+// A bloc's note, where it changes what membership means for this country.
+export const memberNote=(bloc:Bloc,code:string)=>bloc.id==='au'||(bloc.id==='oas'&&code==='cu')?bloc.note:undefined
 // States named as parties in a conflict's own party list, which the conflict panel
 // shows and the conflict's source supports. A flag on the list is not evidence of
 // taking part, and armed groups or unnamed forces ("Federal forces") are not states.
