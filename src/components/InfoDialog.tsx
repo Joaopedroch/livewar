@@ -99,7 +99,7 @@ function Methods(){
         <p>Locations are approximate. Only simulations and historical reconstructions show illustrative routes. Follow local emergency warnings.</p>
       </details>
       <details className="method"><summary>Escalation and outlook</summary>
-        <p>The 0–100 score combines kinetic reports (50%), news velocity (30%) and rhetoric (20%). It compares the last 72 hours with the previous 72. Repeated headlines are grouped. Each reporting perspective has equal weight for tone.</p>
+        <p>The 0–100 score combines kinetic reports (50%), news velocity (30%) and rhetoric (20%). It compares the last 72 hours with the previous 72. Repeated headlines are grouped. GDELT events appear on the map but do not count as kinetic reports. The score can read low where press coverage is thin. Each reporting perspective has equal weight for tone.</p>
         <p>Sparse coverage gives more weight to the historical baseline of 30-day UCDP event counts (64%) and source mentions (36%). Thresholds are 30 for elevated, 55 for high and 80 for critical.</p>
         <p>The baseline and the sparklines count UCDP records of fighting only. Attacks on civilians do not change them.</p>
         <p>Outlook percentages are speculative weights for the next 72 hours. Each estimate lists its sources and method.</p>

@@ -192,7 +192,7 @@ The [briefing](../shared/briefing.ts) shows explicit counts and qualifiers such 
 
 The [indicator model](../worker/intelligence/predictions.ts) samples up to 100 distinct recent headlines from the previous seven days. The numbers add to 100 and describe relative scenario weights. Headlines with broken ties and failed talks are excluded from positive negotiation signals. Citations link to matching reports when available. Model-generated scenarios are labeled separately.
 
-GDELT event exports are secondary signals. ACLED access requires separately approved credentials and appropriate publication rights. Structured data does not independently confirm an underlying news article. Source checks, extracted events, and forecasts have separate timestamps.
+GDELT event exports are secondary signals. Their events appear on the map, but the kinetic part of the escalation index leaves them out. In a sample of 200 taken on 30 December 2026 and judged by one AI model, 19 were separate acts of combat, 56 repeated an event that press reports already count, 17 repeated another GDELT event, 95 were not combat and 13 could not be checked. The index can read low where press coverage is thin. ACLED access requires separately approved credentials and appropriate publication rights. Structured data does not independently confirm an underlying news article. Source checks, extracted events, and forecasts have separate timestamps.
 
 ## Brand credit
 

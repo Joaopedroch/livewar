@@ -30,7 +30,9 @@ export function measure(c:Conflict,events:WarEvent[],articles:NewsArticle[],now:
   for(const a of recent){let g=groups.get(a.perspective)??[];g.push(a.rhetoric);groups.set(a.perspective,g)}
   const feelings=[...groups.values()].map(s=>sum(s)/s.length)
   const rhetoric=feelings.length?Math.round(sum(feelings)/feelings.length):null
-  const kineticEvents=events.filter(e=>e.timestamp<=now && e.timestamp>now-2*window && !['diplomatic_shift','humanitarian','ceasefire','base','statement'].includes(e.event_type))
+  // Most GDELT events repeat another event or are not combat. A press report of
+  // the same fact almost always gets its own record, and counts there.
+  const kineticEvents=events.filter(e=>e.source!=='GDELT 2.0' && e.timestamp<=now && e.timestamp>now-2*window && !['diplomatic_shift','humanitarian','ceasefire','base','statement'].includes(e.event_type))
   const k=kineticEvents.filter(e=>now-e.timestamp<=window).length
   const seed=baseline(c)
   if(!news.length&&!kineticEvents.length)return seed
