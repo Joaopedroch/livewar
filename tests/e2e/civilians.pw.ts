@@ -68,6 +68,32 @@ test('the timeline has a table of the same records for screen readers',async({pa
   await expect(page.getByRole('table',{name:'UCDP records by year'}).getByRole('row')).toHaveText(
     ['YearFightingAttacks on civilians','20244757','202582106','20265042'])
 })
+test('a replay without these records says what it leaves out',async({page})=>{
+  await open(page,'/sudan-civil-war-103?t='+Date.parse('2025-11-01'))
+  await expect(page.getByRole('group',{name:'Records shown'})).toHaveCount(0)
+  await page.getByRole('button',{name:'Coverage'}).click()
+  const dialog=page.getByRole('dialog')
+  await expect(dialog).toContainText('602 attacks on civilians in Sudan')
+  // Best, low and high estimates from the UCDP files, never the best alone.
+  await expect(dialog).toContainText('68,153 deaths (13,717 to 84,972)')
+  await expect(dialog).toContainText('29–67%')
+  await page.getByRole('button',{name:'Coverage',exact:true}).last().click()
+  await dialog.getByText('What each replay leaves out').click()
+  const row=(name:string)=>dialog.locator('.source-row').filter({hasText:name})
+  await expect(row('Sudan civil war')).toContainText('29–67%')
+  await expect(row('Eastern DR Congo')).toContainText('32–48%')
+  await expect(row('Russia–Ukraine war')).toContainText('<1%')
+  await expect(row('Haiti gang conflict')).toHaveCount(0)
+})
+test('the Haiti methods name the share, the UCDP threshold and what still sits elsewhere',async({page})=>{
+  await open(page,'/haiti-121?t='+Date.parse('2026-06-30'))
+  await page.getByRole('button',{name:'Coverage'}).click()
+  const dialog=page.getByRole('dialog')
+  await expect(dialog).toContainText('205 of the 384 records are attacks on civilians')
+  await expect(dialog).toContainText('54–57%')
+  await expect(dialog).toContainText('at least 25 such deaths in a year')
+  await expect(dialog).toContainText('Civilians killed in fighting stay in the fighting records')
+})
 for(const width of [320,390])test('the choice fits a '+width+' px phone and answers to touch size',async({page})=>{
   await page.setViewportSize({width,height:720})
   await open(page,'/haiti-121?t='+Date.parse('2026-06-30'))
