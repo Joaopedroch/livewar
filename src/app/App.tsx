@@ -11,25 +11,36 @@ import {MapContext} from '../components/MapContext'
 import {InfoDialog} from '../components/InfoDialog'
 import {Sidebar} from '../components/Catalog'
 import {Blocs} from '../components/Blocs'
+import {ForcesCompare} from '../components/Forces'
+import '../styles/forces.css'
 import '../styles/blocs.css'
-import {store,useStore,openRoute,resizePanel} from './store'
+import {store,useStore,openRoute,resizePanel,forcesPath} from './store'
 export function App(){
   useTheater()
   useLive()
   const collapsed=useStore(s=>s.collapsed),chosen=useStore(s=>s.selected),replay=useStore(s=>s.replay)
   const inClip=useStore(s=>!!s.clip)
   const page=useStore(s=>s.page),section=useStore(s=>s.section),blocs=useStore(s=>s.blocs)
+  const measure=useStore(s=>s.measure),compare=useStore(s=>s.compare)
   const eraHeight=useStore(s=>s.page==='archive'&&!s.selected?s.eraHeight:0)
   // The chosen blocs live in the address, so a comparison can be shared.
   useEffect(()=>{
     const url=new URL(location.href)
+    if(!chosen&&page==='forces')return
     if(blocs.length&&!chosen&&page==='active')url.searchParams.set('blocs',blocs.join(','))
     else url.searchParams.delete('blocs')
     if(url.href!==location.href)history.replaceState(null,'',url.pathname+url.search.replace(/%2C/g,',')+url.hash)
   },[blocs,chosen,page])
+  // The open measure and the compared countries also live in the address.
+  useEffect(()=>{
+    if(chosen||page!=='forces')return
+    store().loadForces()
+    const path=forcesPath()
+    if(location.pathname+location.search!==path)history.replaceState(null,'',path)
+  },[blocs,chosen,page,measure,compare])
   useEffect(()=>{
     const update=()=>{
-      let path=chosen?route(chosen):page==='archive'?'/archive':'/'
+      let path=chosen?route(chosen):page==='archive'?'/archive':page==='forces'?'/forces':'/'
       if(formPaths.includes(location.pathname)){
         if(store().section)path=location.pathname
         else history.replaceState(null,'',path==='/archive'?archivePath(store().archiveDate):path)
@@ -65,10 +76,11 @@ export function App(){
     window.addEventListener('popstate',openRoute);window.addEventListener('keydown',escape,true)
     return ()=>{window.removeEventListener('popstate',openRoute);window.removeEventListener('keydown',escape,true)}
   },[])
-  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')}
+  return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')+(!chosen&&page==='forces'?' browsing-forces':'')}
     style={eraHeight?{'--era-height':eraHeight+'px'} as CSSProperties:undefined}>
     <Globe/><Controls/><Sidebar/>
-    {!chosen&&page==='active'&&<Blocs/>}
+    {!chosen&&page!=='archive'&&<Blocs legend={page==='active'}/>}
+    {!chosen&&page==='forces'&&<ForcesCompare/>}
     {chosen&&<><MapContext c={chosen}/><Timeline key={chosen.id} c={chosen}/></>}
     {!chosen&&page==='archive'&&<Era/>}
     <InfoDialog/>

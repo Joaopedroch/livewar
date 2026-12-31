@@ -20,7 +20,7 @@ export const countries:Record<string,Country>={
 export const taxdaqUrl=(code:string)=>countries[code]?.taxdaq&&'https://taxdaq.org/countries/'+countries[code].taxdaq
 export const indicators={population:'SP.POP.TOTL',military_gdp:'MS.MIL.XPND.GD.ZS',military_usd:'MS.MIL.XPND.CD',personnel:'MS.MIL.TOTL.P1'} as const
 export type Indicator=keyof typeof indicators
-export type CountryField=Indicator|'established'|'capital'|'head'|'refugees'|'idps'
+export type CountryField=Indicator|'established'|'capital'|'head'|'refugees'|'idps'|'warheads'
 export type CountryFact={value:number|string;year?:number;event?:string;url?:string}
 export type CountryCard={code:string;name:string;facts:Partial<Record<CountryField,CountryFact&{checked:number}>>}
 export function factSource(field:CountryField,code:string,url?:string):{name:string;url:string}{
@@ -29,5 +29,6 @@ export function factSource(field:CountryField,code:string,url?:string):{name:str
     return {name,url:'https://data.worldbank.org/indicator/'+indicators[field as Indicator]+'?locations='+code.toUpperCase()}
   }
   if(field==='refugees'||field==='idps')return {name:'UNHCR',url:'https://www.unhcr.org/refugee-statistics/'}
+  if(field==='warheads')return {name:'FAS via Our World in Data',url:'https://ourworldindata.org/grapher/nuclear-warhead-stockpiles'}
   return {name:'Wikidata',url:url??'https://www.wikidata.org/'}
 }

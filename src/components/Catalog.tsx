@@ -1,4 +1,4 @@
-import {Search,SlidersHorizontal,Bell,Archive,PanelLeftClose,PanelLeftOpen,ChevronRight,CirclePlay,X,Check,Globe2,ChevronDown,ChevronUp} from 'lucide-react'
+import {Search,SlidersHorizontal,Bell,Archive,Shield,PanelLeftClose,PanelLeftOpen,ChevronRight,CirclePlay,X,Check,Globe2,ChevronDown,ChevronUp} from 'lucide-react'
 import {route} from '../../shared/routes'
 import {useEffect,useRef,useState,type MouseEvent} from 'react'
 import {monitored,simulation} from '../../shared/catalog'
@@ -17,6 +17,7 @@ import {countryName} from './Blocs'
 import {blocColors} from '../globe/layers/blocs'
 import {partyTo,blocById} from '../../shared/blocs'
 import {SearchSelect,optionsOf} from './SearchSelect'
+import {ForcesPanel} from './Forces'
 function navigate(action:()=>void){
   return (e:MouseEvent<HTMLAnchorElement>)=>{
     if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.defaultPrevented)return
@@ -62,7 +63,7 @@ function Catalog(){
   const regions=['All regions',...new Set(monitored.map(c=>c.region).sort())]
   const change=(page:Page)=>{
     store().set({page,archiveDate:null,query:'',hovered:null,expanded:page==='active'});setFilter(false)
-    history.pushState(null,'',page==='archive'?'/archive':'/')
+    history.pushState(null,'',page==='archive'?'/archive':page==='forces'?'/forces':'/')
   }
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -74,16 +75,19 @@ function Catalog(){
     return ()=>{window.removeEventListener('keydown',key);window.removeEventListener('pointerdown',hide)}
   },[])
   useEffect(()=>{list.current?.scrollTo(0,0)},[region,band,sort,query,page,day])
+  const tabs=<div className="tabs" role="group" aria-label="Map views">
+    <a href="/" aria-current={active?'page':undefined} onClick={navigate(()=>change('active'))}><Globe2/>Active</a>
+    <a href="/archive" aria-current={page==='archive'?'page':undefined} onClick={navigate(()=>change('archive'))}><Archive/>Archive</a>
+    <a href="/forces" aria-current={page==='forces'?'page':undefined} onClick={navigate(()=>change('forces'))}><Shield/>Forces</a>
+  </div>
+  if(page==='forces')return <>{tabs}<ForcesPanel/></>
   const rows=active?monitored.filter(c=>matchesConflict(c,query)&&(region==='All regions'||c.region===region)&&(band==='All levels'||level(readings[c.id].score).name===band)):historical
   if(active)rows.sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name):sort==='Duration'?a.start.localeCompare(b.start):(Number(!!b.emerging)-Number(!!a.emerging))||readings[b.id].score-readings[a.id].score)
   const altered=region!=='All regions'||band!=='All levels'||sort!=='Escalation'
   const pending=active&&connecting&&waitForScores&&!query&&!altered
   const reset=()=>{setRegion('All regions');setBand('All levels');setSort('Escalation');store().set({query:''});setFilter(false)}
   return <>
-    <div className="tabs" role="group" aria-label="Map views">
-      <a href="/" aria-current={active?'page':undefined} onClick={navigate(()=>change('active'))}><Globe2/>Active</a>
-      <a href="/archive" aria-current={!active?'page':undefined} onClick={navigate(()=>change('archive'))}><Archive/>Archive</a>
-    </div>
+    {tabs}
     <div className="search-bar" ref={inputRef}>
       <label className="field"><Search size={16}/><input autoComplete="off" ref={field} type="search" value={query} placeholder={active?'Search conflicts':'Search archive'} aria-label="Search conflicts" onChange={e=>store().set({query:e.target.value})} onFocus={()=>store().set({expanded:true})} onKeyDown={e=>{if(e.key==='Enter'&&rows[0])store().select(rows[0])}}/>
       {query?<button aria-label="Clear search" onClick={()=>store().set({query:''})}><X size={15}/></button>:<kbd>/</kbd>}</label>

@@ -44,7 +44,7 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
   const hide=formPaths.includes(path)
   const historical=path==='/archive'||c?.mode==='archive'
   const list=historical?archive:monitored
-  const head=c?.name??(hide?'LiveWar email alerts':path==='/archive'?'Historical war archive':'Global conflict map')
+  const head=c?.name??(hide?'LiveWar email alerts':path==='/archive'?'Historical war archive':path==='/forces'?'Military forces by country':'Global conflict map')
   const entity=c?'WebPage':path==='/'?'WebSite':'CollectionPage'
   const schema={'@context':'https://schema.org','@type':entity,name:title,url:address,inLanguage:'en',description:desc,image,
     ...(c?{about:{'@type':'Thing',name:c.name},isPartOf:{'@type':'WebSite',name:'LiveWar',url:site+'/'}}:{}),
@@ -54,7 +54,7 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
     Object.entries({'og:title':title,'og:type':'website','og:description':desc,'og:url':address,'og:image':image,'og:site_name':'LiveWar','twitter:card':'summary_large_image','twitter:title':title,'twitter:description':desc,'twitter:image':image})
       .map(([k,v])=>'<meta '+(k.startsWith('og:')?'property':'name')+'="'+k+'" content="'+escape(v)+'">').join('')+
     (hide?'':'<script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script>')
-  const links=[anchor('/','LiveWar'),anchor('/archive','Archive')]
+  const links=[anchor('/','LiveWar'),anchor('/archive','Archive'),anchor('/forces','Forces')]
   if(!historical)links.push(anchor(route(simulation),'Simulation'))
   let body='<main class="reader"><nav>'+links.join(' &nbsp; ')+'</nav><h1>'+escape(path===daysPath?daysHead():head)+'</h1>'
   if(path===daysPath)body+=daysText()
@@ -76,8 +76,11 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
     body+='<h2>Explore other conflicts</h2>'+catalog(list.filter(x=>x.id!==c.id).sort((a,b)=>Number(b.region===c.region)-Number(a.region===c.region)).slice(0,7))
   }else if(!hide){
     body+='<p>'+escape(desc)+'</p>'
-    if(path==='/')body+='<h2>Active conflicts</h2>'+catalog(monitored)
-    body+='<h2>Historical replays</h2>'+catalog(archive)
+    if(path==='/forces')body+='<p>Sources: '+anchor('https://www.sipri.org/databases/milex','SIPRI')+' military spending and '+anchor('https://data.worldbank.org/indicator/MS.MIL.TOTL.P1','IISS')+' active personnel via the World Bank, and '+anchor('https://fas.org/initiative/status-world-nuclear-forces/','Federation of American Scientists')+' warhead estimates via '+anchor('https://ourworldindata.org/grapher/nuclear-warhead-stockpiles','Our World in Data')+'.</p>'
+    else{
+      if(path==='/')body+='<h2>Active conflicts</h2>'+catalog(monitored)
+      body+='<h2>Historical replays</h2>'+catalog(archive)
+    }
   }else body+='<p>Enable JavaScript to manage verified email preferences.</p>'
   body+='<footer><a class="creator" href="https://tokens4humanity.com/" target="_blank" rel="noopener noreferrer" aria-label="Created by Tokens4Humanity">Created by <span><img src="/tokens.webp" alt="Tokens4Humanity"></span></a></footer></main>'
   return html.replace(/<link rel="canonical"[^>]*>/,'').replace(/<title>[^<]*<\/title>/,()=>tags)

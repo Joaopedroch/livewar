@@ -228,8 +228,20 @@ The Countries tab of a monitored conflict shows facts collected once a day by th
 
 Alliances and blocs come from the list described under Blocs, not from the daily collection. The Global Peace Index is not shown yet. [TaxDAQ](https://taxdaq.org) is linked where it has a country page.
 
+## Forces
+
+The Forces page ranks countries by three measures, each on its own: military spending, active personnel and nuclear warheads in stockpile. There is no overall score, because it would need weights nobody can source. The Worker collects the World Bank series for every country with the country card data, once a day, and keeps them in the same D1 table; World Bank regions and income groups are left out with the list in [shared/forces.ts](../shared/forces.ts). Each value keeps its own year, so a country whose latest figure is older shows that year next to its name.
+
+| Measure | Source | Terms |
+| --- | --- | --- |
+| Military spending, US$ and share of GDP | [SIPRI, via World Bank](https://data.worldbank.org/indicator/MS.MIL.XPND.CD) | [SIPRI terms and conditions](https://www.sipri.org/about/terms-and-conditions) |
+| Active personnel | [IISS, via World Bank](https://data.worldbank.org/indicator/MS.MIL.TOTL.P1) | Listed by the World Bank as CC BY 4.0. Includes paramilitary forces; the series stops in 2020 |
+| Nuclear warheads | [Federation of American Scientists, via Our World in Data](https://ourworldindata.org/grapher/nuclear-warhead-stockpiles) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Estimates; stockpile only, not warheads awaiting dismantlement |
+
+The World Bank does not carry SIPRI's flags for estimated values, so spending is not marked value by value. Personnel and warheads are estimates by their sources, and the page says so for the whole measure. Tanks, aircraft, ships and reserve personnel are left out: no open, official and current source covers every country.
+
 ## Blocs
 
-Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one official source and check date per bloc: the organisation's own page where it could be read (NATO, European Union, CSTO, ECOWAS, SCO, African Union), otherwise a government or United Nations page. These pages state the current members. Many joining and leaving years were compiled earlier from secondary sources and still need an official citation. A conflict is linked to a bloc only when a member is named as a party in the conflict's own party list, which the conflict panel shows; a flag alone does not count. Blocs appear only on the Active page, because the map shows current membership. India's 2026 BRICS presidency also lists Saudi Arabia, which is left out until a second source confirms it. Membership is not yet refreshed automatically.
+Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one official source and check date per bloc: the organisation's own page where it could be read (NATO, European Union, CSTO, ECOWAS, SCO, African Union), otherwise a government or United Nations page. These pages state the current members. Many joining and leaving years were compiled earlier from secondary sources and still need an official citation. A conflict is linked to a bloc only when a member is named as a party in the conflict's own party list, which the conflict panel shows; a flag alone does not count. Blocs appear on the Active and Forces pages, never in the Archive, because the map shows current membership. On Forces a bloc filters the ranking to its members and only outlines them on the globe. India's 2026 BRICS presidency also lists Saudi Arabia, which is left out until a second source confirms it. Membership is not yet refreshed automatically.
 
 Country shapes in [countries.geojson](../public/maps/countries.geojson) are [Natural Earth](https://www.naturalearthdata.com/) 1:50m, public domain, built with [countries-map.mjs](../scripts/countries-map.mjs). Borders follow that dataset and are not a statement on any territorial claim.

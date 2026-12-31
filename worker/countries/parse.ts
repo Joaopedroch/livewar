@@ -1,4 +1,5 @@
 import {countries,type CountryField,type CountryFact,type Indicator} from '../../shared/countries'
+import {world} from '../../shared/forces'
 export type Fact=CountryFact&{code:string;field:CountryField}
 // A reading without a value withdraws what was stored for that field.
 export type Reading=Fact|{code:string;field:CountryField;value?:undefined}
@@ -8,8 +9,26 @@ const positive=(v:unknown):v is number=>typeof v==='number'&&v>0
 export function parseWorldBank(field:Indicator,body:any):Fact[]{
   return (body?.[1]??[]).flatMap((r:any):Fact[]=>{
     const code=String(r.country?.id).toLowerCase()
-    return countries[code]&&positive(r.value)?[{code,field,value:r.value,year:Number(r.date)}]:[]
+    return world.has(code)&&positive(r.value)?[{code,field,value:r.value,year:Number(r.date)}]:[]
   })
+}
+// The nine states with nuclear weapons, by the ISO code Our World in Data uses.
+const nuclear:Record<string,string>={USA:'us',RUS:'ru',CHN:'cn',FRA:'fr',GBR:'gb',PAK:'pk',IND:'in',ISR:'il',PRK:'kp'}
+// Our World in Data republishes the Federation of American Scientists' yearly
+// estimates as CSV: entity,code,year,number_of_warheads. A zero is not a stockpile.
+const cellsOf=(line:string)=>[...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].slice(0,-1).map(m=>m[1].replace(/^"|"$/g,'').replaceAll('""','"'))
+export function parseWarheads(csv:string):Fact[]{
+  const [head,...lines]=csv.trim().split(/\r?\n/)
+  const columns=cellsOf(head),at=(name:string)=>columns.indexOf(name)
+  const [code,year,count]=[at('code'),at('year'),at('number_of_warheads')]
+  if(code<0||year<0||count<0)return []
+  const latest=new Map<string,Fact>()
+  for(const line of lines){
+    const cells=cellsOf(line),key=nuclear[cells[code]]
+    const fact={code:key,field:'warheads' as const,value:Number(cells[count]),year:Number(cells[year])}
+    if(key&&positive(fact.value)&&!((latest.get(key)?.year??0)>fact.year))latest.set(key,fact)
+  }
+  return [...latest.values()]
 }
 export function parseUnhcr(body:any):Fact[]{
   const latest=new Map<string,any>()

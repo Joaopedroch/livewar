@@ -26,7 +26,7 @@ function setup(map:Map){
 const among=(codes:string[]):ExpressionSpecification=>['in',['get','code'],['literal',codes]]
 export type Hover={code:string;x:number;y:number}
 // Paints the chosen blocs and reports the country under the pointer.
-export function useBlocLayer(map:Map|null,chosen:string[]){
+export function useBlocLayer(map:Map|null,chosen:string[],outline=false){
   const [hover,setHover]=useState<Hover|null>(null)
   useEffect(()=>{
     if(!map)return
@@ -35,7 +35,8 @@ export function useBlocLayer(map:Map|null,chosen:string[]){
       return
     }
     setup(map)
-    for(const id of layers)map.setLayoutProperty(id,'visibility','visible')
+    for(const id of layers)map.setLayoutProperty(id,'visibility',outline&&(id==='bloc-fill'||id==='bloc-both')?'none':'visible')
+    map.setPaintProperty('bloc-line','line-width',outline?2:1.1)
     const [first=[],second=[]]=chosen.map(id=>membersOf(blocById.get(id)!))
     const color:ExpressionSpecification=['case',among(first),blocColors[0],blocColors[1]]
     const any=among([...first,...second]) as FilterSpecification
@@ -50,6 +51,6 @@ export function useBlocLayer(map:Map|null,chosen:string[]){
     const leave=()=>setHover(null)
     map.on('mousemove',move);map.getCanvas().addEventListener('mouseleave',leave)
     return ()=>{map.off('mousemove',move);map.getCanvas().removeEventListener('mouseleave',leave);setHover(null)}
-  },[map,chosen])
+  },[map,chosen,outline])
   return hover
 }
