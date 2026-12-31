@@ -37,7 +37,7 @@ export function CivilianCoverage(){
   return <section><h3>Attacks on civilians</h3>
     <p>UCDP records of attacks on civilians are in {shown.length===1?'one replay':shown.length+' replays'}: {shown.map(name).join(', ')}. The other {hidden.length} replays built on UCDP leave them out.</p>
     <details className="method"><summary>What each replay leaves out</summary>
-      <p>Each percentage is a share of all deaths UCDP records in that country over the replay dates. It is a range where the low, best and high estimates differ. Counts cover the whole country, so they include attacks outside the conflict named here, and replays of one country share them.</p>
+      <p>Each percentage is a share of all deaths UCDP records in that country since the date shown. It is a range where the low, best and high estimates differ. Counts cover the whole country, so they include attacks outside the conflict named here, and replays of one country share them.</p>
       {hidden.map(r=><div className="source-row" key={r.id}>
         <div>{name(r)}<small>{r.country} · {number(r.records)} {r.records===1?'record':'records'} since {dateOf(r.since)}</small></div>
         <span>{share(r)}<small>{deaths(r)}</small></span>
