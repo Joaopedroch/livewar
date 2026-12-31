@@ -1,0 +1,38 @@
+.mark{display:inline-block;flex:none;width:9px;height:9px;background:#ff7e52;border-radius:50%}
+.mark.attacks{width:11px;height:10px;background:#b78cff;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.territory-key.record-choice{padding:4px;gap:2px;flex-wrap:nowrap}
+.record-choice button{height:32px;padding:0 11px;border-radius:9px;color:#c3cfe0;font-weight:525;white-space:nowrap}
+.record-choice button:hover{color:#fff;background:#ffffff10}
+.record-choice button[aria-pressed=true]{color:#fff;background:#2d3d53}
+.record-choice .mark{border-radius:50%;background:#ff7e52}
+.record-choice .mark.attacks{border-radius:0;background:#b78cff;width:11px;height:10px}
+.record-choice small{font-variant-numeric:tabular-nums}
+.event-icon.attack{background:#2c2640}
+.event-icon.attack .mark{width:17px;height:15px}
+.focus-row .event-icon.attack .mark{width:15px;height:13px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Fighting rises from the time axis and attacks on civilians hang from it. */
+.track.split .hist{height:19px;opacity:1}
+.track.split .hist i{background:#ff7e52}
+.track.split .hist i.later{background:#7d4a3b}
+.track.split .hist i.untyped{background:#95b8ef}
+.track.split .hist i.untyped.later{background:#53647d}
+.track.split .hist.attacks{align-items:flex-start;margin-top:3px}
+.track.split .hist.attacks i{background:#b78cff;border-radius:0 0 2px 2px}
+.track.split .hist.attacks i.later{background:#5f4c84}
+.track.split .time-line{top:19px}
+.track.split .time-line b{top:-19px;height:41px}
+.track.split .time-line b:after{bottom:16px}
+.track.split>.mark{position:absolute;left:-14px;top:7px;width:6px;height:6px}
+.track.split>.mark.attacks{top:28px;width:7px;height:6px}
+@media(max-width:760px){
+  .territory-key.record-choice{padding:3px}
+  .record-choice button{padding:0 8px;gap:5px}
+  .track.split .hist{height:14px}
+  .track.split .time-line{top:14px}
+  .track.split .time-line b{top:-14px;height:31px}
+  .track.split .time-line b:after{bottom:11px}
+  .track.split>.mark{left:-9px;top:5px;width:5px;height:5px}
+  .track.split>.mark.attacks{top:21px;width:6px;height:5px}
+}

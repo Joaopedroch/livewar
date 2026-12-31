@@ -20,8 +20,9 @@ it('has a sourced first frame for every tracked episode and preserves original U
     expect(events.length,item.id).toBe(item.count)
     const epoch=Date.parse(item.history?.epoch??item.start)
     const originals=events.filter(e=>e.id.startsWith('ucdp-'))
-    expect(originals.length).toBe(data.rows.length)
-    expect(originals.every((e,i)=>e.timestamp===Math.max(epoch,Math.floor(epoch/DAY)*DAY+data.rows[i][0]*DAY)),item.id).toBe(true)
+    const packed=[...data.rows,...data.attacks??[]].sort((a,b)=>a[0]-b[0])
+    expect(originals.length).toBe(packed.length)
+    expect(originals.every((e,i)=>e.timestamp===Math.max(epoch,Math.floor(epoch/DAY)*DAY+packed[i][0]*DAY)),item.id).toBe(true)
   }
 })
 it('includes every Colombian year, with conservative attribution, precision and direct citations',()=>{

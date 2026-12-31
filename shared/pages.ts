@@ -69,7 +69,7 @@ export function renderPage(html:string,path:string,updates:WarEvent[]=[]){
         body+='<h2>Historical milestones</h2>'+timeline(milestones)
         if(regional)body+='<p>'+regional.count.toLocaleString('en-US')+' records from 1964 through 1988 from '+anchor(regional.url,'Colombia’s National Centre for Historical Memory')+'.</p>'
       }
-      if(c.count&&!c.emerging)body+='<p>'+(c.history?.ucdpCount??c.count).toLocaleString('en-US')+' records in the '+anchor('https://ucdp.uu.se/downloads/','Uppsala Conflict Data Program')+' history, from '+dateOf(c.history?.ucdpFirst??c.firstRecord)+' through '+dateOf(c.last)+'. Locations are approximate. Recent reports can be incomplete or disputed.</p>'
+      if(c.count&&!c.emerging)body+='<p>'+(c.history?.ucdpCount??c.count).toLocaleString('en-US')+' records in the '+anchor('https://ucdp.uu.se/downloads/','Uppsala Conflict Data Program')+' history, from '+dateOf(c.history?.ucdpFirst??c.firstRecord)+' through '+dateOf(c.last)+(c.attacks?', including '+c.attacks+' attacks on civilians':'')+'. Locations are approximate. Recent reports can be incomplete or disputed.</p>'
       if(c.id==='ukraine')body+='<p>'+anchor('https://github.com/zhukovyuri/VIINA','VIINA 2.0')+' by Yuri Zhukov and Natalie Ayers. '+anchor('/territory/ukraine.json','Download the derived control series')+' under '+anchor('https://opendatacommons.org/licenses/odbl/1-0/','ODbL 1.0')+'.</p>'
       if(updates.length)body+='<h2>Latest developments by day</h2>'+timeline(updates)
     }

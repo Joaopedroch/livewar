@@ -6,6 +6,7 @@ import {useEffect,useState} from 'react'
 import {ArrowLeft,ChevronRight,Download} from 'lucide-react'
 import {store,useStore,type Section} from '../app/store'
 import {archivePeriod,useArchiveRows} from '../app/archive'
+import {CivilianCoverage,CivilianNotes} from './CivilianNotes'
 import {archive as campaigns,monitored,datasetDate} from '../../shared/catalog'
 import {dateOf,atUTC} from '../../shared/time'
 import {External} from './Shared'
@@ -80,6 +81,7 @@ function Methods(){
       </>}
       <p>{c.mode==='simulation'?'Orion Strait uses fictional reports, units and borders on real terrain.':archive?c.views?c.subtitle:'Reconstructed milestones. Open each event for its sources.':c.id==='cuba'?<>The <External url={havana.release.source_urls[1]}>US briefing</External> places bomb release at {atUTC(havana.release.timestamp)} UTC and impact in Havana at {atUTC(havana.impact.timestamp)} UTC. The <External url={havana.order.source_urls[1]}>departure point was undisclosed</External>. The paths and formation are illustrative. One symbol represents the bombs.</>:c.emerging?'News times refer to publication unless the event time is documented.':(c.history?.ucdpCount??c.count).toLocaleString('en-US')+' UCDP records from '+dateOf(c.history?.ucdpFirst??c.firstRecord)+' through '+dateOf(c.last)+'.'}</p>
       {c.mode==='monitored'&&!c.emerging&&<p>Dates mark the tracked episode. Gaps in the record do not mean fighting stopped. Each historical milestone links to its source.</p>}
+      {c.mode==='monitored'&&<CivilianNotes c={c}/>}
       {c.shortOperation&&comparison&&<ComparisonSources pair={comparison} frames={frames}/>}
       {archive&&frames.length>0?<ArchiveMaps c={c} frames={frames}/>:frames.length>0?<p>{frames.length} dated maps through {dateOf(frames.at(-1)!.timestamp)}. <a href={'/territory/'+c.id+'.json'} download>Download the map series <Download size={12}/></a></p>:c.mode==='monitored'&&<p>No verified control series for this region.</p>}
     </section>}
@@ -99,6 +101,7 @@ function Methods(){
       <details className="method"><summary>Escalation and outlook</summary>
         <p>The 0–100 score combines kinetic reports (50%), news velocity (30%) and rhetoric (20%). It compares the last 72 hours with the previous 72. Repeated headlines are grouped. Each reporting perspective has equal weight for tone.</p>
         <p>Sparse coverage gives more weight to the historical baseline of 30-day UCDP event counts (64%) and source mentions (36%). Thresholds are 30 for elevated, 55 for high and 80 for critical.</p>
+        <p>The baseline and the sparklines count UCDP records of fighting only. Attacks on civilians do not change them.</p>
         <p>Outlook percentages are speculative weights for the next 72 hours. Each estimate lists its sources and method.</p>
       </details>
       <details className="method"><summary>Conflict data and licenses</summary>
@@ -153,6 +156,7 @@ function ReportingCoverage(){
           {s.status!=='ok'&&s.lastSuccess&&<small>Last OK {dateOf(s.lastSuccess,true)} {atUTC(s.lastSuccess)}</small>}</span>
       </div>)}
     </section>:<section><h3>Reporting by conflict</h3><p>Select an active conflict, then open Reports to see the outlets, groups and latest checks for that conflict. The archive uses curated historical sources.</p></section>}
+    <CivilianCoverage/>
     <section><h3>Catalog review</h3>
       <p>The catalog screens state-based series with at least 25 recorded deaths in 2026 and a September–November observation. Related conflicts are grouped. A few separately identified non-state series are included. Additional candidate codes, inactive series and unresolved non-state records remain visible below.</p>
       <p>Other records through {dateOf(datasetDate)} · <a href="/history/coverage.json" download>Download list</a></p>
@@ -168,7 +172,7 @@ function Guide(){
     <section><h3>Regional views</h3><p>Select an event on the map or in the panel for dates, location precision and sources. The rings group activity in the same area. Use Recenter map to return to the whole region.</p>
     <p>On a phone, drag the panel grip up for the full list and down for the map.</p></section>
     <section><h3>Replay</h3>
-    <p>Use the histogram to scrub from day zero. Its bars show event density. Select the current date to enter a UTC date and time. At 1×, an overview takes three minutes for a war or 12 seconds for a short operation. Switch to real time to follow elapsed seconds.</p>
+    <p>Use the histogram to scrub from day zero. Its bars show event density. Where a replay includes attacks on civilians, their bars hang below the line. Select the current date to enter a UTC date and time. At 1×, an overview takes three minutes for a war or 12 seconds for a short operation. Switch to real time to follow elapsed seconds.</p>
     <p>On the archive globe, click or drag the date axis, or enter a date. Arrow keys move one day at a time. Select All dates to clear the filter. Choose a war to open its replay.</p>
     <p>In a historical replay, choose Compare maps and switch between the two dates. Stripes identify the change. Play or scrub to resume the full timeline.</p>
     <p>Space plays or pauses. The [ and ] keys jump between events. The copy button shares a link to the current moment. Escape closes an open panel or returns to the globe.</p>

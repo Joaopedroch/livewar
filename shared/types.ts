@@ -8,12 +8,13 @@ export type Model=Unit|typeof archivalModels[number]|'fighter'|'glide'
 export type ArchiveView={id:string;name:string;center:LonLat;zoom:number}
 export type ArchiveJump={name:string;date:string;view?:string;center?:LonLat;zoom?:number}
 export const eventTypes=['clash','airstrike','artillery','drone','naval_patrol','territorial_capture','troop_movement','diplomatic_shift','base','humanitarian','ceasefire','statement'] as const
-// Map readings belong to the archive only. Keep the ingestion vocabulary and numeric feed codes stable.
-export type EventType=typeof eventTypes[number]|'map_observation'
+// Map readings belong to the archive only, and attacks on civilians to UCDP history packs.
+// Keep the ingestion vocabulary and numeric feed codes stable.
+export type EventType=typeof eventTypes[number]|'map_observation'|'civilian_attack'
 export interface Conflict {
   id:string; name:string; label:string; flags:string[]; region:string; center:LonLat; zoom:number
   parties:string[]; ids:string[]; start:string; end?:string; basis:string; precision:'minute'|'day'|'approximate'
-  source:string; keywords:string[]; mode:Mode; last:string; firstRecord:string; count:number
+  source:string; keywords:string[]; mode:Mode; last:string; firstRecord:string; count:number; attacks?:number
   history?:{epoch:string; ucdpFirst:string; ucdpCount:number; milestones:WarEvent[]; regional?:{count:number;url:string;unmapped:number;monthOnly:number;yearOnly:number}}
   views?:ArchiveView[]; jumps?:ArchiveJump[]; emblem?:Model
   sourceKeys?:string[]
@@ -68,9 +69,11 @@ export interface LiveState {
 export type SourceStatus={id:string;name:string;perspective:string;url:string;lastSuccess?:number;lastCheck?:number;lastPublished?:number;fetchMs?:number;fast?:boolean;status:string;note?:string;count?:number}
 // CNMH case ID, partial ISO date, rounded position, place / actors / action indices.
 export type RegionalPack={names:string[];rows:[number,string,number|null,number|null,number,number,number][]}
-export type HistoryPack={regional?:RegionalPack; names:string[]; rows:[number,number,number,number,number,number,number,number,number,number,number][]}
+export type HistoryRow=[number,number,number,number,number,number,number,number,number,number,number]
+// An attack on civilians is a row that ends with UCDP's type of violence, 3 for one-sided.
+export type HistoryPack={regional?:RegionalPack; names:string[]; rows:HistoryRow[]; attacks?:[...HistoryRow,number][]}
 export const DAY=86400000
 export const PERIOD=300000
 export const descriptions:Record<Unit,string>={infantry:'Infantry',armor:'Armor',airforce:'Aircraft',drone:'Drone',naval:'Warship',base:'Base',strike:'Strike',artillery:'Artillery',carrier:'Carrier',helicopter:'Helicopter'}
-export const eventNames:Record<EventType,string>={clash:'Reported fighting',airstrike:'Airstrike',artillery:'Shelling',drone:'Drone activity',naval_patrol:'Naval activity',territorial_capture:'Change of control',troop_movement:'Troop movement',diplomatic_shift:'Diplomatic report',base:'Base',humanitarian:'Humanitarian update',ceasefire:'Ceasefire',statement:'Public statement',map_observation:'Map observation'}
-export const unitFor:Record<EventType,Unit|null>={clash:null,airstrike:'strike',artillery:'artillery',drone:'drone',naval_patrol:'naval',territorial_capture:null,troop_movement:'infantry',diplomatic_shift:null,base:'base',humanitarian:null,ceasefire:null,statement:null,map_observation:null}
+export const eventNames:Record<EventType,string>={clash:'Reported fighting',airstrike:'Airstrike',artillery:'Shelling',drone:'Drone activity',naval_patrol:'Naval activity',territorial_capture:'Change of control',troop_movement:'Troop movement',diplomatic_shift:'Diplomatic report',base:'Base',humanitarian:'Humanitarian update',ceasefire:'Ceasefire',statement:'Public statement',map_observation:'Map observation',civilian_attack:'Attack on civilians'}
+export const unitFor:Record<EventType,Unit|null>={clash:null,airstrike:'strike',artillery:'artillery',drone:'drone',naval_patrol:'naval',territorial_capture:null,troop_movement:'infantry',diplomatic_shift:null,base:'base',humanitarian:null,ceasefire:null,statement:null,map_observation:null,civilian_attack:null}

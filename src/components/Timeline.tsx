@@ -1,10 +1,12 @@
 import {DroneReplay,toggleClip} from './DroneReplay'
 import {SearchSelect} from './SearchSelect'
+import {Mark,RecordTable} from './Records'
 import {replayPath} from '../simulation/comparison'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Pause,Play,SkipBack,SkipForward,History,Radio,Copy,Check,RotateCcw} from 'lucide-react'
 import {DAY,type Conflict,type WarEvent} from '../../shared/types'
 import {atUTC,dateOf,clamp} from '../../shared/time'
+import {ofType,violenceOf} from '../../shared/violence'
 import {rangeOf,store,useStore,speeds} from '../app/store'
 import {useEvents} from '../simulation/hooks'
 import {openingPhase} from '../simulation/airOpening'
@@ -14,8 +16,12 @@ import {useNow} from '../app/clock'
 function bins(events:WarEvent[],ratio:(timestamp:number)=>number){
   const values=Array<number>(120).fill(0)
   for(const e of events)values[Math.floor(clamp(ratio(e.timestamp),0,.999)*120)]++
-  const max=Math.log1p(Math.max(1,...values))
-  return values.map(v=>Math.log1p(v)/max)
+  return values
+}
+// One scale for every row of bars, so their heights can be compared.
+function heights(rows:number[][]){
+  const max=Math.log1p(Math.max(1,...rows.flat()))
+  return rows.map(row=>row.map(v=>v?Math.max(Math.log1p(v)/max*88,4):0))
 }
 function step(c:Conflict,events:WarEvent[],dir:number){
   const s=store(),[first,last]=rangeOf(c),t=s.replay?s.time:last
@@ -37,10 +43,22 @@ function Chart({events,c}:{events:WarEvent[];c:Conflict}){
   const date=(value:number)=>clock?clock.date(value):start+value
   const ratio=clamp(elapsed(time)/max)
   const [tip,setTip]=useState<number|null>(null)
-  const data=useMemo(()=>bins(events,t=>elapsed(t)/max),[events,start,wall,Math.floor(end/DAY)])
+  const [data,attacks,typed]=useMemo(()=>{
+    const count=(list:WarEvent[])=>bins(list,t=>elapsed(t)/max)
+    if(!c.attacks)return heights([count(events)])
+    // News and milestones have no UCDP type. They fill the days without a fighting record.
+    const fighting=count(ofType(events,'fighting')),rest=count(events.filter(e=>!violenceOf(e)))
+    const [upper,lower]=heights([fighting.map((n,i)=>n||rest[i]),count(ofType(events,'attacks'))])
+    return [upper,lower,fighting]
+  },[events,c,start,wall,Math.floor(end/DAY)])
   const pos=(n:number)=>n*100+'%'
-  return <div className="track">
-    <div className="hist" aria-hidden>{data.map((n,i)=><i key={i} style={{height:(n?Math.max(n*88,4):0)+'%',background:i/data.length<=ratio?'#95b8ef':'#53647d'}}/>)}</div>
+  const played=(i:number)=>i/data.length<=ratio
+  return <div className={'track'+(attacks?' split':'')}>
+    {attacks?<>
+      <Mark.fighting/><Mark.attacks/>
+      <div className="hist fighting" aria-hidden>{data.map((n,i)=><i key={i} className={(typed[i]?'':'untyped ')+(played(i)?'':'later')} style={{height:n+'%'}}/>)}</div>
+      <div className="hist attacks" aria-hidden>{attacks.map((n,i)=><i key={i} className={played(i)?'':'later'} style={{height:n+'%'}}/>)}</div>
+    </>:<div className="hist" aria-hidden>{data.map((n,i)=><i key={i} style={{height:n+'%',background:played(i)?'#95b8ef':'#53647d'}}/>)}</div>}
     <div className="time-line"><span style={{width:pos(ratio)}}/><b style={{left:pos(ratio)}}/></div>
     <input type="range" min={0} max={max} value={Math.round(ratio*max)} step={1} aria-label="Replay date" aria-valuetext={dateOf(time)+' '+atUTC(time)+' UTC'}
       onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();store().seek(time+(e.key==='ArrowRight'?1:-1)*(end-start<DAY*2?60000:DAY))}}}
@@ -110,6 +128,7 @@ export function Timeline({c}:{c:Conflict}){
       </div>
     </div>
     <Chart c={c} events={events}/>
+    {!!c.attacks&&<RecordTable/>}
     <div className="track-ends"><button onClick={()=>{store().seek(first);if(c.mode==='monitored')store().action('home')}}>{last-first<DAY?atUTC(first)+' UTC':dateOf(first)}</button>
       {opening?<button className="flight-source" onClick={()=>store().set({section:'sources'})} title="How the Havana approach was reconstructed">
         <img alt="US" src="/flags/us.svg"/>Illustrative flight path
