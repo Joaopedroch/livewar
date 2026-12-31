@@ -1,11 +1,13 @@
 import {readFileSync} from 'node:fs'
 import {it,expect} from 'vitest'
 import {byId,monitored} from '../shared/catalog'
-import type {HistoryPack} from '../shared/types'
-import {violenceOf} from '../shared/violence'
+import {DAY,type HistoryPack,type WarEvent} from '../shared/types'
+import {ofType,violenceOf} from '../shared/violence'
+import {latestByDay} from '../shared/daily'
 import {renderPage} from '../shared/pages'
 import {route} from '../shared/routes'
-import {decode} from '../src/simulation/engine'
+import {decode,mapEvents} from '../src/simulation/engine'
+import {store} from '../src/app/store'
 import {droneEvent} from '../src/simulation/eventReplay'
 import {baseline} from '../worker/intelligence/escalation'
 
@@ -46,6 +48,40 @@ it('refuses a pack that lost its attacks instead of dropping them in silence',()
   const {attacks,...older}=pack('haiti')
   expect(attacks).toHaveLength(205)
   expect(()=>decode(haiti,older)).toThrow('Missing attacks on civilians')
+})
+
+const sample=(id:string,day:number,type:'clash'|'civilian_attack',at:[number,number]=[-72.25,18.5]):WarEvent=>({
+  id,conflictId:'haiti',timestamp:Date.parse('2026-06-01')+day*DAY,event_type:type,unit_type:null,actor:'Group',title:id,
+  coordinates:at,precisionKm:25,precision:'day',source_urls:[],source:'UCDP',confidence:null,status:'candidate'})
+const mixed=[sample('ucdp-1',0,'clash'),sample('ucdp-2',0,'civilian_attack'),sample('ucdp-3',1,'civilian_attack'),
+  sample('ucdp-4',1,'civilian_attack'),sample('ucdp-5',2,'clash'),sample('milestone-6',2,'clash'),sample('news-7',3,'clash')]
+
+it('marks one place twice when it saw both fighting and attacks on civilians',()=>{
+  const points=mapEvents(haiti,mixed.slice(0,5),mixed[4].timestamp)
+  expect(points.map(p=>[violenceOf(p),p.weight]).sort()).toEqual([['attacks',3],['fighting',2]])
+})
+it('keeps the last records of both types on the live map after newer news arrives',()=>{
+  // News came 40 days after the last UCDP record. The live map reaches back 30 days.
+  const later=[...mixed.slice(0,5),sample('news-8',42,'clash',[-72.5,18.25])]
+  const time=later[5].timestamp
+  const seen=()=>mapEvents(haiti,later,time).map(p=>violenceOf(p)??'news').sort()
+  expect(seen()).toEqual(['attacks','fighting','news'])
+  // Replay shows only the 30 days before its own date.
+  store().set({replay:true})
+  expect(seen()).toEqual(['news'])
+  store().set({replay:false})
+})
+it('shows either type alone and leaves out reports that carry no type',()=>{
+  expect(ofType(mixed,null)).toBe(mixed)
+  expect(ofType(mixed,'attacks').map(e=>e.id)).toEqual(['ucdp-2','ucdp-3','ucdp-4'])
+  expect(ofType(mixed,'fighting').map(e=>e.id)).toEqual(['ucdp-1','ucdp-5'])
+})
+it('keeps an attack in the daily overview on a day that also saw fighting',()=>{
+  const days=latestByDay(mixed,mixed.length,24,e=>violenceOf(e)==='attacks')
+  expect(days.rows.map(e=>e.id)).toEqual(['news-7','ucdp-5','ucdp-4','ucdp-2','ucdp-1'])
+  expect(days.more).toBe(false)
+  const page=latestByDay(mixed,mixed.length,2,e=>violenceOf(e)==='attacks')
+  expect(page).toEqual({rows:days.rows.slice(0,2),more:true})
 })
 
 it('leaves the escalation index as it was before the attacks were added',()=>{

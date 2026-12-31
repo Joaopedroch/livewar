@@ -6,6 +6,7 @@ import {parseBlocs,pickBloc} from '../../shared/blocs'
 import {archive,monitored} from '../../shared/catalog'
 import {archivePath,parseEraDate} from '../../shared/era'
 import type {Conflict,WarEvent,LiveState,Reading,Snapshot} from '../../shared/types'
+import type {Violence} from '../../shared/violence'
 import {baseline} from '../../worker/intelligence/escalation'
 import {clamp} from '../../shared/time'
 import {pairForMap,replayPath,type ReplayAtlas,type Comparison} from '../simulation/comparison'
@@ -27,7 +28,7 @@ interface Store{
   archiveDate:number|null; setArchiveDate:(day:number|null,write?:boolean)=>void; eraHeight:number
   section:Section; blocs:string[]; toggleBloc:(id:string)=>void; toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   atlas:ReplayAtlas|null; comparison:Comparison|null; compareMaps:(id:string|null,time?:number,write?:boolean)=>void
-  view:string; switchView:(id:string,at?:number)=>void
+  only:Violence|null; view:string; switchView:(id:string,at?:number)=>void
   clip:EventClip|null; replayEvent:(e:WarEvent)=>void; setClip:(elapsed:number,running:boolean)=>void; endClip:(timeline?:boolean)=>void
   replay:boolean; playing:boolean; time:number; speed:number; realTime:boolean; pan:boolean
   events:WarEvent[]; snapshots:Snapshot[]; phase:'idle'|'loading'|'ready'|'error'; live:Record<string,LiveState>; readings:Record<string,Reading>; stream:Stream; checked:number; service?:import('./live').Stamp
@@ -37,7 +38,7 @@ interface Store{
 export const useStore=create<Store>((set,get)=>({
   selected:null,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
-  events:[],snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
+  events:[],only:null,snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
   archiveDate:null,eraHeight:0,
   setArchiveDate:(day,write=true)=>{
     const s=get()
@@ -86,7 +87,7 @@ export const useStore=create<Store>((set,get)=>({
     const now=Date.now(),start=c?Date.parse(c.start):now,finish=c?.end?Date.parse(c.end):now
     const time=replay?clamp(at??start,start,finish):now
     const view=write?'all':c?.views?.find(v=>v.id===new URLSearchParams(location.search).get('view'))?.id??'all'
-    set({selected:c,page,view,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
+    set({selected:c,page,view,only:null,atlas:null,comparison:null,mapAction:null,panel:'overview',section:null,hovered:null,collapsed:c?.mode==='archive'&&shortScreen(),expanded:false,pan:true,
       archiveDate,query:write&&page==='archive'?s.query:'',focus:null,clip:null,playing:playDemo,replay,time,speed:1,realTime:false,phase:c?'loading':'idle',events:[],snapshots:[]})
     if(write)history.pushState(null,'',c?route(c)+(at!==undefined?'?t='+Math.round(time):''):page==='archive'?archivePath(archiveDate):'/')
   },

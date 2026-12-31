@@ -1,5 +1,6 @@
 import {DAY,eventNames,eventTypes,unitFor,type Conflict,type HistoryPack,type HistoryRow,type RegionalPack,type Snapshot,type WarEvent,type LonLat} from '../../shared/types'
 import {clamp,through} from '../../shared/time'
+import {violenceOf} from '../../shared/violence'
 import {mapsAt,decodeMaps,hasTerritory,type ControlPack} from '../../shared/territory'
 import {openingPhase} from './airOpening'
 import {archivePacing,jetRoute,overviewNext} from './playback'
@@ -134,7 +135,7 @@ export function sampleJet(path:LonLat[],t:number){
   return samplePath(path,(i-1+u)/last)
 }
 export const replayWindow=(c:Conflict)=>c.views?120*DAY:c.mode==='archive'?13*DAY:c.mode==='simulation'?100*60000:30*DAY
-export function mapEvents(c:Conflict,events:WarEvent[],time:number){
+function recentMarkers(c:Conflict,events:WarEvent[],time:number){
   const end=eventCursor(events,time)
   // Simulation positions come from the mission schedule. Only an impact
   // within its authored time window adds a separate model to the map.
@@ -165,6 +166,12 @@ export function mapEvents(c:Conflict,events:WarEvent[],time:number){
     if(c.mode==='archive'&&points.size>=7)break
   }
   return [...points.values()]
+}
+// Merged into one marker, an attack on civilians would vanish behind fighting in
+// the same place. In the live view newer news would also hide both record types.
+export function mapEvents(c:Conflict,events:WarEvent[],time:number){
+  if(!c.attacks)return recentMarkers(c,events,time)
+  return (['fighting','attacks',undefined] as const).flatMap(type=>recentMarkers(c,events.filter(e=>violenceOf(e)===type),time))
 }
 export function advanceRealOrReplay(){
   let handle=0,previous=0

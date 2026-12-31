@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef} from 'react'
 import {useStore,store} from '../app/store'
+import {ofType} from '../../shared/violence'
 import {havana,openingEvent,reconcileOpening} from './airOpening'
 import {droneEvent} from './eventReplay'
 import {advanceRealOrReplay,loadTheater,merged} from './engine'
@@ -33,12 +34,12 @@ export function useTheater(){
   useEffect(()=>advanceRealOrReplay(),[])
 }
 export function useEvents(){
-  const events=useStore(s=>s.events),view=useStore(s=>s.view)
+  const events=useStore(s=>s.events),view=useStore(s=>s.view),only=useStore(s=>s.only)
   // A stale Worker or an old D1 sample cannot introduce a second storyline.
   const updates=useStore(s=>s.selected&&s.selected.mode!=='simulation'?s.live[s.selected.id]?.events:undefined)
   return useMemo(()=>{
     const combined=merged(events,updates)
     const list=combined[0]?.conflictId==='cuba'?reconcileOpening(combined):combined
-    return view==='all'?list:list.filter(e=>!e.theater||e.theater===view)
-  },[events,updates,view])
+    return ofType(view==='all'?list:list.filter(e=>!e.theater||e.theater===view),only)
+  },[events,updates,view,only])
 }

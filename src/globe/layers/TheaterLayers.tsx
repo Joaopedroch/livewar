@@ -15,6 +15,7 @@ import {jetRoute} from '../../simulation/playback'
 import {useEvents} from '../../simulation/hooks'
 import {reduced} from '../camera'
 import {attachRelief} from './relief'
+import {attackLayers,isAttack} from './attacks'
 import {historicalLayers} from './historical'
 import {archiveLabels} from './annotations'
 import {Mini} from '../../components/Shared'
@@ -134,10 +135,11 @@ function controlLayer(frame:Snapshot){
 }
 function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:MapGL,replay:boolean,options:Toggles,
                frames:Snapshot[],animated:boolean,annotate?:ReturnType<typeof archiveLabels>){
-  const {pins,models}=selectDrawables(c,items,time,focus,map,replay)
+  const {pins:places,models}=selectDrawables(c,items,time,focus,map,replay)
+  const [attacks,pins]=[places.filter(isAttack),places.filter(p=>!isAttack(p))]
   annotate?.(frames[0],[
     ...models.map(g=>({xy:[g.pos[0],g.pos[1]] as LonLat,radius:options.units?g.size*(c.mode==='simulation'?1.15:1.35):6})),
-    ...options.rings?pins.map(p=>({xy:p.coordinates!,radius:7})):[]
+    ...options.rings?places.map(p=>({xy:p.coordinates!,radius:7})):[]
   ])
   const layers:Layer[]=[],units:Layer[]=[]
   const opening=replay&&!store().clip&&openingPhase(c,time)
@@ -178,6 +180,7 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     const pulses=pins.slice(0,6).filter(p=>p.status!=='simulated'&&!nonCombat(p))
     layers.push(new ScatterplotLayer<WarEvent>({id:'event-ripples',data:pulses,getPosition:e=>e.coordinates!,radiusUnits:'pixels',getRadius:7+22*tick,stroked:true,filled:false,lineWidthUnits:'pixels',getLineWidth:1.5,getLineColor:[255,132,79,Math.round(222*(1-tick))],parameters:depth}))
   }
+  if(options.rings)layers.push(...attackLayers(attacks,[...pins,...models.map(g=>g.e)].map(e=>e.coordinates!),focus?.id))
   if(options.paths){
     const paths=models.filter(g=>g.path.length)
     const meters=40075016.68*Math.cos(map.getCenter().lat*Math.PI/180)/(512*2**map.getZoom())
@@ -225,6 +228,10 @@ function scene(c:Conflict,items:WarEvent[],time:number,focus:WarEvent|null,map:M
     layers.push(new ScatterplotLayer<Glyph>({id:'unit-dots',data:models,pickable:true,getPosition:g=>g.pos,getRadius:4,radiusUnits:'pixels',getFillColor:g=>g.visual==='glide'?[255,197,72,255]:g.visual?color(0):color(g.e.side),parameters:depth}))
   }
   return {layers,units}
+}
+function count(layers:Layer[],id:string){
+  const data=layers.find(l=>l.id===id)?.props.data
+  return Array.isArray(data)?data.length:0
 }
 function picked(info:PickingInfo|null):WarEvent|null{
   const obj=info?.object
@@ -318,6 +325,10 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       d.gliding=String(layers.some(l=>l.id==='models-glide'))
       d.strike=String(layers.some(l=>l.id==='models-strike'||l.id==='impact'))
       d.comparison=s.comparison?.id??''
+      if(c.attacks){
+        d.fighting=String(count(layers,'events'))
+        d.attacks=String(count(layers,'attacks'))
+      }
       d.hatched=String(layers.some(l=>l.id.endsWith('-change')))
       d.deep=String(map.getZoom()>=9.6&&c.mode==='monitored')
       d.models=String(units.length+layers.filter(l=>l.id.startsWith('models-')).length);d.snapshot=frames.map(f=>f.id).join(',');d.view=s.view
@@ -328,7 +339,7 @@ export default function TheaterLayers({map,c}:{map:MapGL;c:Conflict}){
       canvas.removeEventListener('pointerup',releasePick)
       canvas.removeEventListener('pointercancel',clear)
       canvas.removeEventListener('pointerleave',clear)
-      for(const field of ['deep','clip','opening','aircraft','gliding','strike','comparison','hatched','models','view','snapshot'])delete map.getContainer().dataset[field]
+      for(const field of ['deep','clip','opening','aircraft','gliding','strike','comparison','hatched','models','fighting','attacks','view','snapshot'])delete map.getContainer().dataset[field]
       stopped=true;un();cancelAnimationFrame(handle);map.off('move',moving);map.getCanvas().style.cursor=''
       icons?.finalize();overlay.finalize();release()
     }

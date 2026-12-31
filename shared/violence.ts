@@ -5,3 +5,4 @@ import type {WarEvent} from './types'
 export type Violence='fighting'|'attacks'
 export const violenceOf=(e:WarEvent):Violence|undefined=>
   e.event_type==='civilian_attack'?'attacks':e.id.startsWith('ucdp-')?'fighting':undefined
+export const ofType=(events:WarEvent[],only:Violence|null)=>only?events.filter(e=>violenceOf(e)===only):events

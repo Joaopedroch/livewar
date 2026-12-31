@@ -4,6 +4,7 @@ import {DAY,type Conflict,type NewsArticle,type Reading,type WarEvent,type LiveS
 import {claimTabs,conciseHeadline,sourceFigures,groupedReports,reportKey,commonHeadline,reportLabel} from '../../shared/briefing'
 import {mapsAt,nextMap} from '../../shared/territory'
 import {latestByDay} from '../../shared/daily'
+import {violenceOf} from '../../shared/violence'
 import {atUTC,dateOf,editionAt} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
 import {weightedOutlook} from '../../worker/intelligence/predictions'
@@ -14,11 +15,14 @@ import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
 import {havana,openingPhase} from '../simulation/airOpening'
 import {Countries} from './Countries'
+import {Mark} from './Records'
 import {eventCursor,snapshotAt} from '../simulation/engine'
 import {useEvents} from '../simulation/hooks'
 import {useNow} from '../app/clock'
 
+const isAttack=(e:WarEvent)=>violenceOf(e)==='attacks'
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
+  if(isAttack(e))return <span className="event-icon attack"><Mark.attacks/></span>
   const Icon=e.event_type==='map_observation'?MapIcon:e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
   return <span className={'event-icon side-'+(e.side??'neutral')}>{e.unit_type?<Mini kind={e.model??e.unit_type} size={size} animate={false}/>:<Icon size={18}/>}</span>
 }
@@ -135,7 +139,7 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
   const [limit,setLimit]=useState(24)
   const n=eventCursor(events,time),archive=c.mode==='archive'
   const daily=c.mode==='monitored'&&!replay
-  const days=useMemo(()=>daily?latestByDay(events,n,limit):null,[events,n,limit,daily])
+  const days=useMemo(()=>daily?latestByDay(events,n,limit,c.attacks?isAttack:undefined):null,[events,n,limit,daily,c])
   const display=archive?events:days?.rows??events.slice(Math.max(0,n-limit),n).reverse()
   const more=days?.more??(n>limit)
   const current=useRef<HTMLButtonElement>(null)
@@ -158,13 +162,13 @@ function EventRows({c,events,time,replay}:{c:Conflict;events:WarEvent[];time:num
   if(phase==='loading')return <p className="inner-note">Loading timeline…</p>
   if(phase==='error')return <div className="inner-note"><p>The history file could not be loaded.</p><button className="link" onClick={()=>window.location.reload()}>Reload</button></div>
   return <div className="activity" data-group={daily?'utc-day':'event'}>
-    <div className="row-between activity-head"><h2 title={daily?'Latest development per UTC day':undefined}>{archive?'Campaign events':replay?'Events to this point':c.mode==='simulation'?'Simulation log':'Latest events'}</h2>
+    <div className="row-between activity-head"><h2 title={daily?c.attacks?'Latest development of each type per UTC day':'Latest development per UTC day':undefined}>{archive?'Campaign events':replay?'Events to this point':c.mode==='simulation'?'Simulation log':'Latest events'}</h2>
       <button className="link" onClick={()=>store().set({section:'sources'})}>{archive?'Sources':replay?'Coverage':c.mode==='simulation'?'5 min cycle':'Data notes'}<Info size={13}/></button></div>
     {!display.length&&<p className="inner-note">No events recorded by this date.{events[0]&&<><br/><button className="link" onClick={()=>store().seek(events[0].timestamp)}>Go to {dateOf(events[0].timestamp)} <ArrowRight size={14}/></button></>}</p>}
     {display.map((e,i)=><button key={e.id} ref={archive&&i===n-1?current:null} className={'event-row '+(selected===e.id||archive&&i===n-1?'current ':'')+(archive&&i>=n?'future':'')}
       onClick={()=>{if(archive||c.mode==='simulation')store().seek(e.timestamp);store().showEvent(e)}}>
       <EventIcon e={e}/>
-      <span className="event-text"><small>{eventDate(e)}</small><b>{conciseHeadline(e.title)}</b><span>{e.actor==='Attribution pending'?e.source:e.actor}{!replay&&e.status==='disputed'&&<em className="challenge"> · Disputed</em>}{!replay&&e.status==='corroborated'&&<em> · Corroborated</em>}</span></span>
+      <span className="event-text"><small>{eventDate(e)}</small><b>{conciseHeadline(e.title)}</b><span>{e.actor==='Attribution pending'?isAttack(e)?'Group not identified':e.source:isAttack(e)?'Attributed to '+e.actor:e.actor}{!replay&&e.status==='disputed'&&<em className="challenge"> · Disputed</em>}{!replay&&e.status==='corroborated'&&<em> · Corroborated</em>}</span></span>
       <ChevronRight size={14}/>
     </button>)}
     {!archive&&more&&<button className="load-more" onClick={()=>setLimit(l=>l+30)}>{daily?'Earlier days':'Earlier events'}<ChevronDown size={14}/></button>}
