@@ -77,7 +77,7 @@ test('a replay without these records says what it leaves out',async({page})=>{
   await expect(page.getByRole('group',{name:'Records shown'})).toHaveCount(0)
   await page.getByRole('button',{name:'Coverage'}).click()
   const dialog=page.getByRole('dialog')
-  await expect(dialog).toContainText('602 attacks on civilians in Sudan')
+  await expect(dialog).toContainText('602 records of attacks on civilians in Sudan')
   // Best, low and high estimates from the UCDP files, never the best alone.
   await expect(dialog).toContainText('68,153 deaths (13,717 to 84,972)')
   await expect(dialog).toContainText('29–67%')
