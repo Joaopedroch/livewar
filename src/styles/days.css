@@ -1,0 +1,88 @@
+/* The wall of days: a panel with the wars of one day, and one row per year beside it. */
+.days{background:var(--sky)}
+.days-stage{position:absolute;inset:var(--space) var(--space) calc(var(--space) - 4px) calc(var(--edge) + 6px);display:flex;flex-direction:column}
+.days-head{padding:2px 0 7px 36px}
+.days-head h1{display:flex;align-items:baseline;gap:13px;font-size:27px;font-weight:640;letter-spacing:-.045em;line-height:1.1;color:#f5f8ff}
+.days-head h1 b{font-size:78px;font-weight:720;letter-spacing:-.06em;line-height:.86;color:var(--blue);font-variant-numeric:tabular-nums}
+/* The row keeps the height of its button, so the wall stays still when a war is left out. */
+.days-scope{display:flex;align-items:center;gap:6px 12px;min-height:30px;margin-top:5px;font-size:14px;line-height:1.35;color:#c3cedd}
+.days-scope p{display:flex;flex-wrap:wrap;gap:0 20px;font-size:inherit;color:inherit}
+.days-scope span+span{color:#eef3fb}
+.days-ask{height:30px;padding:0 11px;border-radius:9px;font-size:12.5px;font-weight:560;line-height:1;white-space:nowrap;color:#eaf3ff;background:#2c4360;flex:none}
+.days-ask:hover{background:#38557a}
+.days-room{flex:1 1 0;min-height:0}
+.days-wall{position:relative;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;outline-offset:4px!important}
+.days-wall canvas{position:absolute;left:0;top:0;display:block}
+.days-before{opacity:0;pointer-events:none}
+.days-tip{pointer-events:none;position:absolute;z-index:3;display:flex;gap:8px;padding:7px 10px;border-radius:9px;background:#2c415f;box-shadow:0 3px 12px #0007;font-size:12.5px;white-space:nowrap;color:#d3e1f5}
+.days-tip b{color:white;font-weight:580}
+.days-foot{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:9px 0 0 36px}
+.days-foot p{font-size:12px;line-height:1.45;color:#a8b7cc}
+.days-foot b{font-weight:560;color:#dbe5f3}
+.days-foot button{flex:none;gap:6px;font-size:12px;line-height:1.45;color:#c3cedd}
+.days-foot button:hover{color:white}
+.days-table{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.days-rail .rail-head{padding-bottom:16px}
+.days .back{display:inline-flex;align-items:center;text-decoration:none}
+.days .brand{display:inline-flex;align-items:center;text-decoration:none}
+.days-rail .era-actions{margin:0 var(--pad)}
+.days-rail .era-picker{flex:1}
+.days-rail .era-picker button{height:38px}
+.days-rail .era-picker button:not(.era-date){width:38px}
+.days-rail .era-picker .era-date{flex:1;font-size:14px;font-weight:560}
+.days-rail footer{padding-top:12px;border-top:1px solid #ffffff12}
+.days-count{padding:21px var(--pad) 7px;font-size:17px;font-weight:660;letter-spacing:-.04em;word-spacing:.09em}
+.days-list{flex:1 1 0;min-height:0;overflow:hidden auto;overscroll-behavior:contain;padding:0 calc(var(--pad) - 9px) 14px}
+.days-list ul{list-style:none;margin:0;padding:0}
+.days-list li{position:relative;border-radius:11px}
+.days-list li+li:before{content:"";position:absolute;inset:0 9px auto;height:1px;background:#ffffff0f}
+.days-list li:is(.open,:hover):before,.days-list li:is(.open,:hover)+li:before{opacity:0}
+.days-list li:hover{background:#ffffff08}
+.days-list li.open{background:#ffffff0c}
+.days-war{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;justify-content:stretch;gap:11px;width:100%;padding:10px 9px;text-align:left;border-radius:11px}
+.days-war:disabled{opacity:.6}
+.days-war i{width:10px;height:28px;border-radius:3px;box-shadow:inset 0 0 0 1.5px #55637a}
+.days-war b{display:block;font-size:14px;line-height:1.27;font-weight:585;letter-spacing:-.028em;text-wrap:pretty}
+.days-war small{display:block;margin-top:3px;font-size:12px;color:var(--muted);letter-spacing:-.012em}
+.days-war svg{color:var(--faint);transition:transform .15s}
+.open .days-war svg{transform:rotate(180deg)}
+.days-more{padding:0 9px 12px 30px}
+.days-more p{font-size:12.5px;line-height:1.45;color:#c3cedd;text-wrap:pretty}
+.days-links{display:flex;flex-wrap:wrap;gap:3px 13px}
+.days-more .days-links{margin:7px 0 11px;font-size:12px}
+.days-list .gone{display:flex;align-items:center;padding-right:9px}
+.days-alone{margin:14px 9px 0;padding-top:17px;border-top:1px solid #ffffff12;font-size:14px;line-height:1.45;color:#c3cedd;text-wrap:balance}
+.days-alone b{display:block;margin-bottom:6px;font-size:36px;font-weight:700;letter-spacing:-.055em;line-height:1;word-spacing:.08em;color:var(--blue)}
+.days-note{margin:14px 9px 0;font-size:12.5px;line-height:1.45}
+.days-sources .source-row{align-items:flex-start}
+.days-sources .source-row .days-links{justify-content:flex-end;max-width:46%;color:inherit}
+
+/* In a narrow column the sentence takes two lines beside the number, whatever its length. */
+@media(max-width:1080px){.days-head h1{align-items:center;font-size:21px;line-height:1.08}.days-head h1 b{font-size:62px}.days-head h1 span span{display:block}}
+@media(min-width:761px) and (max-height:810px){.days-rail .rail-head{padding-bottom:13px}.days-head h1 b{font-size:66px}.days-count{padding-top:16px}}
+@media(max-width:760px){
+ .days{--panel-height:clamp(196px,36dvh,310px)}
+ .days-top{position:absolute;z-index:2;top:calc(13px + env(safe-area-inset-top));left:var(--space);right:var(--space);align-items:center;justify-content:space-between}
+ .days-stage{inset:calc(53px + env(safe-area-inset-top)) var(--space) calc(var(--panel-height) + 7px)}
+ .days-head{padding:0 0 5px}
+ .days-head h1{font-size:18px;gap:10px}
+ .days-head h1 b{font-size:46px}
+ .days-scope{min-height:34px;margin-top:3px;justify-content:space-between;font-size:12.5px}
+ .days-scope p{display:block}
+ .days-scope span{display:block}
+ /* Sources ends the last line of the text. The margin gives the finger more than the line. */
+ .days-foot{display:flow-root;padding:5px 0 0;font-size:11px;line-height:1.4;text-wrap:pretty}
+ .days-foot p{display:inline;font-size:inherit;line-height:inherit}
+ .days-foot button{float:right;margin:-12px 0;padding:12px 0 12px 16px;font-size:11.5px;line-height:15px}
+ .days-rail .era-actions{margin-top:13px}
+ .days-count{padding:13px var(--pad) 3px;font-size:16px}
+ .days-rail footer{display:none}
+ .days-war{padding-block:8px}
+ .days-alone{margin-top:9px;padding-top:12px;font-size:13px}
+ .days-alone b{font-size:26px;margin-bottom:4px}
+ .days-note{margin-top:9px;font-size:12px}
+}
+@media(max-width:760px) and (max-height:640px){.days{--panel-height:190px}.days-head h1{font-size:15px}.days-head h1 b{font-size:36px}.days-stage{top:46px}}
+@media(max-width:350px){.days-scope{gap:6px;font-size:11.5px}.days-scope .days-ask{padding:0 8px;font-size:12px}}
+@media(forced-colors:active){.days-war i{forced-color-adjust:none}}

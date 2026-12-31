@@ -40,6 +40,8 @@ The nine replays include 41 map comparisons and one timed operation. Scrub or pl
 | [Bosnian War](https://livewar.org/bosnian-war-209) | 20 | 2 | [Jajce](https://livewar.org/bosnian-war-209?compare=jajce) |
 | [US operation in Venezuela](https://livewar.org/usa-venezuela-201) | 6 | Events only | [Caracas, 03:46–08:29 UTC](https://livewar.org/usa-venezuela-201?compare=caracas) |
 
+[Every day since 1914](https://livewar.org/archive/days) puts one war on each of 40,908 days and lists every war on record for the day you select. No day is empty. See [how the days are counted](docs/DATA.md#wall-of-days).
+
 See the [archive inventory and review process](docs/ARCHIVE-IMPORT.md) for the other periods under study. Only reviewed entries appear on the map.
 
 ## Explore

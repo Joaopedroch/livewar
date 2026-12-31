@@ -76,6 +76,57 @@ npx playwright test comparisons.pw.ts
 4. Add place coordinates, a locator and context for each dated map. Create a comparison only where two observations support it. Rebuild and test as described above.
 5. For a new campaign or changed source observations, bump the dataset edition in [storage](../worker/storage.ts), run `npm run verify`, check the replay visually and inspect the sources for each newly mapped stage. The Worker writes the new pack to R2 and its frame index to D1 on the next scheduled run.
 
+## Wall of days
+
+[Every day since 1914](https://livewar.org/archive/days) counts the days without a war on record from 1 January 1914 to 31 December 2025. The answer is 0 of 40,908. The page lists every war on record for the chosen day and shows what is left when one of them is not counted. Without the Chinese Civil War, the 110 days from 15 June to 2 October 1935 have no war in these records. No other single war opens a gap.
+
+With certain days alone, two more wars stand by themselves for a while: the Second Sino-Japanese War for 60 days, from 1 April to 30 May 1939, and the Mau Mau Uprising for 164 days, from 21 July to 31 December 1954. Without one of them, those days turn uncertain on the page, not blue.
+
+A war is here once it reached 1,000 battle deaths in a year. A day of war is any day between its first and its last, with or without fighting. A day with no war here is not a day of peace.
+
+UCDP's [event file](https://ucdp.uu.se/downloads/), which is not in this repository, shows how much that rule matters. From 1989 to 2025, 12,908 of 13,514 days have at least one death with an exact date (`date_prec = 1`, `best` of 1 or more) in a war this page counts that day. The other 606 days, most of them before 2002, have no such record. They count here because a war had not ended.
+
+### Which dates count
+
+- **1914 to 1945.** The [early register](../data/days/early.ts) has 28 wars. Each opening and closing date links to a public source, mostly the Library of Congress country studies and the US Office of the Historian. The register is a selection from the [103 candidates](archive-1914-1945.csv), so days before 1946 can have more wars than the page lists. That cannot break the zero. It can break the claim about 1935. The candidate list has three wars with 1935 among their years, and all three are in the register. The register gives no death counts. Its wars are on that list, whose bar is [1,000 battle deaths in twelve months](https://correlatesofwar.org/wp-content/uploads/COW-Website-Typology-of-war.pdf).
+- **Sources that disagree.** The 110 days begin when the Chaco War stops. The [peace treaty](https://history.state.gov/historicaldocuments/frus1938v05/d153) puts the suspension of fire on 14 June 1935, and the page follows it. The [country study](https://countrystudies.us/paraguay/15.htm) cited for the opening of the same war says it continued until July 1935. With that month the gap would have 63 certain days. The source for the Central Asian revolt names no opening year, so the register uses 1921, the first year it describes.
+- **1946 to 2025.** The [UCDP inventory](archive-episodes.csv) supplies the 178 periods that reached 1,000 battle deaths in at least one calendar year. Only those years count, so many wars start or stop on 1 January. The first day is the date of the 25th death. Unlike the register, this half leaves out the quiet years inside a war. It is stricter than the inventory, which keeps every year of a period.
+- **From 1945 to 1946.** The Ukrainian and Lithuanian wars run on, for the years UCDP puts above the bar. The Chinese Civil War starts again with UCDP. The Indonesian National Revolution lasted until 1949, but stops here on 31 December 1945 because UCDP keeps it below the bar from 1946.
+- **LiveWar pages.** World War I, World War II, Korea, Vietnam, the Gulf War and Bosnia use the clock of their replay. Angola opens with its replay and stops on 31 December 2001, the last year UCDP puts above the bar. An active conflict uses the opening date of its page only when its years on record start in the same year, such as Ukraine. The page on Colombia opens in 1964, but the years on record start in 1985.
+- **Dates in doubt.** A source may give only a month or a year. Days that every reading of the date includes are certain. The others are uncertain and look faded. For the last day of a UCDP period, the day counts as certain only when the older UCDP termination file agrees with it or gives an earlier exact day. The zero holds with certain days alone. 15 wars have no certain day, such as the Sino-Indian War. Each has a single year above the bar.
+- **One correction.** UCDP dates the opening of the 1974 Cyprus war to 20 June. The page uses [20 July](https://countrystudies.us/cyprus/15.htm), the day of the Turkish landing.
+
+The evidence is thinnest from January to November 1946. Until 19 November the certain days rest on two wars, the Lithuanian partisan war and the Ukrainian insurgency, because UCDP starts that year and its first exact dates come late. Their sources give only years, 1944 to 1952 and 1942 to 1949. Removing either one still leaves no gap. UCDP alone would leave those 323 days uncertain.
+
+### Names
+
+UCDP codes a place and two sides, never the name of a war. [The names](../data/days/names.ts) and the short descriptions of the sides are LiveWar's. In a war with three or more counted years, a side also names the states whose troops UCDP records there in at least half of them. Korea, Vietnam, Angola, Bosnia, Gaza and Ukraine keep the parties of their LiveWar page. A place with a well-known war has that name, so "Kenya" is the Mau Mau Uprising. Elsewhere the name says what the fighting was, such as "1948 coup in Yemen". 18 entries join two or more UCDP periods of the same war. **Sources** on the page gives the coded place beside every name.
+
+### One war per day
+
+The wall has room for one war per day, while a day has 6.4 on average and 16 on 1 January 1988. A war keeps the wall until it ends. Then the one with the most days ahead takes over. The world wars keep all their days. This rule chooses a color and says nothing about which war was worse. The full list for the day is beside the wall.
+
+### What is left out
+
+- Wars below the bar. The Falklands / Malvinas War has a replay and is not here.
+- After 1945, fighting between groups with no government on either side, and one-sided killing of civilians. UCDP counts both in other datasets.
+- Everything after 31 December 2025, where the annual UCDP release stops.
+
+### Terms
+
+- UCDP says that ["All datasets are free of charge and licensed under CC BY 4.0"](https://ucdp.uu.se/downloads/). The credits are in [Expanding the archive](ARCHIVE-IMPORT.md#data-credits).
+- The Correlates of War project publishes exact war dates for 1914 to 1945. Its [terms](https://correlatesofwar.org/data-sets/) say: "Users agree not to distribute the dataset to any third party without written permission of the COW director and data host. Users agree to ask permission for any dissemination, posting, or other use of the data that is not covered by the above restrictions." This repository records no such permission, so no Correlates of War day date is stored in the register or shown on the page.
+
+### Changing the records
+
+Edit [early.ts](../data/days/early.ts) or [names.ts](../data/days/names.ts), then rebuild [wars.json](../data/days/wars.json). The build stops when a UCDP period is missing, repeated or has no name.
+
+```sh
+npx tsx scripts/days.ts
+npx vitest run tests/days.test.ts
+npx playwright test days.pw.ts
+```
+
 ## Event records
 
 [Uppsala Conflict Data Program](https://ucdp.uu.se/downloads/) GED and UCDP/PRIO Armed Conflict Dataset 26.1, with provisional UCDP Candidate records for January–November 2026. Data licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [builder](../scripts/catalog.py) groups conflicts, codes event labels, rounds locations to a quarter degree and compresses records. No endorsement is implied. Cite the applicable release and publications when reusing the files under public/history.

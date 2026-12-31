@@ -2,14 +2,15 @@ import {havana} from '../simulation/airOpening'
 import {mapsAt} from '../../shared/territory'
 import {dateButton,type Comparison} from '../simulation/comparison'
 import type {Conflict,Snapshot} from '../../shared/types'
-import {useEffect,useRef,useState} from 'react'
-import {X,ArrowLeft,ChevronRight,Download} from 'lucide-react'
+import {useEffect,useState} from 'react'
+import {ArrowLeft,ChevronRight,Download} from 'lucide-react'
 import {store,useStore,type Section} from '../app/store'
 import {archivePeriod,useArchiveRows} from '../app/archive'
 import {archive as campaigns,monitored,datasetDate} from '../../shared/catalog'
 import {dateOf,atUTC} from '../../shared/time'
 import {External} from './Shared'
 import {AlertForm} from './Alerts'
+import {Dialog} from './Dialog'
 const names={sources:'Sources and methods',coverage:'Source coverage',guide:'Map guide',alerts:'Alert me',unsubscribe:'Email alerts'}
 const tabs:[Section,string][]=[['sources','Methods'],['coverage','Coverage'],['guide','Controls']]
 function ComparisonSources({pair,frames}:{pair:Comparison;frames:Snapshot[]}){
@@ -176,22 +177,11 @@ function Guide(){
 }
 export function InfoDialog(){
   const section=useStore(s=>s.section)
-  const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{
-    const dialog=ref.current
-    if(!dialog||!section)return
-    if(!dialog.open)dialog.showModal()
-    dialog.querySelector('.dialog-content')?.scrollTo(0,0)
-    store().set({playing:false,hovered:null})
-  },[section])
+  useEffect(()=>{if(section)store().set({playing:false,hovered:null})},[section])
   if(!section)return null
-  const close=()=>store().set({section:null})
   const alerts=section==='alerts'||section==='unsubscribe'
-  return <dialog ref={ref} aria-label={names[section]} className={'dialog glass '+(alerts?'email-dialog':'')} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
-    <div className="dialog-inner">
-      <div className="dialog-heading row-between"><h2>{names[section]}</h2><button className="plain-btn" aria-label="Close dialog" onClick={close}><X size={19}/></button></div>
-      {!alerts&&<div className="dialog-tabs">{tabs.map(([key,label])=><button aria-pressed={section===key} key={key} onClick={()=>store().set({section:key})}>{label}</button>)}</div>}
-      <div className="dialog-content" tabIndex={0}>{section==='guide'?<Guide/>:section==='coverage'?<Coverage/>:section==='sources'?<Methods/>:<AlertForm remove={section==='unsubscribe'}/>}</div>
-    </div>
-  </dialog>
+  return <Dialog title={names[section]} view={section} className={alerts?'email-dialog':''} onClose={()=>store().set({section:null})}
+    tabs={!alerts&&<div className="dialog-tabs">{tabs.map(([key,label])=><button aria-pressed={section===key} key={key} onClick={()=>store().set({section:key})}>{label}</button>)}</div>}>
+    {section==='guide'?<Guide/>:section==='coverage'?<Coverage/>:section==='sources'?<Methods/>:<AlertForm remove={section==='unsubscribe'}/>}
+  </Dialog>
 }

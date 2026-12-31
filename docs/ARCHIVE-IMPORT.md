@@ -1,6 +1,6 @@
 # Expanding the LiveWar archive
 
-**Review 134 UCDP conflict IDs across 178 periods of fighting.** The app shows only reviewed wars with a closing date. All dates in Archive filter that same collection. The planning inventory and the private research index stay separate from the public map and the alert system.
+**Review 134 UCDP conflict IDs across 178 periods of fighting.** The app shows only reviewed wars with a closing date. All dates in Archive filter that same collection. The planning inventory and the private research index stay separate from the public map and the alert system. The [wall of days](DATA.md#wall-of-days) is the one page that reads the whole 1946–2025 inventory.
 
 [1914–1945 candidates](archive-1914-1945.csv) · [1946–2025 episodes](archive-episodes.csv) · [Reproduce the counts](../scripts/archive_audit.py) · [Current sources and clocks](DATA.md)
 
@@ -66,6 +66,8 @@ A separate [Correlates of War](https://correlatesofwar.org/data-sets/cow-war/) a
 The [early inventory](archive-1914-1945.csv) preserves the source's names, annual coverage and transition identifiers. Use the actual year fields for comparison. For instance, the label of intra-state 711.5 mentions 1931 while the first coded year is 1932. Check both the sources and its predecessor 711 before assigning the opening date. Keep the 1910 start of 652 in the research file even though only its last year appears on the 1914–present timeline.
 
 COW applies its [own definition](https://correlatesofwar.org/wp-content/uploads/COW-Website-Typology-of-war.pdf), including a twelve-month threshold. Keep those classifications separate. The 103 include both world wars. Review transitions and related entries before deriving a public total. Start with the Chaco War and Spanish Civil War, and review the transition into the Indonesian and Chinese conflicts across 1945–46. State-based UCDP alone also leaves out non-state fighting after 1945. That needs a separate scope decision.
+
+The [wall of days](DATA.md#wall-of-days) now covers 32 of these IDs with 28 wars. Its [register](../data/days/early.ts) names the matching IDs and links a public source for each date. The other 71 have not been reviewed for it.
 
 ## Regenerating the inventory
 

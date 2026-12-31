@@ -26,11 +26,17 @@ export const route=(c:Conflict|string)=>'/'+slugs[typeof c==='string'?c:c.id]
 export const slugIndex=new Map(allConflicts.map(c=>[route(c),c]))
 export const paths=['/','/archive',...slugIndex.keys()]
 export const formPaths=['/alerts','/unsubscribe']
+// The wall of days is a page of its own under the archive.
+export const daysPath='/archive/days'
+paths.push(daysPath)
 export function lookup(path:string){
   const key=path.replace(/\/+$/,'')||'/'
   return slugIndex.get(key)??byId.get(key.slice(1))
 }
 export function pageInfo(path:string){
+  if(path===daysPath)return {c:undefined,canonical:path,address:site+path,title:'A war on record every day, 1914 to 2025 | LiveWar',
+    desc:'See which war covers each day from 1 January 1914 to 31 December 2025, list every war on record that day and check its sources.',
+    image:site+'/preview/livewar.png'}
   const c=lookup(path)
   const canonical=c?route(c):path
   const address=site+canonical
