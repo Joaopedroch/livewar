@@ -2,7 +2,7 @@ import {Pause,Play,RotateCcw,X,History} from 'lucide-react'
 import {useStore,store} from '../app/store'
 import {clipDuration} from '../simulation/eventReplay'
 import {conciseHeadline} from '../../shared/briefing'
-import {eventDate} from './Details'
+import {eventDate} from '../../shared/time'
 
 export function toggleClip(){
   const s=store(),clip=s.clip

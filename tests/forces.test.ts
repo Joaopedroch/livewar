@@ -59,6 +59,7 @@ it('collects the rankings with the country card and serves them with their check
   await refreshCountries(env,1000,async url=>{
     if(url.includes('ourworldindata.org'))return new Response(warheads)
     if(url.includes('MS.MIL.XPND.CD'))return Response.json([{page:1},[{country:{id:'DE'},date:'2025',value:88e9},{country:{id:'1W'},date:'2025',value:2e12}]])
+    if(url.includes('MS.MIL.TOTL.P1'))return Response.json([{page:1},[{country:{id:'DE'},date:'2020',value:180000}]])
     return Response.json([{page:1},[]])
   })
   const res=await worker.fetch(new Request('https://livewar.org/api/forces'),env,{} as ExecutionContext)
@@ -66,6 +67,12 @@ it('collects the rankings with the country card and serves them with their check
   expect(forces.filter(f=>f.field==='military_usd')).toEqual([{code:'de',field:'military_usd',value:88e9,year:2025,checked:1000}])
   expect(forces.filter(f=>f.field==='warheads').length).toBe(5)
   expect(res.headers.get('cache-control')).toContain('max-age')
+})
+it('does not cache incomplete rankings during the first refresh',async()=>{
+  const {env}=await fixture()
+  await refreshCountries(env,1000,async url=>url.includes('ourworldindata.org')?new Response(warheads):Response.json([{page:1},[]]))
+  const res=await worker.fetch(new Request('https://livewar.org/api/forces'),env,{} as ExecutionContext)
+  expect(res.headers.get('cache-control')).toBe('no-store')
 })
 it('gives the forces page its own address',()=>{
   expect(paths).toContain('/forces')

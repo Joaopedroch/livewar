@@ -46,6 +46,9 @@ See the [archive inventory and review process](docs/ARCHIVE-IMPORT.md) for the o
 
 ## Explore
 
+- **[Forces](https://livewar.org/forces?compare=us,cn)** compares two countries by military spending, active personnel and estimated nuclear stockpiles. Filter by bloc or pick a country on the globe. Each measure links to its source and year.
+- **Event sharing** lets you copy an event link or download a 1200 × 630 PNG with a locator map, date and reporting status. Open the embed button on a conflict page to copy the code for an [interactive map](https://livewar.org/embed/russia-ukraine-102).
+- **Feed filters** narrow reports by period and evidence status. The active list shows 30-day trends. Changes since your last visit use scores stored in your browser.
 - **Active conflicts** shows a globe with opening dates, elapsed time, and an escalation index. The index combines reporting volume, kinetic events and rhetoric. Missing data can depress a score.
 - **Reports** leads with explicit injury and death counts when the headline gives them. Headlines appear in English, including reports from mixed-language feeds. Expand a row for the full headline, attribution and timing. The source link opens the original article. The Worker schedules 60 priority feeds every minute and a wider poll every five minutes. Coverage shows the last check separately from the publisher’s latest timestamp.
 - **Evidence** groups repeated headlines, common wire reports, publisher editions and shared official statements. Conflicting accounts stay visible. The overview keeps the newest development for each UTC day. Replay retains the full event record.

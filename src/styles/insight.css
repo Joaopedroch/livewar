@@ -75,20 +75,22 @@
 .revised-tag{flex-basis:100%;order:5;padding-left:0;font-family:var(--mono,ui-monospace,SFMono-Regular,Consolas,monospace);font-size:10.5px!important;color:var(--high,#e0b44a)!important}
 
 /* cartão para compartilhar um evento */
-.share-shade{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,var(--space-bg,#05080e) 72%,transparent);display:grid;place-items:center;padding:20px}
-.share-sheet{background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 60px #0007;width:min(760px,100%);padding:18px 20px 20px;display:grid;gap:14px}
-.share-head{display:flex;justify-content:space-between;align-items:center}
-.share-head h2{font-size:17px}
-.share-sheet canvas{width:100%;height:auto;border:1px solid var(--line);display:block}
+.dialog.share-sheet{width:min(760px,calc(100vw - 20px))}
+.share-sheet .dialog-content,.embed-sheet .dialog-content{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.share-preview{width:min(100%,max(250px,calc((100dvh - 190px) * 1.905)));justify-self:center;aspect-ratio:1200/630;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0a1019;color:var(--muted);font-size:13px}
+.share-preview canvas{width:100%;height:auto}
 .share-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.share-actions button{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;font-size:13px;font-weight:560;border:1px solid var(--bright-line);color:var(--text,#f1f4f9)}
-.share-actions button.solid{border-color:var(--ink,#f1f4f9);color:var(--on-ink,#05080e)}
+.share-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 13px;font-size:13px;font-weight:560;border-radius:10px;border:1px solid var(--bright-line);color:var(--text,#f1f4f9)}
+.share-actions button.solid{background:#edf3ff;color:#0b1524}
+.share-actions button:disabled{opacity:.5;cursor:default}
+.share-actions button:not(:disabled):hover{border-color:#9cbbf5}
+@media(max-width:540px){
+  .share-actions button{flex:1 0 100%;min-height:44px}
+}
 .share-actions small{flex-basis:100%;font-family:var(--mono,ui-monospace,SFMono-Regular,Consolas,monospace);font-size:10.5px;color:var(--faint)}
 
 /* incorporar o mapa em outro site */
 .detail-actions{display:flex;gap:2px}
-.embed-sheet{width:min(560px,100%)}
-.embed-sheet>p{font-size:13px;line-height:1.5;color:var(--muted)}
 .embed-field{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:10px;font-size:13px}
 .embed-field>span{font-family:var(--mono,ui-monospace,SFMono-Regular,Consolas,monospace);font-size:11px;color:var(--faint)}
 .period-seg.two{grid-template-columns:repeat(2,1fr);max-width:220px}
@@ -103,6 +105,19 @@
 .embed-foot a{display:inline-flex;align-items:center;gap:4px;color:var(--text,#f1f4f9);font-weight:560;margin-left:auto}
 .embed-key{display:flex;gap:12px;color:var(--muted)}
 .embed-key span{display:inline-flex;align-items:center;gap:5px}
-.app.embed .territory-key{top:auto;bottom:62px;left:12px;right:auto}
-.app.embed .event-focus{top:76px;bottom:auto;right:12px;left:auto;max-width:340px}
+/* Let the footer wrap on narrow sites without covering the map key. */
+.app.embed{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:7px;padding:12px}
+.app.embed:has(.map[data-detail=yes][data-streets=on]){padding-bottom:26px}
+.app.embed :is(.embed-head,.embed-foot,.territory-key,.archive-context,.event-focus){position:relative;inset:auto;border-radius:12px;min-width:0}
+.app.embed .embed-head{grid-row:1}
+.app.embed .event-focus{grid-row:2;align-self:start;justify-self:end;width:min(340px,100%);max-height:100%}
+.app.embed .archive-context{grid-row:2;align-self:start;justify-self:start;max-width:min(490px,100%)}
+.app.embed .archive-inset{position:relative;grid-row:3;inset:auto;transform:none;justify-self:start}
+.app.embed .territory-key{grid-row:3;display:flex;justify-self:start;max-width:100%}
+.app.embed .embed-foot{grid-row:4}
+@media(max-width:540px){
+  .app.embed{padding:8px;gap:5px}
+  .app.embed .embed-foot{gap:6px;padding:7px 9px}
+  .app.embed .embed-key{gap:8px;font-size:11px;flex-wrap:wrap}
+}
 .app.embed .focus-actions [aria-label="Replay from this event"]{display:none}

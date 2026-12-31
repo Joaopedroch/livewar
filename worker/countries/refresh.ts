@@ -51,15 +51,18 @@ export async function refreshCountries(env:Env,now:number,request:Get=get){
     :stmt(env,`INSERT INTO country_facts(code,field,data,checked) VALUES(?,?,?,?)
     ON CONFLICT(code,field) DO UPDATE SET data=excluded.data,checked=excluded.checked`,code,field,JSON.stringify(data),now)))
 }
+// Start the worldwide series on the first tick even if the old, conflict-only
+// country job has already run today. Subsequent refreshes stay daily.
+const refreshKey='countries_refresh_v2'
 export async function scheduleCountries(env:Env,now:number){
   if(env.LIVE_FEEDS!=='true')return
-  const due=await stmt(env,`INSERT INTO system_meta(key,value) VALUES('countries_refresh',?)
-    ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(value AS INTEGER)<=? RETURNING key`,String(now),now-DAY).first()
+  const due=await stmt(env,`INSERT INTO system_meta(key,value) VALUES(?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE CAST(value AS INTEGER)<=? RETURNING key`,refreshKey,String(now),now-DAY).first()
   if(!due)return
   try{await env.POLL.send({kind:'countries'})}
   catch(error){
     // Give the day's claim back, so the next cycle tries again.
-    await stmt(env,"DELETE FROM system_meta WHERE key='countries_refresh' AND value=?",String(now)).run()
+    await stmt(env,'DELETE FROM system_meta WHERE key=? AND value=?',refreshKey,String(now)).run()
     throw error
   }
 }

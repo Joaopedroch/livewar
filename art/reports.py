@@ -141,4 +141,3 @@ def smoke():
             o.location=(.25*u+.55*u*u+dx,dy,-.3+2.05*u)
             o.scale=(max(.001,(.2+.45*u)*min(1,u*8)*(1-max(0,u-.8)*5)),)*3
         animate(puff,rise)
-

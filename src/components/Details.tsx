@@ -5,7 +5,7 @@ import {claimTabs,conciseHeadline,sourceFigures,groupedReports,reportKey,commonH
 import {mapsAt,nextMap} from '../../shared/territory'
 import {latestByDay} from '../../shared/daily'
 import {isAttack} from '../../shared/violence'
-import {atUTC,dateOf,editionAt} from '../../shared/time'
+import {atUTC,dateOf,editionAt,eventDate} from '../../shared/time'
 import {level,measure} from '../../worker/intelligence/escalation'
 import {weightedOutlook} from '../../worker/intelligence/predictions'
 import {generateTraining,watchBrief} from '../../data/simulated/strait'
@@ -13,7 +13,7 @@ import {phaseAt,phases} from '../../data/simulated/campaign'
 import {store,useStore,type Panel} from '../app/store'
 import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
-import {modelOf} from '../../shared/models'
+import {modelOf,qualifiedReport} from '../../shared/models'
 import {havana,openingPhase} from '../simulation/airOpening'
 import {Countries} from './Countries'
 import {Mark} from './Records'
@@ -26,16 +26,9 @@ import {isClaim,spanOf,statusNames,updatedAt,age} from '../../shared/insight'
 
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
   if(isAttack(e))return <span className="event-icon attack"><Mark.attacks/></span>
-  const Icon=e.event_type==='map_observation'?MapIcon:e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
-  return <span className={'event-icon side-'+(e.side??'neutral')}>{modelOf(e)?<Mini kind={modelOf(e)!} size={size} animate={false}/>:<Icon size={18}/>}</span>
-}
-export function eventDate(e:WarEvent){
-  const prefix=e.timeBasis==='observation'?'Seen ':e.timeBasis==='publication'?'Published ':e.timeBasis==='estimate'?'About ':''
-  const date=dateOf(e.timestamp)
-  if(e.calendarPrecision==='year')return date.slice(-4)+' · Year only'
-  if(e.calendarPrecision==='month')return date.slice(date.indexOf(' ')+1)+' · Month only'
-  const range=e.precision==='range'&&e.end
-  return prefix+date+(e.precision==='minute'?' · '+atUTC(e.timestamp)+' UTC':range?date===dateOf(range)?' · '+atUTC(e.timestamp)+'–'+atUTC(range)+' UTC':' – '+dateOf(range):'')
+  const model=modelOf(e)
+  const Icon=e.event_type==='map_observation'?MapIcon:e.event_type==='statement'||!model&&qualifiedReport(e)?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
+  return <span className={'event-icon side-'+(e.side??'neutral')}>{model?<Mini kind={model} size={size} animate={false}/>:<Icon size={18}/>}</span>
 }
 function Gauge({r,training}:{r:Reading;training:boolean}){
   const [detail,setDetail]=useState(false)

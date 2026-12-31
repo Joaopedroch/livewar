@@ -166,7 +166,7 @@ npx playwright test days.pw.ts
 
 ### Models named in a report
 
-A news record keeps its event type. When its title or summary names the equipment, the map draws that model instead of the generic one. [The rule](../shared/models.ts) checks the event type first and then whole words, in this order:
+A news record keeps its event type. The map uses a neutral pin for reports that match warning or denial phrases, such as “braces for a missile strike” or “no rocket fire.” These language checks are heuristic. A model illustrates the wording of a report and carries no independent verification. For other reports, [the rule](../shared/models.ts) checks the event type and words in the title or summary in this order.
 
 | Model | Event types | Words |
 |---|---|---|
@@ -229,6 +229,8 @@ The Countries tab of a monitored conflict shows facts collected once a day by th
 Alliances and blocs come from the list described under Blocs, not from the daily collection. The Global Peace Index is not shown yet. [TaxDAQ](https://taxdaq.org) is linked where it has a country page.
 
 ## Forces
+
+The comparison shows **Unavailable** when a country has no ranking for a measure or the data could not be loaded. Missing data gives no basis for a count of zero. If a scheduled source update fails, the last successful readings keep their original dates.
 
 The Forces page ranks countries by three measures, each on its own: military spending, active personnel and nuclear warheads in stockpile. There is no overall score, because it would need weights nobody can source. The Worker collects the World Bank series for every country with the country card data, once a day, and keeps them in the same D1 table; World Bank regions and income groups are left out with the list in [shared/forces.ts](../shared/forces.ts). Each value keeps its own year, so a country whose latest figure is older shows that year next to its name.
 

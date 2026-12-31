@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest'
 import {existsSync} from 'node:fs'
 import {modelOf,reportModel} from '../shared/models'
+import {droneEvent} from '../src/simulation/eventReplay'
 import {reportModels,unitFor,type EventType,type WarEvent} from '../shared/types'
 
 const report=(event_type:EventType,title:string,extra:Partial<WarEvent>={}):WarEvent=>({
@@ -23,6 +24,28 @@ describe('models chosen from the wording of a report',()=>{
   })
   it('names the weapon before the smoke it leaves',()=>{
     expect(reportModel(report('airstrike','Missile strike leaves building burning'))).toBe('missile')
+  })
+  it.each([
+    ['airstrike','Kyiv braces for a major missile strike'],
+    ['airstrike','Russia preparing large-scale missile strike in coming days'],
+    ['artillery','Year in numbers: thousands of strikes, no rocket fire from Gaza'],
+    ['airstrike','Officials deny reports of a missile attack'],
+    ['drone','City warns of possible drone attack'],
+    ['drone','The drone attack did not happen']
+  ] as const)('leaves a warning or denial as a report, without a fallback model or clip: %s %s',(type,title)=>{
+    for(const status of ['reported','disputed','corroborated'] as const){
+      const e=report(type,title,{status})
+      expect(reportModel(e)).toBeNull()
+      expect(modelOf(e)).toBeNull()
+      expect(droneEvent(e)).toBe(false)
+    }
+  })
+  it('distinguishes a denial of harm from a denial of action and preserves authored assets',()=>{
+    expect(modelOf(report('airstrike','No injuries after missile strike'))).toBe('missile')
+    expect(modelOf(report('airstrike','Missile attack causes no damage'))).toBe('missile')
+    expect(modelOf(report('airstrike','City update',{summary:'The city is bracing for a missile strike.'}))).toBeNull()
+    expect(modelOf(report('airstrike','Possible missile strike',{status:'reconstruction'}))).toBe('strike')
+    expect(modelOf(report('airstrike','Possible missile strike',{model:'airforce'}))).toBe('airforce')
   })
   it('reads the summary as well as the title',()=>{
     expect(reportModel(report('naval_patrol','Naval activity',{summary:'A submarine surfaced near the strait.'}))).toBe('submarine')

@@ -47,8 +47,12 @@ api.get('/state',async c=>{
   return json({readings,run:history.results[0]??null,coverage:checks.results[0],serverTime:Date.now(),enabled:c.env.LIVE_FEEDS==='true'})
 })
 api.get('/countries',async c=>json({countries:await readCountries(c.env,(c.req.query('codes')??'').split(',').slice(0,12))}))
-// The sources change once a year, so a short shared cache is enough.
-api.get('/forces',async c=>json({forces:await readForces(c.env)},200,{'Cache-Control':'public,max-age=600'}))
+api.get('/forces',async c=>{
+  const forces=await readForces(c.env)
+  // Don't cache a cold start while the first independent series are arriving.
+  const complete=['military_usd','personnel','warheads'].every(field=>forces.some(f=>f.field===field))
+  return json({forces},200,{'Cache-Control':complete?'public,max-age=600':'no-store'})
+})
 api.get('/conflicts',c=>json(allConflicts))
 api.get('/conflicts/:id',async c=>{
   const id=c.req.param('id'),conflict=byId.get(id)

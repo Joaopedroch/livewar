@@ -40,15 +40,28 @@ export function useForcesLayer(map:Map|null,on:boolean,measure:Measure,rows:Rank
   },[map,on,measure,rows,compare])
   useEffect(()=>{
     if(!map||!on)return
-    const code=(e:MapMouseEvent)=>{
-      const value=map.queryRenderedFeatures(e.point,{layers:['force-hit']})[0]?.properties.code
+    let pointer:MapMouseEvent['point']|null=null
+    const code=(point:MapMouseEvent['point'])=>{
+      const value=map.queryRenderedFeatures(point,{layers:['force-hit']})[0]?.properties.code
       return typeof value==='string'&&world.has(value)?value:null
     }
-    const move=(e:MapMouseEvent)=>{const c=code(e);setHover(c?{code:c,x:e.point.x,y:e.point.y}:null);map.getCanvas().style.cursor=c?'pointer':''}
-    const click=(e:MapMouseEvent)=>{const c=code(e);if(c)store().toggleCompare(c)}
-    const leave=()=>setHover(null)
+    // The globe can become interactive before the country polygons arrive.
+    // Pick again under a stationary pointer once the new tiles are drawn.
+    const refresh=()=>{
+      if(!pointer)return
+      const c=code(pointer),{x,y}=pointer
+      setHover(prev=>prev?.code===c&&prev.x===x&&prev.y===y?prev:c?{code:c,x,y}:null)
+      map.getCanvas().style.cursor=c?'pointer':''
+    }
+    const move=(e:MapMouseEvent)=>{pointer=e.point;refresh()}
+    const click=(e:MapMouseEvent)=>{const c=code(e.point);if(c)store().toggleCompare(c)}
+    const leave=()=>{pointer=null;setHover(null);map.getCanvas().style.cursor=''}
     map.on('mousemove',move);map.on('click',click);map.getCanvas().addEventListener('mouseleave',leave)
-    return ()=>{map.off('mousemove',move);map.off('click',click);map.getCanvas().removeEventListener('mouseleave',leave);map.getCanvas().style.cursor='';setHover(null)}
+    map.on('idle',refresh)
+    return ()=>{
+      map.off('idle',refresh);map.off('mousemove',move);map.off('click',click)
+      map.getCanvas().removeEventListener('mouseleave',leave);leave()
+    }
   },[map,on])
   return hover
 }

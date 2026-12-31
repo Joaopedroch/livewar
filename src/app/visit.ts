@@ -1,7 +1,8 @@
 import type {Visit} from '../../shared/insight'
 
 // The last visit the reader marked as seen. Kept only in this browser.
-const key='livewar:visit'
+// Comparisons must start from a score calculated under the same rules.
+const key='livewar:visit:press-kinetic-v1'
 function read():Visit|null{
   try{
     const v=JSON.parse(localStorage.getItem(key)??'null')

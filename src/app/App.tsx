@@ -64,11 +64,12 @@ export function App(){
   useEffect(()=>{
     const escape=(e:KeyboardEvent)=>{
       if(e.key!=='Escape'||e.defaultPrevented||e.target instanceof HTMLInputElement||
-        e.target instanceof Element&&e.target.closest('.era-popup,.era-axis')||document.querySelector('.layers,.filter-menu,.pick-popup,.bloc-menu'))return
+        e.target instanceof Element&&e.target.closest('.era-popup,.era-axis')||document.querySelector('dialog[open],.layers,.filter-menu,.pick-popup,.bloc-menu'))return
       const s=store()
       if(s.section)s.set({section:null})
       else if(s.clip)s.endClip()
       else if(s.focus)s.set({focus:null})
+      else if(s.embed)return
       else if(s.expanded)resizePanel(false)
       else if(s.comparison)s.compareMaps(null)
       else if(s.collapsed)s.set({collapsed:false})
@@ -77,7 +78,7 @@ export function App(){
     window.addEventListener('popstate',openRoute);window.addEventListener('keydown',escape,true)
     return ()=>{window.removeEventListener('popstate',openRoute);window.removeEventListener('keydown',escape,true)}
   },[])
-  if(embed)return <main className="app embed collapsed selected"><Globe/>{chosen&&<><MapContext c={chosen}/><EmbedFrame c={chosen}/></>}</main>
+  if(embed)return <main className="app embed collapsed selected"><Globe/>{chosen&&<><MapContext c={chosen}/><EmbedFrame c={chosen}/><InfoDialog/></>}</main>
   return <main className={'app'+(collapsed?' collapsed':'')+(chosen?' selected':'')+(replay?' replay':'')+(inClip?' in-clip':'')+(!chosen&&page==='archive'?' browsing-archive':'')+(!chosen&&page==='forces'?' browsing-forces':'')}
     style={eraHeight?{'--era-height':eraHeight+'px'} as CSSProperties:undefined}>
     <Globe/><Controls/><Sidebar/>

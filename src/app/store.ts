@@ -79,7 +79,7 @@ export const useStore=create<Store>((set,get)=>({
     set({view,time,comparison,clip:null,focus:null,section:null,playing:false,expanded:false,
       ...(comparison&&(isSmall()||shortScreen())?{collapsed:true}:{}),
       ...(keep?{}:{mapAction:{kind:comparison?'campaign':'home',token:(s.mapAction?.token??0)+1}})})
-    if(write)history.replaceState(null,'',replayPath(c,time,view,comparison))
+    if(write&&!s.embed)history.replaceState(null,'',replayPath(c,time,view,comparison))
   },
   switchView:(id,at)=>{
     const s=get()
@@ -168,9 +168,9 @@ export function openRoute(){
   if(legacy||location.pathname!==canonical||path==='/archive'&&url.searchParams.has('date')&&archiveDate===null){
     const secret=path==='/unsubscribe'?url.searchParams.get('token'):null
     const query=new URLSearchParams()
-    if(opening)query.set('event',event)
-    else if(archiveDate!==null)query.set('date',url.searchParams.get('date')!)
-    else if(cursor!==undefined)query.set('t',String(cursor))
+    if(c&&event)query.set('event',event)
+    if(archiveDate!==null)query.set('date',url.searchParams.get('date')!)
+    else if(cursor!==undefined&&!opening)query.set('t',String(cursor))
     if(c?.mode==='archive'){
       for(const field of ['view','compare']){
         const value=url.searchParams.get(field)

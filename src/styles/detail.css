@@ -164,7 +164,9 @@
 .claim-sides img{width:19px;border-radius:3px;object-fit:cover;height:13px}
 .claim-sides b{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:570}
 .claim-sides p{margin:6px 0 0;line-height:1.45;color:#c1cede}
-.focus-actions{border-top:1px solid var(--line);position:relative;min-height:43px;overflow:auto}
+.focus-actions{border-top:1px solid var(--line);min-height:45px;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) max-content}
+.focus-actions details{grid-area:1/1/2/-1;min-width:0}
+.focus-links{grid-area:1/2;display:flex;align-self:start;padding-right:6px;position:relative}
 details>summary{cursor:pointer;list-style:none}
 details>summary::-webkit-details-marker{display:none}
 .focus-actions summary,.prediction summary,.article summary{display:flex;align-items:center;gap:7px}
@@ -172,9 +174,11 @@ details>summary>svg{transition:transform .15s ease;flex-shrink:0;color:#9eb0c8}
 details[open]>summary>svg{transform:rotate(180deg)}
 /* Leave room for the corners of the rotating disclosure icon. */
 .article summary>svg,.prediction summary>svg{margin-inline-end:4px}
-.focus-actions summary{padding:0 16px;height:43px;font-weight:520;color:#c4d4e9;font-size:12.5px;width:max-content}
+.focus-actions summary{padding:0 6px 0 14px;min-height:44px;font-weight:520;color:#c4d4e9;font-size:12.5px;width:max-content;max-width:100%}
+.focus-actions:has(.focus-links button) summary{max-width:calc(100% - 122px)}
+.focus-actions:has(.focus-links button + button) summary{max-width:calc(100% - 158px)}
 .focus-actions summary:hover,.article summary:hover,.prediction summary:hover{color:white}
-.focus-actions .link{position:absolute;top:0;right:0;margin:0;height:43px;padding:0 16px;gap:6px}
+.focus-links .link{margin:0;min-height:44px;padding:0 8px;gap:5px}
 .evidence{font-size:12px;padding:0 16px 15px}
 .evidence strong{font-weight:550;display:block;margin-bottom:12px}
 .evidence p{margin:0 0 10px;line-height:1.55}
@@ -225,6 +229,15 @@ details[open]>summary>svg{transform:rotate(180deg)}
 @media(max-height:560px){
  .app .event-focus{display:block;overflow:auto;max-height:calc(100dvh - 95px)}
  .app .focus-actions{overflow:visible}
+}
+@media(min-width:761px) and (max-height:560px){
+ .app:not(.replay,.embed):not(:has(.territory-key)) .event-focus{top:calc(var(--space) + 52px);max-height:calc(100dvh - 141px)}
+ .app:not(.replay,.embed):has(.territory-key) .event-focus{max-height:calc(100dvh - 197px)}
+ /* Reserve the timeline and the top toolbar when a shared replay opens. */
+ .app.replay .event-focus:not(.sim-unit){top:calc(var(--space) + 52px);max-height:calc(100dvh - 226px)}
+ .app.replay .event-focus .focus-row{padding-top:10px}
+ .app.replay .event-focus .fact-table{margin-block:5px}
+ .app.replay .event-focus .fact-table>div{padding-block:3px}
 }
 
 .flags.archival{justify-content:center;height:39px}

@@ -14,10 +14,30 @@ export const reportRules:Rule[]=[
 ]
 const reports=new Set<WarEvent['status']>(['reported','corroborated','disputed'])
 
-export function reportModel(e:WarEvent):Model|null{
+// Match the qualification to the action in the same clause. "No rocket fire"
+// is different from "no injuries after rocket fire". Preserve curated models.
+const action=/\b(?:missiles?|rockets?|drones?|uavs?|air[- ]?strikes?|strik(?:es?|ing)|attacks?|bomb(?:ing|s)?|raids?|shelling|gunfire|artillery|convoys?|submarines?|trenches|intercept\w*|launch\w*|himars|mlrs|air defen[cs]es?)\b/i
+const qualifier=/\b(?:brac(?:es?|ing|ed) for|prepar(?:es?|ing|ed)|plans?|planning|possibl[ey]|potential|imminent|threat\w*|fears?|risk of|warn\w* (?:of|about|that)|den(?:y|ies|ied|ying)|rules? out|might|could|would|may|did not|didn['’]t|never|no(?: evidence of)?)\b/i
+const outcome=/\b(?:casualties|deaths?|injur\w*|victims?|damage|wounded|fatalities|harm|losses|killed)\b/i
+export function qualifiedReport(e:WarEvent){
+  if(e.model||!reports.has(e.status))return false
+  const text=e.title+' '+(e.summary??'')
+  if(!action.test(text))return false
+  return [e.title,e.summary??''].some(line=>line.split(/[.!?;,:–—]/).some(clause=>{
+    const cue=qualifier.exec(clause)
+    if(cue){
+      const after=clause.slice(cue.index+cue[0].length).trim().split(/\s+/).slice(0,7).join(' ')
+      const at=after.search(action)
+      if(at>=0&&!outcome.test(after.slice(0,at)))return true
+    }
+    return action.test(clause)&&/\b(?:did not|didn['’]t|never) (?:happen|occur|take place|launch|strike|hit|fire)|\b(?:strikes?|attacks?|raids?) (?:are |is |was |were )?(?:denied|expected|possible|planned|ruled out)\b/i.test(clause)
+  }))
+}
+function matchReport(e:WarEvent):Model|null{
   if(e.model||!reports.has(e.status))return null
   const text=e.title+' '+(e.summary??'')
   return reportRules.find(r=>r.types.includes(e.event_type)&&r.words.test(text))?.model??null
 }
+export const reportModel=(e:WarEvent)=>qualifiedReport(e)?null:matchReport(e)
 // The model drawn for an event, or null when it stays a map pin.
-export const modelOf=(e:WarEvent):Model|null=>e.model??reportModel(e)??e.unit_type
+export const modelOf=(e:WarEvent):Model|null=>qualifiedReport(e)?null:e.model??matchReport(e)??e.unit_type

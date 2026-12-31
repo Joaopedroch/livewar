@@ -71,7 +71,7 @@ export function ForcesPanel(){
       {query&&<button aria-label="Clear search" onClick={()=>setQuery('')}><X size={15}/></button>}</label></div>
     <div className="catalog-title"><h1 aria-live="polite">{info.title}</h1>{chosen.length>0&&<span className="sort-caption">{chosen.map(b=>b.name).join(' + ')}</span>}</div>
     <div className="catalog-list force-list" ref={list} aria-busy={!rows&&forces!=='failed'}>
-      {forces==='failed'?<p className="inner-note">The rankings could not be loaded.</p>
+      {forces==='failed'?<p className="inner-note">The rankings could not be loaded. <button className="link" onClick={()=>store().loadForces()}>Retry</button></p>
         :!rows?<p className="inner-note">Loading rankings…</p>
         :!rows.length?<p className="inner-note">The rankings have not been collected yet.</p>
         :<>
@@ -92,6 +92,7 @@ export function ForcesPanel(){
 export function ForcesCompare(){
   const measure=useStore(s=>s.measure),compare=useStore(s=>s.compare)
   const facts=useStore(factsOf)
+  const loading=useStore(s=>s.forces===null)
   const ranked=useMemo(()=>Object.fromEntries(measureIds.map(id=>[id,facts?ranking(facts,id):[]])) as Record<Measure,Ranked[]>,[facts])
   return <section className="force-compare glass" aria-label="Country comparison">
     {compare.length>0&&<>
@@ -108,7 +109,7 @@ export function ForcesCompare(){
             const r=rows.find(x=>x.code===code)
             return <span key={code} style={{'--pick':compareColors[i]} as CSSProperties}>
               {r?<><b>{format(id,r.value)}</b><small>{ordinal(r.rank)}{r.year!==year?' · '+r.year:''}{info.estimate?' · est.':''}</small></>
-                :<em>{id==='warheads'?'None':'No data'}</em>}
+                :<em>{loading?'Loading…':'Unavailable'}</em>}
             </span>
           })}</div>
         </div>

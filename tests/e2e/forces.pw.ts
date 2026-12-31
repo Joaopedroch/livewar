@@ -82,6 +82,20 @@ test('the phone keeps the ranking in the sheet and the comparison on top',async(
   expect(card!.y+card!.height).toBeLessThanOrEqual(sheet!.y)
 })
 
+test('a late country layer picks up a stationary pointer',async({page})=>{
+  let release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/maps/countries.geojson',async r=>{await gate;await r.continue()})
+  const countryRequest=page.waitForRequest('**/maps/countries.geojson')
+  await open(page,'/forces')
+  // Idle itself can depend on this response. Move as soon as the layer starts loading.
+  await countryRequest
+  await page.mouse.move(716,692)
+  release()
+  await expect(page.getByRole('tooltip')).toContainText('Brazil')
+  await expect(page.getByRole('tooltip')).toContainText('#20')
+})
+
 test('a click on the globe adds the country to the comparison',async({page})=>{
   await open(page,'/forces')
   await expect(page.locator('.map')).toHaveAttribute('data-idle','yes',{timeout:22000})
@@ -93,4 +107,31 @@ test('a click on the globe adds the country to the comparison',async({page})=>{
   await page.mouse.click(716,692)
   await expect(page).toHaveURL(/compare=br/)
   await expect(page.locator('.force-compare')).toContainText('Brazil')
+})
+
+for(const state of ['missing series','empty','HTTP error']){
+  test('unknown stockpiles remain unavailable with '+state,async({page})=>{
+    const records=state==='missing series'?forces.filter(f=>f.field!=='warheads'):[]
+    await page.route('**/api/forces',r=>r.fulfill({status:state==='HTTP error'?503:200,json:{forces:records}}))
+    await page.goto('/forces?compare=us,cn&measure=warheads')
+    await expect(page.locator('.force-measure.open em')).toHaveText(['Unavailable','Unavailable'])
+    if(state==='missing series')await expect(page.locator('.force-compare')).toContainText('US$ 954B')
+    if(state==='HTTP error'){
+      await page.route('**/api/forces',r=>r.fulfill({json:{forces}}))
+      await page.getByRole('button',{name:'Retry',exact:true}).click()
+      await expect(page.locator('.force-measure.open b')).toHaveText(['3,700','620'])
+    }
+  })
+}
+test('the landscape ranking scrolls within the rail and leaves the footer accessible',async({page})=>{
+  await page.setViewportSize({width:844,height:390})
+  await open(page,'/forces?compare=us,cn&measure=warheads')
+  const note=page.locator('.force-note')
+  await expect(page.locator('.force-row')).toHaveCount(9)
+  await note.scrollIntoViewIfNeeded()
+  await expect(note).toBeInViewport()
+  const footer=await page.locator('.rail footer').boundingBox()
+  const panel=await page.locator('.forces').boundingBox()
+  expect(panel!.y+panel!.height).toBeLessThanOrEqual(footer!.y+1)
+  await expect(page.locator('.force-measure.open b').first()).toBeInViewport()
 })

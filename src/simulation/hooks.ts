@@ -17,20 +17,26 @@ export function useTheater(){
   const ready=useStore(s=>s.loaded&&s.phase==='ready')
   const opened=useRef<string|null>(null)
   useEffect(()=>{
-    // Shared clips resolve against the same published records as a map click.
-    const id=new URLSearchParams(location.search).get('event')
+    // Resolve each URL once. Opening a card first would prevent a shared clip.
+    const params=new URLSearchParams(location.search)
+    const id=params.get('event')
     if(!id){opened.current=null;return}
     if(!ready||!c||opened.current===id||store().focus||store().clip)return
     const e=updates?.find(e=>e.id===id)??events.find(e=>e.id===id)
-    if(!e||!droneEvent(e)&&!openingEvent(e))return
+    if(!e||e.conflictId!==c.id)return
     opened.current=id
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
     if(openingEvent(e)){
       store().seek(havana.order.timestamp,!reduced)
       return
     }
-    store().replayEvent(e)
-    if(reduced)store().setClip(0,false)
+    if(droneEvent(e)){
+      store().replayEvent(e)
+      if(reduced)store().setClip(0,false)
+    }else{
+      if(c.mode==='archive'&&!params.has('t'))store().seek(e.timestamp)
+      store().showEvent(e)
+    }
   },[c,ready,events,updates])
   useEffect(()=>advanceRealOrReplay(),[])
 }

@@ -67,6 +67,8 @@ it('queues one refresh a day, only with live feeds',async()=>{
   const {env,jobs}=await fixture()
   await scheduleCountries(env,86400000*10)
   expect(jobs).toEqual([])
+  // The earlier country-only job must not delay the first worldwide refresh.
+  await env.DB.prepare("INSERT INTO system_meta(key,value) VALUES('countries_refresh',?)").bind(String(86400000*10)).run()
   env.LIVE_FEEDS='true'
   await scheduleCountries(env,86400000*10)
   await scheduleCountries(env,86400000*10+3600000)
