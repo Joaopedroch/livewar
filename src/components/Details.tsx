@@ -13,6 +13,7 @@ import {phaseAt,phases} from '../../data/simulated/campaign'
 import {store,useStore,type Panel} from '../app/store'
 import {SearchSelect,optionsOf} from './SearchSelect'
 import {Duration,Flags,Mini,External} from './Shared'
+import {modelOf} from '../../shared/models'
 import {havana,openingPhase} from '../simulation/airOpening'
 import {Countries} from './Countries'
 import {Mark} from './Records'
@@ -23,7 +24,7 @@ import {useNow} from '../app/clock'
 export function EventIcon({e,size=43}:{e:WarEvent;size?:number}){
   if(isAttack(e))return <span className="event-icon attack"><Mark.attacks/></span>
   const Icon=e.event_type==='map_observation'?MapIcon:e.event_type==='statement'?Newspaper:e.event_type==='territorial_capture'?Flag:e.event_type==='diplomatic_shift'||e.event_type==='ceasefire'?Handshake:e.event_type==='humanitarian'?Activity:Crosshair
-  return <span className={'event-icon side-'+(e.side??'neutral')}>{e.unit_type?<Mini kind={e.model??e.unit_type} size={size} animate={false}/>:<Icon size={18}/>}</span>
+  return <span className={'event-icon side-'+(e.side??'neutral')}>{modelOf(e)?<Mini kind={modelOf(e)!} size={size} animate={false}/>:<Icon size={18}/>}</span>
 }
 export function eventDate(e:WarEvent){
   const prefix=e.timeBasis==='observation'?'Seen ':e.timeBasis==='publication'?'Published ':e.timeBasis==='estimate'?'About ':''
