@@ -34,6 +34,8 @@ export function paintTheme(map:MapGL,lights=true){
   const roads:[string,string,string][]=[['path','#c4c7c2','#4a4d4f'],['local','#b5b8b3','#56595b'],['primary','#9a9e99','#6d7072'],['highway','#7f837f','#8a8d8c']]
   for(const [id,lit,dim] of roads){set('street-'+id,'line-color',day?lit:dim);set('street-'+id+'-edge','line-color',token('land'))}
   set('street-rail','line-color',token('coast'))
+  // Forces shades countries in the text color, so the bands read on either land.
+  set('force-fill','fill-color',token('ink'))
   for(const {id,type} of map.getStyle().layers)if(id.startsWith('street-')&&type==='symbol'){
     set(id,'text-color',text);set(id,'text-halo-color',halo)
   }

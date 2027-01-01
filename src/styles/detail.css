@@ -29,7 +29,7 @@
 .gauge-header strong{font-size:20px;line-height:1.1;margin-left:4px;letter-spacing:-.05em;font-weight:635}
 .gauge-header small{color:var(--muted);font-weight:420;font-size:11.5px;letter-spacing:.005em}
 .gauge-line{background:linear-gradient(90deg,var(--ink) 0%,var(--ink) 18%,var(--high) 39%,var(--high) 62%,var(--critical) 95%);height:6px;border-radius:5px;position:relative;margin:14px 2px 12px}
-.gauge-line i{position:absolute;height:14px;width:5px;transform:translate(-50%,-4px);border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px #0e141e,0 1px 5px #000b}
+.gauge-line i{position:absolute;height:14px;width:5px;transform:translate(-50%,-4px);border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--panel),0 1px 5px #000b}
 .gauge-date,.article small,.chapter p{font-size:11.5px;color:var(--muted)}
 .signals{display:grid;gap:8px;margin-top:14px;border:1px solid var(--line);padding:12px;border-radius:10px;font-size:12px;color:var(--sub)}
 .signals b{color:var(--text);font-weight:540}
@@ -216,7 +216,7 @@ details[open]>summary>svg{transform:rotate(180deg)}
 }
 /* Keep the selected simulation unit and its route clear on small tablets. */
 @media(min-width:761px) and (max-width:1000px){
- .app:not(.collapsed) .event-focus.sim-unit{z-index:7;left:calc(var(--space) + 7px);top:auto;bottom:calc(var(--space) + 67px);right:auto;width:calc(var(--rail) - 14px);background:#121c29;box-shadow:0 6px 24px #0008}
+ .app:not(.collapsed) .event-focus.sim-unit{z-index:7;left:calc(var(--space) + 7px);top:auto;bottom:calc(var(--space) + 67px);right:auto;width:calc(var(--rail) - 14px);background:var(--panel);box-shadow:0 6px 24px #0008}
  .app:not(.collapsed) .event-focus.sim-unit .focus-row{padding-top:11px}
  .app:not(.collapsed) .event-focus.sim-unit .fact-table{margin-block:7px}
  .app:not(.collapsed) .event-focus.sim-unit .fact-table>div{padding-block:3px}
