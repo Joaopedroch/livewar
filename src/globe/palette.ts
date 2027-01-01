@@ -13,13 +13,13 @@ const rgb=(value:string,fallback:RGB):RGB=>{
 
 function read(){
   const get=(name:string,fallback:RGB)=>rgb(token(name),fallback)
-  const sides:RGB[]=[get('low',[134,160,172]),get('critical',[224,83,63]),get('high',[201,160,58])]
+  const sides:RGB[]=[get('low',[134,160,172]),get('critical',[234,102,82]),get('high',[201,160,58])]
   return {
     sides,
     ink:get('ink',[236,235,230]),
     halo:get('space-bg',[13,14,16]),
     reported:get('high',[201,160,58]),
-    strike:get('critical',[224,83,63]),
+    strike:get('critical',[234,102,82]),
     calm:get('low',[134,160,172]),
     water:get('low',[134,160,172])
   }

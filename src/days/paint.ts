@@ -146,12 +146,13 @@ export function drawWar(c:Ink,g:Grid,bands:Band[],colors:Tones,war:War){
   }
   c.globalAlpha=1
 }
-// The axes sit on the page, so they follow the interface theme.
+// The axes sit on the page, so they follow the interface theme. The wall and
+// its day marker keep their own colors in both themes.
 const ui=(name:string,fallback:string)=>typeof document==='undefined'?fallback:
   getComputedStyle(document.documentElement).getPropertyValue('--'+name).trim()||fallback
 // Everything that follows the chosen day: the axes and the marker.
 export function drawDay(c:Ink,g:Grid,day:number,hover:number|null){
-  const text=ui('text','#fff'),halo=ui('space-bg','#04070c')
+  const text=ui('text','#fff')
   c.fillStyle=ui('muted','#a8b7cc');c.font=font(g.small?10:11,500);c.textAlign='left';c.textBaseline='alphabetic'
   monthNames.forEach((name,m)=>c.fillText(g.small?name[0]:name,g.x[monthStart[m]],g.top-(g.small?4:6)))
   c.textAlign='right';c.textBaseline='middle'
@@ -167,8 +168,8 @@ export function drawDay(c:Ink,g:Grid,day:number,hover:number|null){
     // Whole at both edges, with room for its outline.
     const w=Math.max(g.day+2,5),h=g.row+4,y=center(rowOf[i])-g.line/2
     const x=clamp((g.x[colOf[i]]+g.x2[colOf[i]])/2,g.left+w/2,g.width-w/2-2)
-    c.fillStyle=halo;c.beginPath();c.roundRect(x-w/2-2,y-h/2-2,w+4,h+4,3);c.fill()
-    c.fillStyle=text;c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,1.5);c.fill()
+    c.fillStyle='#04070c';c.beginPath();c.roundRect(x-w/2-2,y-h/2-2,w+4,h+4,3);c.fill()
+    c.fillStyle='#fff';c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,1.5);c.fill()
   }
   if(hover!==null&&hover!==day)mark(hover)
   mark(day)

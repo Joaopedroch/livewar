@@ -53,7 +53,6 @@ button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visibl
 }
 /* menus que abrem 8px abaixo do controle */
 .bloc-menu{top:46px}
-.bloc-menu .field{flex:none;height:38px}
 /* marcadores sóbrios: contorno sem brilho */
 .pin-button::before,.pin-button::after{box-shadow:none}
 :root[data-theme=light] .pin-button::before{opacity:.45}
