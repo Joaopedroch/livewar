@@ -78,7 +78,8 @@ export const useStore=create<Store>((set,get)=>({
       const {checks,changes}=body as BlocUpdates
       const updates={checks:checks.filter(c=>blocById.has(c.bloc)),changes:changes.filter(c=>blocById.has(c.bloc))}
       applyUpdates(updates)
-      set(s=>({blocUpdates:updates,blocs:[...s.blocs]}))
+      // A new list only when members changed: other effects reload on it.
+      set(s=>({blocUpdates:updates,blocs:updates.changes.some(c=>c.status==='published')?[...s.blocs]:s.blocs}))
     },()=>{})
   },
   toggleCompare:code=>set(s=>({compare:pickCountry(s.compare,code)})),
