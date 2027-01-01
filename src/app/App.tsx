@@ -24,6 +24,8 @@ export function App(){
   const page=useStore(s=>s.page),section=useStore(s=>s.section),blocs=useStore(s=>s.blocs),card=useStore(s=>s.card)
   const measure=useStore(s=>s.measure),compare=useStore(s=>s.compare)
   const eraHeight=useStore(s=>s.page==='archive'&&!s.selected?s.eraHeight:0),embed=useStore(s=>s.embed)
+  // Membership changes published by the daily check apply to every view.
+  useEffect(()=>store().loadBlocUpdates(),[])
   // The chosen blocs live in the address, so a comparison can be shared.
   useEffect(()=>{
     const url=new URL(location.href)

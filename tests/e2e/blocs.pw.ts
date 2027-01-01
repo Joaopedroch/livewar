@@ -112,3 +112,20 @@ test('a bloc card lists members, world shares, changes and linked conflicts',asy
   await expect(page).not.toHaveURL(/card=/)
   await expect(page.locator('.identity h1')).toContainText('Russia')
 })
+test('the daily check applies published changes and shows pending ones apart',async({page})=>{
+  const at=Date.parse('2027-03-02T04:00:00Z'),wikidata={name:'Wikidata',url:'https://www.wikidata.org/wiki/Q243630'}
+  await page.route('**/api/blocs',r=>r.fulfill({json:{checks:[{bloc:'brics',checked:at,official:'read'}],changes:[
+    {bloc:'brics',code:'sa',change:'joined',year:2027,status:'published',sources:[{name:'Government of India',url:'https://mybharat.gov.in/pages/brics_2026'},wikidata],found:at-86400000},
+    {bloc:'brics',code:'by',change:'joined',year:2027,status:'pending',sources:[wikidata],found:at}
+  ]}}))
+  await page.goto('/?blocs=brics&card=brics')
+  const card=page.getByRole('region',{name:'BRICS card'})
+  await expect(card.locator('.bloc-members li')).toHaveCount(11)
+  await expect(card.locator('.bloc-members')).toContainText('Saudi Arabia')
+  await expect(card.locator('.bloc-members')).not.toContainText('Belarus')
+  await expect(card.locator('.bloc-changes')).toContainText('Joined: Saudi Arabia')
+  await expect(card.locator('.bloc-found li.published')).toContainText('Both sources agree')
+  await expect(card.locator('.bloc-found li.pending')).toContainText('Joined in 2027: Belarus')
+  await expect(card.locator('.bloc-card-source')).toContainText('checked 2 Mar 2027 against Wikidata by the daily check')
+  await expect(page.locator('.bloc-legend')).toContainText('11 countries')
+})

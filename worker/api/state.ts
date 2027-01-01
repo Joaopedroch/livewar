@@ -11,6 +11,7 @@ import {newsSelect,reportSelect,parseEvent,parseArticle,servePack} from '../stor
 import {enabled,schedule,type FeedStatus} from '../scheduler'
 import {otherEpisode} from '../ingestion/extract'
 import {readCountries,readForces,readWorld} from '../countries/refresh'
+import {readBlocUpdates} from '../blocs/check'
 import {sources} from '../ingestion/sources'
 import {parseOutlook,type PredictionRow} from '../intelligence/rollup'
 import {measure} from '../intelligence/escalation'
@@ -58,6 +59,11 @@ api.get('/world',async c=>{
   const facts=await readWorld(c.env)
   const complete=['population','gdp','military_usd'].every(field=>facts.some(f=>f.code==='world'&&f.field===field))
   return json({facts},200,{'Cache-Control':complete?'public,max-age=600':'no-store'})
+})
+// Membership changes found by the daily check, and when each bloc was checked.
+api.get('/blocs',async c=>{
+  const updates=await readBlocUpdates(c.env)
+  return json(updates,200,{'Cache-Control':updates.checks.length?'public,max-age=600':'no-store'})
 })
 api.get('/conflicts',c=>json(allConflicts))
 api.get('/conflicts/:id',async c=>{

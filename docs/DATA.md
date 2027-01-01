@@ -259,6 +259,22 @@ The shares add up each member's latest World Bank value and divide the sum by th
 
 Membership changes come from the years on the membership list, so they carry the same caveat as those years. Members listed without a year are left out of the changes.
 
-The card shows only direct participation, by the rule above. Support such as arms or funding, the bloc's resources and influence, and automatic membership updates are not in the card yet.
+The card shows only direct participation, by the rule above. Support such as arms or funding, and the bloc's resources and influence, are not in the card yet.
+
+### Daily membership check
+
+Once a day a queue job (`kind: 'blocs'`) compares each list with two sources:
+
+- **The official page the bloc already cites.** The job reads the page and finds the country names on it. PDFs and pages that refuse automated requests cannot be read; OPEC, the OAS, the Alliance of Sahel States and the Quad are in that case today.
+- **Wikidata**, only to cross-check: the "member of" statements (P463) of each country, with their start (P580) and end (P582) dates. The bloc items are listed in `shared/membership.ts`.
+
+The rule:
+
+- **Join.** Wikidata lists a current member that is not on our list. The official page must also name the country. The page alone never adds a member, because pages also name partners, observers and summit hosts.
+- **Departure.** Wikidata gives the member an end date, and the official page is a full list that leaves it out. A page counts as a full list only if it names at least 80% of the current members. A member simply missing from Wikidata is not a departure.
+- **Publication.** A change is published when both sources agree on two checks at least a day apart, so a Wikidata edit reverted within a day is never published.
+- **Pending.** A change backed by one source stays pending. This includes a full official list that leaves out a member Wikidata still lists. A pending change is shown on the card as pending and is never applied.
+
+Changes are stored in `bloc_changes` with the year, the sources, when they were first found and when both sources first agreed. Rows are never deleted: a published change stays even if a source later drops it. A pending change that the latest check no longer reports is hidden. `GET /api/blocs` serves the published changes, the pending ones from the latest check, and when each bloc was checked. The site applies published changes to the lists in `shared/blocs.ts` when they arrive, so the map, the card, the Forces page and the country panel count the same members. The lists in the code remain the reviewed baseline: a published change should later be written into them, with its source.
 
 Country shapes in [countries.geojson](../public/maps/countries.geojson) are [Natural Earth](https://www.naturalearthdata.com/) 1:50m, public domain, built with [countries-map.mjs](../scripts/countries-map.mjs). Borders follow that dataset and are not a statement on any territorial claim.

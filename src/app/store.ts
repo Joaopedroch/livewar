@@ -2,7 +2,8 @@ import {create} from 'zustand'
 import {clipDuration,droneEvent,type EventClip} from '../simulation/eventReplay'
 import {havana,openingEvent} from '../simulation/airOpening'
 import {lookup,route,formPaths,embedded} from '../../shared/routes'
-import {parseBlocs,parseCard,pickBloc,type WorldFact} from '../../shared/blocs'
+import {parseBlocs,parseCard,pickBloc,blocById,type WorldFact} from '../../shared/blocs'
+import {applyUpdates,type BlocUpdates} from '../../shared/membership'
 import {parseForces,pickCountry,forcesQuery,type ForceFact,type Measure} from '../../shared/forces'
 import {archive,monitored} from '../../shared/catalog'
 import {archivePath,parseEraDate} from '../../shared/era'
@@ -31,6 +32,7 @@ interface Store{
   hide:StatusKind[]; period:Period; embed:boolean
   section:Section; blocs:string[]; toggleBloc:(id:string)=>void
   card:string|null; openCard:(id:string|null)=>void; world:WorldFact[]|'failed'|null; loadWorld:()=>void
+  blocUpdates:BlocUpdates|null; loadBlocUpdates:()=>void
   measure:Measure; compare:string[]; toggleCompare:(code:string)=>void; forces:ForceFact[]|'failed'|null; loadForces:()=>void
   toggles:Toggles; focus:WarEvent|null; focusHeight:number; mapAction:{kind:Action;token:number}|null; loaded:boolean
   atlas:ReplayAtlas|null; comparison:Comparison|null; compareMaps:(id:string|null,time?:number,write?:boolean)=>void
@@ -43,7 +45,7 @@ interface Store{
 }
 let loadingForces=false,loadingWorld=false
 export const useStore=create<Store>((set,get)=>({
-  measure:'spending',compare:[],forces:null,card:null,world:null,
+  measure:'spending',compare:[],forces:null,card:null,world:null,blocUpdates:null,
   selected:null,hide:[],period:'all',embed:false,page:'active',panel:'overview',collapsed:false,expanded:false,query:'',hovered:null,section:null,blocs:[],toggles:defaults,focus:null,focusHeight:0,mapAction:null,loaded:false,
   clip:null,atlas:null,comparison:null,view:'all',replay:false,playing:false,time:Date.now(),speed:1,realTime:false,pan:true,
   events:[],only:null,snapshots:[],phase:'idle',live:{},readings:initialReadings,stream:'connecting',checked:0,
@@ -67,6 +69,17 @@ export const useStore=create<Store>((set,get)=>({
     fetch('/api/world').then(r=>r.ok?r.json():Promise.reject(Error('Unavailable')))
       .then(body=>set({world:(body as {facts:WorldFact[]}).facts}),()=>set({world:'failed'}))
       .finally(()=>{loadingWorld=false})
+  },
+  // Applies the changes the daily check published to every bloc, then hands out
+  // a new list of chosen blocs so the map and the panels count again.
+  loadBlocUpdates:()=>{
+    if(get().blocUpdates)return
+    fetch('/api/blocs').then(r=>r.ok?r.json():Promise.reject(Error('Unavailable'))).then((body:unknown)=>{
+      const {checks,changes}=body as BlocUpdates
+      const updates={checks:checks.filter(c=>blocById.has(c.bloc)),changes:changes.filter(c=>blocById.has(c.bloc))}
+      applyUpdates(updates)
+      set(s=>({blocUpdates:updates,blocs:[...s.blocs]}))
+    },()=>{})
   },
   toggleCompare:code=>set(s=>({compare:pickCountry(s.compare,code)})),
   loadForces:()=>{

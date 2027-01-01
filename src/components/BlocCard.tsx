@@ -1,6 +1,7 @@
 import {useEffect} from 'react'
 import {ChevronLeft} from 'lucide-react'
 import {blocById,blocChanges,membersOf,memberNote,partyTo,shareOf,type Bloc} from '../../shared/blocs'
+import {type Change} from '../../shared/membership'
 import {monitored} from '../../shared/catalog'
 import {route} from '../../shared/routes'
 import {dateOf} from '../../shared/time'
@@ -30,11 +31,24 @@ function Weight({bloc}:{bloc:Bloc}){
       {r.older.length>0&&' · older figures for '+names(r.older)}</small>
   </div>)}</div>
 }
+const joinSources=(sources:Change['sources'])=>sources.map((x,i)=><span key={x.url}>{i>0&&', '}<External url={x.url}>{x.name}</External></span>)
+// What the daily check found against the list: published changes, already in the
+// members above, and those waiting for a second source.
+function Found({changes}:{changes:Change[]}){
+  if(!changes.length)return null
+  return <ul className="bloc-found">{changes.map(c=><li key={[c.code,c.change,c.year].join()} className={c.status}>
+    <b>{c.status==='published'?'Published':'Pending review'}</b>
+    <p>{c.change==='joined'?'Joined':'Left'} in {c.year}: {countryName(c.code)}</p>
+    <small>{c.status==='published'?'Both sources agree':'Only one source so far'}: {joinSources(c.sources)} · found {dateOf(c.found)}</small>
+  </li>)}</ul>
+}
 // The card of one bloc: who is in it, how much of the world it holds, how its
 // membership changed and which monitored conflicts its members take part in.
 export function BlocCard({id}:{id:string}){
+  const updates=useStore(s=>s.blocUpdates)
   const bloc=blocById.get(id)
   if(!bloc)return null
+  const check=updates?.checks.find(c=>c.bloc===id),found=updates?.changes.filter(c=>c.bloc===id)??[]
   const members=membersOf(bloc),changes=blocChanges(bloc)
   const linked=monitored.flatMap(c=>{
     const codes=partyTo(c.parties,[bloc])[0]?.codes
@@ -59,6 +73,7 @@ export function BlocCard({id}:{id:string}){
         {ch.left.length>0&&<span>Left: {names(ch.left)}</span>}</p>
     </li>)}</ol>:<p className="bloc-card-empty">The source lists the members without dates.</p>}
     {changes.length>0&&members.length>changes.reduce((n,ch)=>n+ch.joined.length,0)&&<p className="bloc-card-empty">Members listed without a year are not placed here.</p>}
+    <Found changes={found}/>
     <h2>Parties to monitored conflicts <small>{linked.length} of {monitored.length}</small></h2>
     {linked.length?<ul className="bloc-conflicts">{linked.map(({c,codes})=><li key={c.id}>
       <a href={route(c)} onClick={e=>{e.preventDefault();store().select(c)}}>
@@ -67,6 +82,7 @@ export function BlocCard({id}:{id:string}){
         <Next/>
       </a>
     </li>)}</ul>:<p className="bloc-card-empty">No member is a party to a monitored conflict.</p>}
-    <p className="bloc-card-source">Members: <External url={bloc.source.url}>{bloc.source.name}</External>, checked {dateOf(Date.parse(bloc.checked))}. Parties come from each conflict’s own list. Support such as arms or funding is not shown.</p>
+    <p className="bloc-card-source">Members: <External url={bloc.source.url}>{bloc.source.name}</External>, checked {dateOf(check?.checked??Date.parse(bloc.checked))}{check?' against Wikidata by the daily check':''}.
+      {check?.official==='unreadable'&&' The official page could not be read automatically, so any change waits for review.'} Parties come from each conflict’s own list. Support such as arms or funding is not shown.</p>
   </section>
 }
