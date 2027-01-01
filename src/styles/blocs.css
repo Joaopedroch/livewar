@@ -75,3 +75,5 @@
 .bloc-found b{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .bloc-found p{margin:2px 0}
 .bloc-found small{color:var(--muted);font-size:11.5px}
+.bloc-chip small{font-size:11.5px;font-weight:450;color:var(--muted)}
+.browsing-archive .bloc-legend{bottom:calc(var(--era-height,114px) + 24px)}

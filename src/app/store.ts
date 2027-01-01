@@ -56,7 +56,8 @@ export const useStore=create<Store>((set,get)=>({
     if(s.archiveDate!==day)set({archiveDate:day,hovered:null})
     // Scrubbing can fire much faster than the browser permits history writes.
     // Commit the shareable URL on release without filling the back stack.
-    if(write)history.replaceState(null,'',archivePath(day))
+    const chosen=get().blocs
+    if(write)history.replaceState(null,'',archivePath(day)+(day!==null&&chosen.length?'&blocs='+chosen.join(','):''))
   },
   set:v=>set(v),
   toggleBloc:id=>set(s=>({blocs:pickBloc(s.blocs,id)})),
@@ -172,6 +173,8 @@ export const useStore=create<Store>((set,get)=>({
   showEvent:e=>{get().endClip();set({focus:e,playing:false,expanded:false});if(e.coordinates)get().action('focus')}
 }))
 export const store=useStore.getState
+// The year whose members the blocs show: Archive's chosen date, or null for today.
+export const useBlocYear=()=>useStore(s=>s.page==='archive'&&!s.selected&&s.archiveDate!==null?new Date(s.archiveDate).getUTCFullYear():null)
 export function openRoute(){
   const legacy=location.hash.startsWith('#/')
   const url=legacy?new URL(location.hash.slice(1),location.origin):new URL(location.href)
@@ -204,9 +207,9 @@ export function openRoute(){
     }
     history.replaceState(null,'',canonical+(secret?'#token='+encodeURIComponent(secret):query.size?'?'+query:''))
   }
-  // Blocs show current membership, so they belong to Active and Forces only. Archive
-  // links ignore them and keep the comparison for the way back.
-  if(!c&&(path==='/'||path==='/forces'))store().set({blocs:parseBlocs(url.search)})
+  // Archive shows blocs only for a chosen date, with that year's members. A link
+  // without blocs leaves the comparison as it was, for the way back.
+  if(!c&&(path==='/'||path==='/forces'||archiveDate!==null&&url.searchParams.has('blocs')))store().set({blocs:parseBlocs(url.search)})
   // A bloc card opens from its own link, on Active only.
   const card=!c&&path==='/'?parseCard(url.search):null
   if(card)store().openCard(card)

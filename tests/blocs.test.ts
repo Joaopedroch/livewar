@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {monitored} from '../shared/catalog'
-import {blocs,blocById,membersOf,blocsOf,partyTo,statesIn,parseBlocs,pickBloc,parseCard,blocChanges,shareOf,type WorldFact} from '../shared/blocs'
+import {blocs,blocById,membersOf,blocsOf,partyTo,statesIn,parseBlocs,pickBloc,parseCard,blocChanges,shareOf,membersIn,foundedIn,type WorldFact} from '../shared/blocs'
 import {parseWorldBank} from '../worker/countries/parse'
 import {refreshCountries} from '../worker/countries/refresh'
 import worker from '../worker/index'
@@ -107,4 +107,27 @@ it('keeps the World Bank world total and serves it with the members',async()=>{
   // The country card and the rankings never list the world total as a country.
   const forces=await (await worker.fetch(new Request('https://livewar.org/api/forces'),env,{} as ExecutionContext)).json() as {forces:{code:string}[]}
   expect(forces.forces.some(f=>f.code==='world')).toBe(false)
+})
+it('gives the members of a past year without assuming unrecorded joining years',()=>{
+  const at=(id:string,year:number)=>membersIn(blocById.get(id)!,year)
+  expect(at('nato',1948)).toEqual({dated:[],undated:[]})
+  expect(at('nato',1949).dated).toHaveLength(12)
+  expect(at('nato',1955).dated).toContain('de')
+  expect(at('nato',1955).undated).toEqual([])
+  expect(at('eu',2019).dated).toContain('gb')
+  expect(at('eu',2020).dated).not.toContain('gb')
+  // The African Union page dates every member, back to the organisation it replaced.
+  expect(at('au',2001)).toEqual({dated:[],undated:[]})
+  expect(at('au',2002).dated).not.toContain('ss')
+  expect(at('au',2002).dated).not.toContain('ma')
+  expect(at('au',2017).dated).toEqual(expect.arrayContaining(['ss','ma']))
+  expect(at('au',2027).undated).toEqual([])
+  // Founding years are known where member years are not.
+  expect(foundedIn(blocById.get('arab-league')!)).toBe(1945)
+  expect(at('arab-league',1944)).toEqual({dated:[],undated:[]})
+  expect(at('arab-league',1950).dated).toEqual([])
+  expect(at('arab-league',1950).undated).toHaveLength(22)
+  expect(at('oas',1950).dated).toEqual(['ni'])
+  expect(at('oas',1950).undated).toHaveLength(34)
+  for(const b of blocs)expect(Number.isFinite(foundedIn(b)),b.id).toBe(true)
 })

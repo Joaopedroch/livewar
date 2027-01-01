@@ -244,7 +244,19 @@ The World Bank does not carry SIPRI's flags for estimated values, so spending is
 
 ## Blocs
 
-Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one official source and check date per bloc: the organisation's own page where it could be read (NATO, European Union, CSTO, ECOWAS, SCO, African Union), otherwise a government or United Nations page. These pages state the current members. Many joining and leaving years were compiled earlier from secondary sources and still need an official citation. A conflict is linked to a bloc only when a member is named as a party in the conflict's own party list, which the conflict panel shows; a flag alone does not count. Blocs appear on the Active and Forces pages, never in the Archive, because the map shows current membership. On Forces a bloc filters the ranking to its members and only outlines them on the globe. India's 2026 BRICS presidency also lists Saudi Arabia, which is left out until a second source confirms it. Membership is not yet refreshed automatically.
+Membership of the blocs on the map lives in [shared/blocs.ts](../shared/blocs.ts), with one official source and check date per bloc: the organisation's own page where it could be read (NATO, European Union, CSTO, ECOWAS, SCO, African Union), otherwise a government or United Nations page. These pages state the current members. Many joining and leaving years were compiled earlier from secondary sources and still need an official citation. A conflict is linked to a bloc only when a member is named as a party in the conflict's own party list, which the conflict panel shows; a flag alone does not count. Blocs appear on the Active and Forces pages with current members, and in the Archive for a chosen date with that year's members. On Forces a bloc filters the ranking to its members and only outlines them on the globe. India's 2026 BRICS presidency also lists Saudi Arabia, which is left out until a second source confirms it. Membership is not yet refreshed automatically.
+
+### Blocs in the Archive
+
+With a date chosen on the era bar (`/archive?date=1955-06-01&blocs=nato`), the chosen blocs show the members of that year. The rules:
+
+- A member counts from the year it joined to the year before it left. Published changes from the daily check count too.
+- A bloc shows nobody before its founding year. That is the first year on its list, except for the African Union (2002, from [its own overview](https://au.int/en/overview)), the Arab League (1945, from [the EEAS page](https://www.eeas.europa.eu/eeas/league-arab-states-las-and-eu_en)) and the G20 (1999, from the [IMF](https://www.imf.org/external/np/exr/facts/groups.htm)).
+- A member with no recorded joining year is never assumed for a past year. It is outlined with dashes and counted apart as "undated". This covers most of the Arab League, the G20, the OAS and ECOWAS, and Australia in the Quad.
+- African Union years come from the member table on its own page. Before 2002 they are the years of joining the Organisation of African Unity.
+- The map uses today's borders, so a state that no longer exists, such as the USSR, is not drawn.
+- The list records one spell per membership, so a member that left and later came back is shown as a member throughout. In OPEC this affects Gabon and Ecuador.
+- Archive links without a date ignore blocs.
 
 ### Bloc card
 
