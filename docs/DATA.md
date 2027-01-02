@@ -269,9 +269,19 @@ On Active, a bloc opens as a card in the side panel (`/?blocs=brics&card=brics`)
 
 The shares add up each member's latest World Bank value and divide the sum by the World Bank's world total for the same series: `SP.POP.TOTL`, `NY.GDP.MKTP.CD`, and `MS.MIL.XPND.CD` from SIPRI. The daily country job stores the world total under the code `world`, and `GET /api/world` serves it with the member values. The card names any member with no value, or with a value older than the world total's year.
 
+Resources and influence are counted the same way:
+
+- **Oil, gas and coal production**, in terawatt-hours, from the Energy Institute's Statistical Review and the EIA as republished by [Our World in Data](https://ourworldindata.org/fossil-fuels). The world total is that series' own World row. Some countries lag a year, and the card says so.
+- **Exports of goods and services** (`NE.EXP.GNFS.CD`), trade between members included.
+- **Exports of major arms** (`MS.MIL.XPRT.KD`, SIPRI trend-indicator values, which measure volume and are not prices). Only figures from the same year as the world total are added.
+- **Nuclear warheads**: the FAS estimates. The world total is the sum of the nine states that have any.
+- **Permanent seats on the UN Security Council**: the five named by the [UN](https://main.un.org/securitycouncil/en/content/current-members).
+
+A member absent from the production, arms or warhead series is counted as zero there; in the other series it is named as having no data. Minerals, reserves and voting shares in financial institutions are not in the card.
+
 Membership changes come from the years on the membership list, so they carry the same caveat as those years. Members listed without a year are left out of the changes.
 
-The card shows only direct participation, by the rule above. Support such as arms or funding, and the bloc's resources and influence, are not in the card yet.
+The card shows only direct participation, by the rule above. Support such as arms or funding is not in the card yet.
 
 ### Daily membership check
 

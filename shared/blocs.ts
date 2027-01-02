@@ -91,13 +91,18 @@ export function blocChanges(bloc:Bloc):BlocChange[]{
   }
   return [...years.values()].sort((a,b)=>a.year-b.year)
 }
+export const worldFields=['population','gdp','military_usd','oil_twh','gas_twh','coal_twh','exports','arms_exports','warheads'] as const
+// The five permanent members of the UN Security Council, each with a veto.
+export const permanentSeats=['cn','fr','gb','ru','us']
 // A bloc's share of a world total, from each member's latest value. Members without
 // a value are named, so a share is never silently short.
 export type WorldFact={code:string;field:string;value:number;year:number;checked:number}
-export function shareOf(facts:WorldFact[],field:string,codes:string[]){
+// current leaves out values older than the world total, for a series where an old
+// figure says nothing about today.
+export function shareOf(facts:WorldFact[],field:string,codes:string[],current=false){
   const total=facts.find(f=>f.field===field&&f.code==='world')
   if(!total)return null
-  const found=facts.filter(f=>f.field===field&&codes.includes(f.code))
+  const found=facts.filter(f=>f.field===field&&codes.includes(f.code)&&(!current||f.year===total.year))
   if(!found.length)return null
   const sum=found.reduce((n,f)=>n+f.value,0)
   return {share:sum/total.value,year:total.year,checked:total.checked,

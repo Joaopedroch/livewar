@@ -103,6 +103,7 @@ test('a bloc card lists members, world shares, changes and linked conflicts',asy
   await expect(card.locator('.bloc-members li')).toHaveCount(10)
   await expect(card.locator('.bloc-weight')).toContainText('40%')
   await expect(card.locator('.bloc-weight')).toContainText('of the world’s population')
+  await expect(card.locator('.bloc-seats')).toContainText('2 of 5 permanent seats')
   await expect(card.locator('.bloc-changes')).toContainText('Joined: Egypt, Ethiopia, Iran, United Arab Emirates')
   const ukraine=card.locator('.bloc-conflicts a',{hasText:'Russia–Ukraine'})
   await expect(ukraine).toContainText('Russia is a party')

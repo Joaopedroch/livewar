@@ -1,3 +1,4 @@
+import {parseEnergy} from '../worker/countries/parse'
 import {it,expect} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {monitored} from '../shared/catalog'
@@ -98,12 +99,19 @@ it('keeps the World Bank world total and serves it with the members',async()=>{
     if(url.includes('SP.POP.TOTL'))return Response.json([{page:1},[{country:{id:'1W'},date:'2025',value:8e9},{country:{id:'BR'},date:'2025',value:2e8}]])
     if(url.includes('NY.GDP.MKTP.CD'))return Response.json([{page:1},[{country:{id:'1W'},date:'2025',value:1e14}]])
     if(url.includes('MS.MIL.XPND.CD'))return Response.json([{page:1},[{country:{id:'1W'},date:'2025',value:2e12}]])
+    if(url.includes('NE.EXP.GNFS.CD'))return Response.json([{page:1},[{country:{id:'1W'},date:'2025',value:3e13}]])
+    if(url.includes('MS.MIL.XPRT.KD'))return Response.json([{page:1},[{country:{id:'1W'},date:'2025',value:3e10}]])
+    const fuel=url.match(/(oil|gas|coal)-production/)?.[1]
+    if(fuel)return new Response('entity,code,year,'+fuel+'_production_twh\nWorld,OWID_WRL,2025,100\nBrazil,BRA,2025,5')
+    if(url.includes('nuclear-warhead'))return new Response('entity,code,year,number_of_warheads\n'+['USA','RUS','CHN','FRA','GBR','PAK','IND','ISR','PRK'].map(c=>c+','+c+',2025,10').join('\n'))
     return Response.json([{page:1},[]])
   })
   const res=await worker.fetch(new Request('https://livewar.org/api/world'),env,{} as ExecutionContext)
   const {facts}=await res.json() as {facts:WorldFact[]}
   expect(facts.filter(f=>f.field==='population').map(f=>f.code).sort()).toEqual(['br','world'])
   expect(res.headers.get('cache-control')).toContain('max-age')
+  expect(facts.find(f=>f.field==='warheads'&&f.code==='world')).toMatchObject({value:90,year:2025})
+  expect(shareOf(facts,'oil_twh',['br'])?.share).toBe(.05)
   // The country card and the rankings never list the world total as a country.
   const forces=await (await worker.fetch(new Request('https://livewar.org/api/forces'),env,{} as ExecutionContext)).json() as {forces:{code:string}[]}
   expect(forces.forces.some(f=>f.code==='world')).toBe(false)
@@ -130,4 +138,17 @@ it('gives the members of a past year without assuming unrecorded joining years',
   expect(at('oas',1950).dated).toEqual(['ni'])
   expect(at('oas',1950).undated).toHaveLength(34)
   for(const b of blocs)expect(Number.isFinite(foundedIn(b)),b.id).toBe(true)
+})
+
+it('reads fossil fuel production and withdraws what has stopped',()=>{
+  const csv='entity,code,year,oil_production_twh\nBrazil,BRA,2024,10\nBrazil,BRA,2025,12\nWorld,OWID_WRL,2025,100\nCuba,CUB,2024,3\nCuba,CUB,2025,0\nAsia,,2025,50'
+  expect(parseEnergy('oil_twh',csv)).toEqual([
+    {code:'br',field:'oil_twh',value:12,year:2025},{code:'world',field:'oil_twh',value:100,year:2025},{code:'cu',field:'oil_twh'}])
+})
+
+it('leaves older figures out of a share when only this year counts',()=>{
+  const fact=(code:string,value:number,year:number)=>({code,field:'arms_exports',value,year,checked:1})
+  const facts=[fact('world',100,2025),fact('us',40,2025),fact('br',5,2012)]
+  expect(shareOf(facts,'arms_exports',['us','br'])?.share).toBe(.45)
+  expect(shareOf(facts,'arms_exports',['us','br'],true)?.share).toBe(.4)
 })

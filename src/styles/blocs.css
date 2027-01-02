@@ -55,6 +55,7 @@
 .bloc-weight b{font-size:20px;font-weight:620}
 .bloc-weight span{font-size:12px;line-height:1.3}
 .bloc-weight small{font-size:11px;color:var(--muted);line-height:1.35}
+.bloc-seats{margin:12px 0 0;font-size:12px;line-height:1.4}
 .bloc-changes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .bloc-changes li{display:grid;grid-template-columns:42px 1fr;gap:8px;font-size:12.5px;line-height:1.4}
 .bloc-changes time{color:var(--muted);font-variant-numeric:tabular-nums}
