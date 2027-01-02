@@ -27,7 +27,9 @@ export const blocs:Bloc[]=[
   bloc('brics',political,'BRICS','Emerging economies',{name:'Government of India',url:'https://mybharat.gov.in/pages/brics_2026'},'br:2009 ru:2009 in:2009 cn:2009 za:2010 eg:2024 et:2024 ir:2024 ae:2024 id:2025','Full members only. India’s 2026 presidency also lists Saudi Arabia, which is not shown until a second source confirms it.'),
   bloc('sco',political,'SCO','Shanghai Cooperation',{name:'SCO',url:'https://eng.sectsco.org/20170110/192193.html'},'cn:2001 kz:2001 kg:2001 ru:2001 tj:2001 uz:2001 in:2017 pk:2017 ir:2023 by:2024'),
   bloc('g7',political,'G7','Advanced economies',{name:'French Presidency',url:'https://www.elysee.fr/en/G7evian/2025/12/13/what-is-the-g7-1'},'us:1973 gb:1973 de:1973 fr:1973 jp:1973 it:1975 ca:1976'),
-  bloc('g20',political,'G20','Largest economies',{name:'German Economy Ministry',url:'https://www.bundeswirtschaftsministerium.de/Redaktion/EN/Textsammlungen/Foreign-Trade/world-economic-summit.html'},'ar au br ca cn fr de in id it jp mx ru sa za kr tr gb us','The European Union and the African Union are also members.'),
+  // 1999: the inaugural meeting's participant list (see docs/DATA.md).
+  bloc('g20',political,'G20','Largest economies',{name:'German Economy Ministry',url:'https://www.bundeswirtschaftsministerium.de/Redaktion/EN/Textsammlungen/Foreign-Trade/world-economic-summit.html'},
+    'ar:1999 au:1999 br:1999 ca:1999 cn:1999 fr:1999 de:1999 in:1999 id:1999 it:1999 jp:1999 mx:1999 ru:1999 sa:1999 za:1999 kr:1999 tr:1999 gb:1999 us:1999','The European Union is also a member, and the African Union since 2023.'),
   bloc('opec',political,'OPEC','Oil exporters',{name:'US Energy Information Administration',url:'https://www.eia.gov/outlooks/steo/archives/nov26.pdf'},'dz:1969 cg:2018 gq:2017 ga:1975 ir:1960 iq:1960 kw:1960 ly:1962 ng:1971 sa:1960 ve:1960 ae:1967-2026 ao:2007-2023 qa:1961-2019 ec:2007-2020'),
   bloc('au',regional,'African Union','Africa',{name:'African Union',url:'https://au.int/en/member_states/countryprofiles2'},'dz:1963 ao:1975 bj:1963 bw:1966 bf:1963 bi:1963 cm:1963 cv:1975 cf:1963 td:1963 km:1975 cd:1963 cg:1963 dj:1977 eg:1963 gq:1968 er:1993 sz:1968 et:1963 ga:1963 gm:1965 gh:1963 gn:1963 gw:1973 ci:1963 ke:1963 ls:1966 lr:1963 ly:1963 mg:1963 mw:1964 ml:1963 mr:1963 mu:1968 ma:2017 mz:1975 na:1990 ne:1963 ng:1963 rw:1963 eh:1982 st:1975 sn:1963 sc:1976 sl:1963 so:1963 za:1994 ss:2011 sd:1963 tz:1963 tg:1963 tn:1963 ug:1963 zm:1964 zw:1980',
     'Includes suspended members. Years are when each state joined the African Union or, before 2002, the Organisation of African Unity it replaced.'),
@@ -41,7 +43,7 @@ export const blocs:Bloc[]=[
 ]
 export const blocById=new Map(blocs.map(b=>[b.id,b]))
 // The year a bloc was founded, where it is not the first year on its list.
-const founded:Record<string,number>={au:2002,g20:1999}
+const founded:Record<string,number>={au:2002}
 export const foundedIn=(bloc:Bloc)=>founded[bloc.id]??Math.min(...bloc.members.flatMap(m=>m.from??[]))
 // The members in a past year. Nobody is counted before the bloc existed, and a
 // member whose joining year is not recorded is kept apart, not assumed.

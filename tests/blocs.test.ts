@@ -78,7 +78,7 @@ it('lists membership changes by year, with departures, from the membership list'
   expect(eu.find(c=>c.year===2020)).toEqual({year:2020,joined:[],left:['gb']})
   expect(eu.map(c=>c.year)).toEqual([...eu.map(c=>c.year)].sort((a,b)=>a-b))
   // Members without a year are left out, not placed in a guessed year.
-  expect(blocChanges(blocById.get('g20')!)).toEqual([])
+  expect(blocChanges(blocById.get('quad')!)).toEqual([{year:2007,joined:['in','jp','us'],left:[]}])
 })
 it('measures a bloc against the world total and names members without a value',()=>{
   const facts:WorldFact[]=[
@@ -122,7 +122,7 @@ it('gives the members of a past year without assuming unrecorded joining years',
   expect(at('au',2002).dated).not.toContain('ma')
   expect(at('au',2017).dated).toEqual(expect.arrayContaining(['ss','ma']))
   expect(at('au',2027).undated).toEqual([])
-  // Arab League members joined one by one; the G20 list has no years yet.
+  // Arab League members joined one by one; the G20 started with its 19 countries.
   expect(foundedIn(blocById.get('arab-league')!)).toBe(1945)
   expect(at('arab-league',1944)).toEqual({dated:[],undated:[]})
   expect(at('arab-league',1945).dated.sort()).toEqual(['eg','iq','jo','lb','sa','sy','ye'])
@@ -130,7 +130,10 @@ it('gives the members of a past year without assuming unrecorded joining years',
   expect(at('arab-league',1962).dated).not.toContain('bh')
   expect(at('arab-league',1993)).toMatchObject({undated:[]})
   expect(at('arab-league',1993).dated).toHaveLength(22)
-  expect(at('g20',2000).undated).toHaveLength(19)
+  expect(at('g20',1998)).toEqual({dated:[],undated:[]})
+  expect(at('g20',1999).dated).toHaveLength(19)
+  // A year no source gives stays undated.
+  expect(at('quad',2010).undated).toEqual(['au'])
   expect(at('oas',1950).dated).toEqual(['ni'])
   expect(at('oas',1950).undated).toHaveLength(34)
   for(const b of blocs)expect(Number.isFinite(foundedIn(b)),b.id).toBe(true)
