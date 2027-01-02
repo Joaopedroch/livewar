@@ -122,11 +122,15 @@ it('gives the members of a past year without assuming unrecorded joining years',
   expect(at('au',2002).dated).not.toContain('ma')
   expect(at('au',2017).dated).toEqual(expect.arrayContaining(['ss','ma']))
   expect(at('au',2027).undated).toEqual([])
-  // Founding years are known where member years are not.
+  // Arab League members joined one by one; the G20 list has no years yet.
   expect(foundedIn(blocById.get('arab-league')!)).toBe(1945)
   expect(at('arab-league',1944)).toEqual({dated:[],undated:[]})
-  expect(at('arab-league',1950).dated).toEqual([])
-  expect(at('arab-league',1950).undated).toHaveLength(22)
+  expect(at('arab-league',1945).dated.sort()).toEqual(['eg','iq','jo','lb','sa','sy','ye'])
+  expect(at('arab-league',1962).dated).toHaveLength(13)
+  expect(at('arab-league',1962).dated).not.toContain('bh')
+  expect(at('arab-league',1993)).toMatchObject({undated:[]})
+  expect(at('arab-league',1993).dated).toHaveLength(22)
+  expect(at('g20',2000).undated).toHaveLength(19)
   expect(at('oas',1950).dated).toEqual(['ni'])
   expect(at('oas',1950).undated).toHaveLength(34)
   for(const b of blocs)expect(Number.isFinite(foundedIn(b)),b.id).toBe(true)

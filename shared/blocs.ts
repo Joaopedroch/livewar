@@ -31,7 +31,9 @@ export const blocs:Bloc[]=[
   bloc('opec',political,'OPEC','Oil exporters',{name:'US Energy Information Administration',url:'https://www.eia.gov/outlooks/steo/archives/nov26.pdf'},'dz:1969 cg:2018 gq:2017 ga:1975 ir:1960 iq:1960 kw:1960 ly:1962 ng:1971 sa:1960 ve:1960 ae:1967-2026 ao:2007-2023 qa:1961-2019 ec:2007-2020'),
   bloc('au',regional,'African Union','Africa',{name:'African Union',url:'https://au.int/en/member_states/countryprofiles2'},'dz:1963 ao:1975 bj:1963 bw:1966 bf:1963 bi:1963 cm:1963 cv:1975 cf:1963 td:1963 km:1975 cd:1963 cg:1963 dj:1977 eg:1963 gq:1968 er:1993 sz:1968 et:1963 ga:1963 gm:1965 gh:1963 gn:1963 gw:1973 ci:1963 ke:1963 ls:1966 lr:1963 ly:1963 mg:1963 mw:1964 ml:1963 mr:1963 mu:1968 ma:2017 mz:1975 na:1990 ne:1963 ng:1963 rw:1963 eh:1982 st:1975 sn:1963 sc:1976 sl:1963 so:1963 za:1994 ss:2011 sd:1963 tz:1963 tg:1963 tn:1963 ug:1963 zm:1964 zw:1980',
     'Includes suspended members. Years are when each state joined the African Union or, before 2002, the Organisation of African Unity it replaced.'),
-  bloc('arab-league',regional,'Arab League','Arab states',{name:'European External Action Service',url:'https://www.eeas.europa.eu/eeas/league-arab-states-las-and-eu_en'},'dz bh km dj eg iq jo kw lb ly mr ma om ps qa sa so sd sy tn ae ye'),
+  // Joining years: the League's own Madrid mission (see docs/DATA.md).
+  bloc('arab-league',regional,'Arab League','Arab states',{name:'European External Action Service',url:'https://www.eeas.europa.eu/eeas/league-arab-states-las-and-eu_en'},
+    'dz:1962 bh:1971 km:1993 dj:1977 eg:1945 iq:1945 jo:1945 kw:1961 lb:1945 ly:1953 mr:1973 ma:1958 om:1971 ps:1976 qa:1971 sa:1945 so:1974 sd:1956 sy:1945 tn:1958 ae:1971 ye:1945'),
   bloc('asean',regional,'ASEAN','Southeast Asia',{name:'UK Government',url:'https://www.gov.uk/government/publications/uk-asean-association-of-south-east-asian-nations-factsheet/uk-asean-association-of-south-east-asian-nations-factsheet'},'id:1967 my:1967 ph:1967 sg:1967 th:1967 bn:1984 vn:1995 la:1997 mm:1997 kh:1999 tl:2025'),
   bloc('oas',regional,'OAS','Americas',{name:'US Congressional Research Service',url:'https://www.congress.gov/crs_external_products/R/PDF/R47230/R47230.6.pdf'},'ag ar bs bb bz bo br ca cl co cr cu dm do ec sv gd gt gy ht hn jm mx pa py pe kn lc vc sr tt us uy ve ni:1948-2023','Cuba is a member but has not taken part since 1962.'),
   bloc('ecowas',regional,'ECOWAS','West Africa',{name:'ECOWAS',url:'https://www.ecowas.int/member-states/'},'bj cv ci gh gn gw lr ng sn sl gm tg bf:1975-2025 ml:1975-2025 ne:1975-2025'),
@@ -39,7 +41,7 @@ export const blocs:Bloc[]=[
 ]
 export const blocById=new Map(blocs.map(b=>[b.id,b]))
 // The year a bloc was founded, where it is not the first year on its list.
-const founded:Record<string,number>={au:2002,'arab-league':1945,g20:1999}
+const founded:Record<string,number>={au:2002,g20:1999}
 export const foundedIn=(bloc:Bloc)=>founded[bloc.id]??Math.min(...bloc.members.flatMap(m=>m.from??[]))
 // The members in a past year. Nobody is counted before the bloc existed, and a
 // member whose joining year is not recorded is kept apart, not assumed.
