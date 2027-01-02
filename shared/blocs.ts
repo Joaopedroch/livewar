@@ -39,7 +39,8 @@ export const blocs:Bloc[]=[
   bloc('asean',regional,'ASEAN','Southeast Asia',{name:'UK Government',url:'https://www.gov.uk/government/publications/uk-asean-association-of-south-east-asian-nations-factsheet/uk-asean-association-of-south-east-asian-nations-factsheet'},'id:1967 my:1967 ph:1967 sg:1967 th:1967 bn:1984 vn:1995 la:1997 mm:1997 kh:1999 tl:2025'),
   // 1948: the 21 states that signed the Charter that year (see docs/DATA.md).
   bloc('oas',regional,'OAS','Americas',{name:'US Congressional Research Service',url:'https://www.congress.gov/crs_external_products/R/PDF/R47230/R47230.6.pdf'},'ag ar:1948 bs bb bz bo:1948 br:1948 ca cl:1948 co:1948 cr:1948 cu:1948 dm do:1948 ec:1948 sv:1948 gd gt:1948 gy ht:1948 hn:1948 jm mx:1948 pa:1948 py:1948 pe:1948 kn lc vc sr tt us:1948 uy:1948 ve:1948 ni:1948-2023','Cuba is a member but has not taken part since 1962.'),
-  bloc('ecowas',regional,'ECOWAS','West Africa',{name:'ECOWAS',url:'https://www.ecowas.int/member-states/'},'bj cv ci gh gn gw lr ng sn sl gm tg bf:1975-2025 ml:1975-2025 ne:1975-2025'),
+  // Joining years: the 1975 treaty, and ECOWAS for Mauritania's exit (see docs/DATA.md).
+  bloc('ecowas',regional,'ECOWAS','West Africa',{name:'ECOWAS',url:'https://www.ecowas.int/member-states/'},'bj:1975 cv:1977 ci:1975 gh:1975 gn:1975 gw:1975 lr:1975 ng:1975 sn:1975 sl:1975 gm:1975 tg:1975 bf:1975-2025 ml:1975-2025 ne:1975-2025 mr:1975-2000'),
   bloc('aes',regional,'Alliance of Sahel States','Mali, Burkina Faso, Niger',{name:'United Nations',url:'https://documents.un.org/doc/undoc/gen/n23/287/81/pdf/n2328781.pdf'},'bf:2023 ml:2023 ne:2023')
 ]
 export const blocById=new Map(blocs.map(b=>[b.id,b]))

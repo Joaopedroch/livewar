@@ -136,6 +136,12 @@ it('gives the members of a past year without assuming unrecorded joining years',
   expect(at('oas',1948).dated).toHaveLength(21)
   expect(at('oas',1948).undated).toHaveLength(14)
   expect(at('oas',1948).undated).toContain('ca')
+  // ECOWAS: 15 signatories, Cabo Verde two years later, Mauritania until 2000.
+  expect(at('ecowas',1975).dated).toHaveLength(15)
+  expect(at('ecowas',1975).dated).not.toContain('cv')
+  expect(at('ecowas',1999).dated).toHaveLength(16)
+  expect(at('ecowas',2000).dated).not.toContain('mr')
+  expect(at('ecowas',2000).undated).toEqual([])
   // A year no source gives stays undated.
   expect(at('quad',2010).undated).toEqual(['au'])
   expect(at('oas',1950).dated).toHaveLength(21)
