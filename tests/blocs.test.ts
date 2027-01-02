@@ -132,9 +132,13 @@ it('gives the members of a past year without assuming unrecorded joining years',
   expect(at('arab-league',1993).dated).toHaveLength(22)
   expect(at('g20',1998)).toEqual({dated:[],undated:[]})
   expect(at('g20',1999).dated).toHaveLength(19)
+  // The OAS founders are dated; the states that joined later are not yet.
+  expect(at('oas',1948).dated).toHaveLength(21)
+  expect(at('oas',1948).undated).toHaveLength(14)
+  expect(at('oas',1948).undated).toContain('ca')
   // A year no source gives stays undated.
   expect(at('quad',2010).undated).toEqual(['au'])
-  expect(at('oas',1950).dated).toEqual(['ni'])
-  expect(at('oas',1950).undated).toHaveLength(34)
+  expect(at('oas',1950).dated).toHaveLength(21)
+  expect(at('oas',1950).undated).toHaveLength(14)
   for(const b of blocs)expect(Number.isFinite(foundedIn(b)),b.id).toBe(true)
 })

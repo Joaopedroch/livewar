@@ -37,7 +37,8 @@ export const blocs:Bloc[]=[
   bloc('arab-league',regional,'Arab League','Arab states',{name:'European External Action Service',url:'https://www.eeas.europa.eu/eeas/league-arab-states-las-and-eu_en'},
     'dz:1962 bh:1971 km:1993 dj:1977 eg:1945 iq:1945 jo:1945 kw:1961 lb:1945 ly:1953 mr:1973 ma:1958 om:1971 ps:1976 qa:1971 sa:1945 so:1974 sd:1956 sy:1945 tn:1958 ae:1971 ye:1945'),
   bloc('asean',regional,'ASEAN','Southeast Asia',{name:'UK Government',url:'https://www.gov.uk/government/publications/uk-asean-association-of-south-east-asian-nations-factsheet/uk-asean-association-of-south-east-asian-nations-factsheet'},'id:1967 my:1967 ph:1967 sg:1967 th:1967 bn:1984 vn:1995 la:1997 mm:1997 kh:1999 tl:2025'),
-  bloc('oas',regional,'OAS','Americas',{name:'US Congressional Research Service',url:'https://www.congress.gov/crs_external_products/R/PDF/R47230/R47230.6.pdf'},'ag ar bs bb bz bo br ca cl co cr cu dm do ec sv gd gt gy ht hn jm mx pa py pe kn lc vc sr tt us uy ve ni:1948-2023','Cuba is a member but has not taken part since 1962.'),
+  // 1948: the 21 states that signed the Charter that year (see docs/DATA.md).
+  bloc('oas',regional,'OAS','Americas',{name:'US Congressional Research Service',url:'https://www.congress.gov/crs_external_products/R/PDF/R47230/R47230.6.pdf'},'ag ar:1948 bs bb bz bo:1948 br:1948 ca cl:1948 co:1948 cr:1948 cu:1948 dm do:1948 ec:1948 sv:1948 gd gt:1948 gy ht:1948 hn:1948 jm mx:1948 pa:1948 py:1948 pe:1948 kn lc vc sr tt us:1948 uy:1948 ve:1948 ni:1948-2023','Cuba is a member but has not taken part since 1962.'),
   bloc('ecowas',regional,'ECOWAS','West Africa',{name:'ECOWAS',url:'https://www.ecowas.int/member-states/'},'bj cv ci gh gn gw lr ng sn sl gm tg bf:1975-2025 ml:1975-2025 ne:1975-2025'),
   bloc('aes',regional,'Alliance of Sahel States','Mali, Burkina Faso, Niger',{name:'United Nations',url:'https://documents.un.org/doc/undoc/gen/n23/287/81/pdf/n2328781.pdf'},'bf:2023 ml:2023 ne:2023')
 ]
